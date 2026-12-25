@@ -160,8 +160,11 @@ export function useGhostPreview(
         store.ghostRail = gr;
         return;
       }
+      // 置ける端がない（周回完成など）
+      if (store.openPorts.length === 0) return;
       if (store.selectedTool === "straight") {
-        store.ghostRail = createRail(0, 0, "straight");
+        if (!store.lastPointer) return;
+        store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "straight");
       } else if (store.selectedTool === "curve") {
         if (!store.lastPointer) return;
         store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "curve");

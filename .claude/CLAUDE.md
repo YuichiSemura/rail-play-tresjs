@@ -74,10 +74,13 @@
 
 ### Rail placement rules
 
-- Rails can only be deleted from the start or end of the chain
+- Connections are not stored: each rail has 2 ports (`railPorts`: point + outward heading), and ports that touch (< 0.01, same height, opposite heading) are treated as connected on every evaluation
+  - Array order of `store.rails` is NOT the connection order; rails can be placed from any open port (`store.openPorts`), so a rail may be traversed end → start (`RouteStep.reversed`)
+  - New rails are always created with `start` at the chosen port (the port nearest the cursor), heading outward
+- Rails can only be deleted if they have an open port (any rail while the loop is locked), so the track never splits in two
 - Loop detection (`isLoopComplete`) auto-locks rails and switches to run mode
-  - Requires matching height and heading; small position gaps are absorbed by joint play (≤ ±3° per joint, `closeLoop` in `useRailsGeometry`)
-  - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / train / piers use
+  - Traces the connected rails (`traceRoute`); the two open ends must meet with matching height and heading; small position gaps are absorbed by joint play (≤ ±3° per joint, `closeLoop` in `useRailsGeometry`)
+  - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / piers use (same order as `rails`); `store.trainRoute` = corrected rails in traversal order, used by the train
 - Once locked, must clear all to place new rails
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 

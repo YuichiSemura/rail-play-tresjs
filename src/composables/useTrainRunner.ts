@@ -4,6 +4,7 @@ import { useRailsGeometry } from "./useRailsGeometry";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
 import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS } from "../constants/rail";
 import type { Rail } from "../types/rail";
+import type { RouteStep } from "./useRailsGeometry";
 
 /**
  * 電車の運行制御とアニメーション管理
@@ -52,7 +53,24 @@ export function useTrainRunner() {
    * 全レール長の合計を計算
    * 電車の進行距離計算とループ処理で使用
    */
-  const totalRailLength = () => store.correctedRails.reduce((acc, r) => acc + segmentLength(r), 0);
+  const totalRailLength = () => store.trainRoute.reduce((acc, step) => acc + segmentLength(step.rail), 0);
+
+  /**
+   * 経路上の進行距離 d にある区間と、区間内の進行度 t（0〜1、区間を通る向きで測る）
+   */
+  const locate = (d: number): { step: RouteStep; t: number } => {
+    const route = store.trainRoute;
+    let rest = d;
+    let idx = 0;
+    for (; idx < route.length; idx++) {
+      const seg = segmentLength(route[idx].rail);
+      if (rest <= seg) break;
+      rest -= seg;
+    }
+    const step = route[idx] || route[0];
+    const segLen = segmentLength(step.rail);
+    return { step, t: Math.max(0, Math.min(1, rest / (segLen || 1))) };
+  };
 
   /**
    * 次の駅停車点までの距離（駅がなければ null）
@@ -63,9 +81,9 @@ export function useTrainRunner() {
     const trainHalf = ((CAR_COUNT - 1) * CAR_SPACING) / 2;
     let min: number | null = null;
     let acc = 0;
-    for (const r of store.correctedRails) {
-      const seg = segmentLength(r);
-      if (r.type === "station") {
+    for (const { rail } of store.trainRoute) {
+      const seg = segmentLength(rail);
+      if (rail.type === "station") {
         let d = wrap(acc + seg / 2 + trainHalf - progressDist, L);
         if (d < STOP_EPS) d += L;
         if (min === null || d < min) min = d;
@@ -79,7 +97,7 @@ export function useTrainRunner() {
    * 速度を更新して進行距離を進める（駅では減速・停車・発車）
    */
   const advance = (dt: number, L: number) => {
-    const avgSegLen = store.correctedRails.length > 0 ? L / store.correctedRails.length : 1;
+    const avgSegLen = store.trainRoute.length > 0 ? L / store.trainRoute.length : 1;
     const maxSpeed = store.trainSpeed * SPEED_PER_SEC * avgSegLen;
     const accel = Math.max(maxSpeed / BRAKE_TIME, (maxSpeed * maxSpeed) / (2 * BRAKE_DISTANCE));
 
@@ -222,6 +240,15 @@ export function useTrainRunner() {
     return { position: [x, y, z], rotation: [0, yaw, 0] };
   };
 
+  /**
+   * 経路の区間と進行度から車両の位置・回転を計算（逆向きに通る区間は向きとピッチを反転）
+   */
+  const getPoseOnStep = (step: RouteStep, t: number): CarPose => {
+    if (!step.reversed) return getPoseOnRail(step.rail, t);
+    const pose = getPoseOnRail(step.rail, 1 - t);
+    return { position: pose.position, rotation: [-pose.rotation[0], pose.rotation[1] + Math.PI, pose.rotation[2]] };
+  };
+
   // Emit for train pose updates (for camera following)
   const trainPoseCallbacks: Array<
     (pose: {
@@ -278,16 +305,8 @@ export function useTrainRunner() {
     advance(dt, L);
 
     // 進行距離に対応する区間を走査
-    let d = progressDist;
-    let idx = 0;
-    for (; idx < store.correctedRails.length; idx++) {
-      const seg = segmentLength(store.correctedRails[idx]);
-      if (d <= seg) break;
-      d -= seg;
-    }
-    const segLen = segmentLength(store.correctedRails[idx] || store.correctedRails[0]);
-    const t = Math.max(0, Math.min(1, d / (segLen || 1)));
-    const lead = getPoseOnRail(store.correctedRails[idx] || store.correctedRails[0], t);
+    const { step: currentStep, t } = locate(progressDist);
+    const lead = getPoseOnStep(currentStep, t);
 
     // 後続車両の位置計算（先頭から順番に配置）
     const poses: CarPose[] = [];
@@ -295,17 +314,8 @@ export function useTrainRunner() {
       let back = progressDist - i * CAR_SPACING;
       back = wrap(back, L);
 
-      let dd = back;
-      let j = 0;
-      for (; j < store.correctedRails.length; j++) {
-        const seg = segmentLength(store.correctedRails[j]);
-        if (dd <= seg) break;
-        dd -= seg;
-      }
-
-      const sl = segmentLength(store.correctedRails[j] || store.correctedRails[0]);
-      const tt = Math.max(0, Math.min(1, dd / (sl || 1)));
-      const pose = getPoseOnRail(store.correctedRails[j] || store.correctedRails[0], tt);
+      const { step, t: tt } = locate(back);
+      const pose = getPoseOnStep(step, tt);
 
       // ピッチ角度のスムージング（レール境界での急激な変化を防ぐ）
       const prev = store.carTransforms[i];
@@ -317,7 +327,7 @@ export function useTrainRunner() {
     store.carTransforms = poses;
 
     // カメラ追従用に先頭車両の位置・回転を配信
-    const currentRail = store.correctedRails[idx] || store.correctedRails[0];
+    const currentRail = currentStep.rail;
     const secondCarPosition = poses.length >= 2 ? poses[1].position : undefined;
 
     // 距離ベース先読み: 先頭車両から LOOK_AHEAD_DIST 先の接線方向を取得
@@ -325,17 +335,8 @@ export function useTrainRunner() {
     let lookAheadYaw: number | undefined;
     {
       const laDist = wrap(progressDist + LOOK_AHEAD_DIST, L);
-      let ld = laDist;
-      let lidx = 0;
-      for (; lidx < store.correctedRails.length; lidx++) {
-        const seg = segmentLength(store.correctedRails[lidx]);
-        if (ld <= seg) break;
-        ld -= seg;
-      }
-      const laRail = store.correctedRails[lidx] || store.correctedRails[0];
-      const lsl = segmentLength(laRail);
-      const lt = Math.max(0, Math.min(1, ld / (lsl || 1)));
-      const laPose = getPoseOnRail(laRail, lt);
+      const { step: laStep, t: lt } = locate(laDist);
+      const laPose = getPoseOnStep(laStep, lt);
       lookAheadYaw = laPose.rotation[1] - Math.PI;
     }
 
@@ -343,7 +344,11 @@ export function useTrainRunner() {
       position: lead.position,
       rotation: [lead.rotation[0], lead.rotation[1] - Math.PI, lead.rotation[2]],
       railType: currentRail?.type,
-      curveDirection: currentRail && "direction" in currentRail ? currentRail.direction : undefined,
+      // 逆向きに通るカーブは、進行方向から見て左右が入れ替わる
+      curveDirection:
+        "direction" in currentRail
+          ? currentStep.reversed !== (currentRail.direction === "left") ? "left" : "right"
+          : undefined,
       secondCarPosition,
       lookAheadYaw,
     });

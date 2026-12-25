@@ -13,8 +13,14 @@ import { AREA_LIMIT } from "../constants/area";
 import type { Rail } from "../types/rail";
 import type { Pose, Vec3, Euler } from "../types/common";
 
+/** レールの出入口。heading はレールの外へ向かう向き */
+export type RailPort = { rail: Rail; side: "start" | "end"; point: Vec3; heading: number };
+
+/** 走行経路の1区間。reversed のときは end → start の向きに通る */
+export type RouteStep = { rail: Rail; reversed: boolean };
+
 export type LoopCloseResult =
-  | { ok: true; rails: Rail[] }
+  | { ok: true; route: RouteStep[] }
   | { ok: false; reason: "open" | "height" | "play" }
   | { ok: false; reason: "heading"; headingDiff: number };
 
@@ -568,43 +574,126 @@ export function useRailsGeometry() {
   };
 
   // ループを閉じるときの許容値
-  const LOOP_CLOSE_DISTANCE = 0.5; // 末尾終点と先頭始点の水平距離
+  const LOOP_CLOSE_DISTANCE = 0.5; // 列の両端どうしの水平距離
   const LOOP_CLOSE_EPSILON = 1e-3; // 高さ・向きの一致判定
   const JOINT_PLAY_MAX = (3 * Math.PI) / 180; // 結合部1か所あたりのあそび（±3°）
+  // ポートどうしがつながっているとみなす水平距離（置いたレールの端は既存の端と完全に一致する）
+  const JOINT_SNAP_DISTANCE = 1e-2;
+
+  const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
   /**
-   * 結合部の「あそび」でループを閉じた補正後のレール列を返す
+   * レールの出入口（start / end の2つ）
+   * start の外向きは進行方向の逆、end の外向きは終端での進行方向
+   */
+  const railPorts = (rail: Rail): [RailPort, RailPort] => [
+    { rail, side: "start", point: rail.connections.start, heading: rail.rotation[1] + Math.PI },
+    { rail, side: "end", point: rail.connections.end, heading: poseFromRailEnd(rail).theta },
+  ];
+
+  /**
+   * ポートどうしの接続を、近さと向きから求める（つながりは保存せず毎回判定する）
    *
-   * @param rails 保存データのレール列（配列の並び順 = 接続順）
-   * @returns 補正後のレール列。ループにならない場合はその理由
-   *   - open: 末尾終点が先頭始点の近くにない
+   * @returns ports: レール i の start が 2i、end が 2i+1。partner: 接続先ポートの添字（なければ -1）
+   *
+   * 【判定】水平距離が JOINT_SNAP_DISTANCE 未満・高さが一致・外向きが逆向き
+   * レール数は数百本程度なので総当たり（O(n²)）で求める
+   */
+  const matchPorts = (rails: Rail[]) => {
+    const ports = rails.flatMap(railPorts);
+    const partner = new Array<number>(ports.length).fill(-1);
+    for (let i = 0; i < ports.length; i++) {
+      if (partner[i] !== -1) continue;
+      const a = ports[i];
+      let best = -1;
+      let bestDist = JOINT_SNAP_DISTANCE;
+      for (let j = i + 1; j < ports.length; j++) {
+        if (partner[j] !== -1 || j >> 1 === i >> 1) continue;
+        const b = ports[j];
+        const dist = Math.hypot(a.point[0] - b.point[0], a.point[2] - b.point[2]);
+        if (dist >= bestDist) continue;
+        if (Math.abs(a.point[1] - b.point[1]) > LOOP_CLOSE_EPSILON) continue;
+        if (Math.abs(wrapAngle(a.heading - b.heading - Math.PI)) > LOOP_CLOSE_EPSILON) continue;
+        best = j;
+        bestDist = dist;
+      }
+      if (best !== -1) {
+        partner[i] = best;
+        partner[best] = i;
+      }
+    }
+    return { ports, partner };
+  };
+
+  /** どのレールともつながっていないポート（次のレールを置ける場所） */
+  const findOpenPorts = (rails: Rail[]): RailPort[] => {
+    const { ports, partner } = matchPorts(rails);
+    return ports.filter((_, i) => partner[i] === -1);
+  };
+
+  /**
+   * つながったレールをたどった経路
+   *
+   * - 未接続の端があればそこから、反対側の端まで（start 側の端を優先するので、従来の配列順のデータは先頭から順方向になる）
+   * - 未接続の端がなければ rails[0] から一周
+   * - 1つにつながっていなければ、たどれた分だけを返す
+   */
+  const traceRoute = (rails: Rail[]): RouteStep[] => {
+    if (rails.length === 0) return [];
+    const { ports, partner } = matchPorts(rails);
+    const open = ports.map((_, i) => i).filter((i) => partner[i] === -1);
+    const first = open.find((i) => ports[i].side === "start") ?? open[0] ?? 0;
+    const route: RouteStep[] = [];
+    let entry = first;
+    while (entry !== -1 && route.length < rails.length) {
+      route.push({ rail: ports[entry].rail, reversed: ports[entry].side === "end" });
+      entry = partner[entry ^ 1]; // 反対側のポートの接続先へ
+      if (entry === first) break;
+    }
+    return route;
+  };
+
+  const entryPort = (step: RouteStep) => railPorts(step.rail)[step.reversed ? 1 : 0];
+  const exitPort = (step: RouteStep) => railPorts(step.rail)[step.reversed ? 0 : 1];
+
+  /**
+   * 結合部の「あそび」でループを閉じた、補正後の走行経路を返す
+   *
+   * @param rails 保存データのレール列（並び順は問わない）
+   * @returns 補正後の走行経路。ループにならない場合はその理由
+   *   - open: 1つにつながっていない、または列の両端が近くにない
    *   - height: 高さが合わない
    *   - heading: 向きが合わない（headingDiff にずれ角 [rad]）
    *   - play: 位置のずれがあそびで吸収できる範囲を超える
    *
    * 【計算方法】
-   * - 先頭レールは固定し、結合部 i（レール i の始点）に微小回転 δᵢ を与える
-   * - 拘束: Σδᵢ = 0（最終的な向きを保つ）と、末尾終点 = 先頭始点（x, z）の3本
+   * - traceRoute でたどった経路の最初のレールを固定し、結合部 i（区間 i の入口）に微小回転 δᵢ を与える
+   * - 拘束: Σδᵢ = 0（最終的な向きを保つ）と、最後の区間の出口 = 最初の区間の入口（x, z）の3本
    * - 線形化した拘束 Aδ = b の最小ノルム解 δ = Aᵀ(AAᵀ)⁻¹b を求め、非線形分は数回反復して消す
    * - すべての |δᵢ| があそびの上限以内のときだけループとみなす
    */
   const closeLoop = (rails: Rail[]): LoopCloseResult => {
     const n = rails.length;
     if (n < 3) return { ok: false, reason: "open" };
-    const start = rails[0].connections.start;
-    const end = rails[n - 1].connections.end;
+    const route = traceRoute(rails);
+    if (route.length < n) return { ok: false, reason: "open" };
+    const first = entryPort(route[0]);
+    const last = exitPort(route[n - 1]);
+    const start = first.point;
+    const end = last.point;
     if (Math.hypot(end[0] - start[0], end[2] - start[2]) >= LOOP_CLOSE_DISTANCE) return { ok: false, reason: "open" };
     if (Math.abs(end[1] - start[1]) > LOOP_CLOSE_EPSILON) return { ok: false, reason: "height" };
-    const turn = poseFromRailEnd(rails[n - 1]).theta - rails[0].rotation[1];
-    const headingDiff = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const headingDiff = wrapAngle(last.heading - first.heading - Math.PI);
     if (Math.abs(headingDiff) > LOOP_CLOSE_EPSILON) return { ok: false, reason: "heading", headingDiff };
 
-    const buildChain = (deltas: number[]): Rail[] => {
-      const chain = [rails[0]];
+    const buildChain = (deltas: number[]): RouteStep[] => {
+      const chain = [route[0]];
       let angle = 0;
       for (let i = 1; i < n; i++) {
         angle += deltas[i - 1];
-        chain.push(transformRail(rails[i], rails[i].connections.start, chain[i - 1].connections.end, angle));
+        const { rail, reversed } = route[i];
+        const moved = transformRail(rail, entryPort(route[i]).point, exitPort(chain[i - 1]).point, angle);
+        chain.push({ rail: moved, reversed });
       }
       return chain;
     };
@@ -612,10 +701,10 @@ export function useRailsGeometry() {
     let deltas = new Array<number>(n - 1).fill(0);
     let chain = buildChain(deltas);
     for (let iter = 0; iter < 5; iter++) {
-      const e = chain[n - 1].connections.end;
-      // A の列 k: [1, ∂E.x/∂δ, ∂E.z/∂δ]（結合部まわりに回したときの終点の動き）
-      const cols = chain.slice(1).map((r) => {
-        const q = r.connections.start;
+      const e = exitPort(chain[n - 1]).point;
+      // A の列 k: [1, ∂E.x/∂δ, ∂E.z/∂δ]（結合部まわりに回したときの出口の動き）
+      const cols = chain.slice(1).map((step) => {
+        const q = entryPort(step).point;
         return [1, e[2] - q[2], -(e[0] - q[0])];
       });
       // 線形化: A(δ' - δ) = r  →  Aδ' = r + Aδ（向きの拘束 Σδ' = 0 は線形なので右辺 0 のまま）
@@ -630,10 +719,10 @@ export function useRailsGeometry() {
       deltas = cols.map((col) => col[0] * y[0] + col[1] * y[1] + col[2] * y[2]);
       chain = buildChain(deltas);
     }
-    const last = chain[n - 1].connections.end;
-    if (Math.hypot(last[0] - start[0], last[2] - start[2]) > 1e-6) return { ok: false, reason: "play" };
+    const closed = exitPort(chain[n - 1]).point;
+    if (Math.hypot(closed[0] - start[0], closed[2] - start[2]) > 1e-6) return { ok: false, reason: "play" };
     if (deltas.some((d) => Math.abs(d) > JOINT_PLAY_MAX)) return { ok: false, reason: "play" };
-    return { ok: true, rails: chain };
+    return { ok: true, route: chain };
   };
 
   // 3×3 連立方程式を Cramer の公式で解く（特異なら null）
@@ -659,6 +748,9 @@ export function useRailsGeometry() {
     makeCrossing,
     poseFromRailEnd,
     transformRail,
+    railPorts,
+    findOpenPorts,
+    traceRoute,
     closeLoop,
     canPlaceSlope,
     canPlaceRail,
