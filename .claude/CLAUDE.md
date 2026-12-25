@@ -44,8 +44,8 @@
 
 ### Types
 
-- `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing | Switch
-- `types/gameObjects.ts` — `ToolType` (14 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
+- `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing | Switch | SCurve (SCurve is never saved; only `switchPath` makes it)
+- `types/gameObjects.ts` — `ToolType` (15 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
 - `types/common.ts` — `Vec3`, `GameMode`, `Pose`, `CarPose`
 
 ### Coordinate System
@@ -82,10 +82,13 @@
 - Completion (`isLoopComplete`) = every port is connected (no dead ends in any switch setting); it auto-locks rails and switches to run mode
   - `analyzeTrack` in `useRailsGeometry`: open ports that are near each other (< 0.5) with matching height and heading are joined by joint play (≤ ±3° per joint); the correction is solved over a DFS spanning tree, with one closure constraint per non-tree joint (handles multiple loops)
   - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / piers use (same order as `rails`); `store.trackGraph` = ports of corrected rails + `partner` (incl. joint-play joints), used by the train
-- Switches (`type: "switch"`, `variant: "y" | "left" | "right"`): `start` = trunk; `end` = straight (left curve for Y); `branch` = curve. `switchPath(rail, "end" | "branch")` returns the path as a plain straight / curve rail (rendering and train use it)
+- Switches (`type: "switch"`, `variant: "y" | "left" | "right" | "double-left" | "double-right"`): `start` = trunk; `end` = straight (left curve for Y); `branch` = curve (an S-curve for `double-*`). `switchPath(rail, "end" | "branch")` returns the path as a plain straight / curve / S-curve rail (rendering and train use it)
   - Switch setting lives in `store.switchStates` (not saved, not in history); click a switch in run mode to toggle. Entering from `end` / `branch` always merges (spring point)
   - The train's lead car follows the graph; trailing cars follow the lead's path history (`useTrainRunner`)
-  - A parallel passing loop made of 片開き switches does not close (siding is 0.343 shorter; too much for joint play); Y switches close exactly
+  - A parallel passing loop made of 片開き switches does not close (siding is 0.343 shorter; too much for joint play); Y switches and 単線・複線 switches close exactly
+- Double track (複線): spacing `RAIL_DOUBLE_TRACK_SPACING` ≈ 0.556 (Plarail's 60mm, with 216mm straight = 2). It is off the 1-unit grid on purpose, so double track is built only from its own parts:
+  - 単線・複線 switch (`double-left/right`): one straight long; `branch` ends beside `end`, offset by the spacing, same heading. Its S-curve is two opposite arcs (r ≈ 1.94, ≈ 31° each)
+  - 複線外側曲線: a curve with `radius: RAIL_DOUBLE_CURVE_RADIUS` (≈ 2.556); `radius` is omitted for normal curves. The inner track uses a normal curve. Use `curveRadius(rail)` instead of `RAIL_CURVE_RADIUS` for curves
 - Once locked, must clear all to place new rails
 - Straight insertion (`store.straightPlacement === "insert"`): `store.planStraightInsertion` cuts the joint nearest the cursor, puts a straight (`store.straightLength`) there and translates the side with fewer rails (plus piers under its ports). Refused if the joint is on a loop (cutting doesn't split the track)
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
@@ -94,7 +97,8 @@
 
 - Straight rail: full length 2 (half = 1), thickness 0.4; 1/2 and 1/4 straights (length 1 / 0.5) are `type: "straight"` too — length is derived from `connections`
 - Train max speed scales with `RAIL_STRAIGHT_FULL_LENGTH` (not the average rail length)
-- Curve: radius 2, segment 45° (8 curves = full circle)
+- Curve: radius 2, segment 45° (8 curves = full circle); double-track outer curve radius ≈ 2.556
+- Double-track spacing ≈ 0.556 (60mm in Plarail)
 - Slope: run 4, rise 0.7; curve-slope rise 0.175
 - Max height: 4.2; area limit: ±25 units
 - Train: 3 cars, scale 0.3, speed range 0.1–8.0×
