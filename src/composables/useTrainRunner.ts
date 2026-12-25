@@ -4,14 +4,19 @@ import { useRailsGeometry } from "./useRailsGeometry";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
 import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS } from "../constants/rail";
 import type { Rail } from "../types/rail";
-import type { RouteStep } from "./useRailsGeometry";
+import type { PortSide, RouteStep } from "./useRailsGeometry";
+
+/** 走行中の区間。entry / exit は store.trackGraph のポートの添字 */
+type RunStep = RouteStep & { length: number; entry: number; exit: number };
 
 /**
  * 電車の運行制御とアニメーション管理
  *
  * 【前提知識】
  * - 電車は複数車両（CAR_COUNT台）で構成され、各車両は一定間隔（CAR_SPACING）で配置
- * - 電車は線路上を進行し、先頭車両の位置に基づいて後続車両の位置を計算
+ * - 先頭車両は線路のつながり（store.trackGraph）をたどって進む。分岐レールには start 側から入ると
+ *   store.switchStates の向きへ進み、end / branch 側から入るとそのまま合流する（スプリングポイント）
+ * - 後続車両は、先頭車両が通ってきた区間の履歴をたどって位置を決める（分岐を切り替えても編成がちぎれない）
  * - 曲線では円弧に沿って移動し、スロープでは高度変化をease-in-outカーブで滑らかに補間
  * - カメラ追従のため、先頭車両の位置・回転情報をリアルタイムで配信
  *
@@ -22,7 +27,7 @@ import type { RouteStep } from "./useRailsGeometry";
  */
 export function useTrainRunner() {
   const store = useGameStore();
-  const { segmentLength } = useRailsGeometry();
+  const { segmentLength, switchPath } = useRailsGeometry();
 
   // Internal state
   const initialPose: CarPose[] = Array.from({ length: CAR_COUNT }, (_, i) => ({
@@ -40,64 +45,154 @@ export function useTrainRunner() {
   // タブ復帰時などの大きなフレーム間隔で瞬間移動しないための上限
   const MAX_DT = 0.1;
 
-  let progressDist = 0;
+  // 後続車両の位置を決めるのに必要な履歴の長さ
+  const TRAIN_LENGTH = (CAR_COUNT - 1) * CAR_SPACING;
+
+  // 先頭車両が通ってきた区間（最後が今いる区間）と、その区間の中での進行距離。空なら次のフレームで初期位置に置く
+  let steps: RunStep[] = [];
+  let leadDist = 0;
   let currentSpeed = 0;
   let dwellRemaining = 0;
   let lastTime: number | null = null;
   let animId: number | null = null;
 
-  // Helper functions
-  const wrap = (v: number, m: number) => ((v % m) + m) % m;
-
-  /**
-   * 全レール長の合計を計算
-   * 電車の進行距離計算とループ処理で使用
-   */
-  const totalRailLength = () => store.trainRoute.reduce((acc, step) => acc + segmentLength(step.rail), 0);
-
-  /**
-   * 経路上の進行距離 d にある区間と、区間内の進行度 t（0〜1、区間を通る向きで測る）
-   */
-  const locate = (d: number): { step: RouteStep; t: number } => {
-    const route = store.trainRoute;
-    let rest = d;
-    let idx = 0;
-    for (; idx < route.length; idx++) {
-      const seg = segmentLength(route[idx].rail);
-      if (rest <= seg) break;
-      rest -= seg;
+  /** 同じレールのうち、指定した側のポート */
+  const siblingPort = (q: number, side: PortSide): number => {
+    const { ports } = store.trackGraph;
+    for (let i = Math.max(0, q - 2); i <= Math.min(ports.length - 1, q + 2); i++) {
+      if (ports[i].rail === ports[q].rail && ports[i].side === side) return i;
     }
-    const step = route[idx] || route[0];
-    const segLen = segmentLength(step.rail);
-    return { step, t: Math.max(0, Math.min(1, rest / (segLen || 1))) };
+    return -1;
   };
 
   /**
-   * 次の駅停車点までの距離（駅がなければ null）
-   * 停車点 = 編成の中央が駅の中心に来るときの先頭車両の進行距離
-   * 停車直後の駅は距離 0 になるため、1周先として扱い除外する
+   * ポート q から入ったときに出ていく側
+   * （出ていったポートから逆算すると、入ってきた側になる。start 側から出た分岐レールには、今の向きの側から入ってきたとみなす）
    */
-  const distanceToNextStop = (L: number): number | null => {
-    const trainHalf = ((CAR_COUNT - 1) * CAR_SPACING) / 2;
-    let min: number | null = null;
-    let acc = 0;
-    for (const { rail } of store.trainRoute) {
-      const seg = segmentLength(rail);
-      if (rail.type === "station") {
-        let d = wrap(acc + seg / 2 + trainHalf - progressDist, L);
-        if (d < STOP_EPS) d += L;
-        if (min === null || d < min) min = d;
-      }
-      acc += seg;
+  const passSide = (q: number): PortSide => {
+    const { rail, side } = store.trackGraph.ports[q];
+    if (side !== "start") return "start";
+    return rail.type === "switch" ? (store.switchStates[rail.id] ?? "end") : "end";
+  };
+
+  const makeStep = (entry: number, exit: number): RunStep => {
+    const { ports } = store.trackGraph;
+    const rail = ports[entry].rail;
+    let step: RouteStep;
+    if (rail.type === "switch") {
+      const reversed = ports[entry].side !== "start";
+      const to = (reversed ? ports[entry].side : ports[exit].side) as "end" | "branch";
+      step = { rail: switchPath(rail, to), reversed };
+    } else {
+      step = { rail, reversed: ports[entry].side === "end" };
     }
-    return min;
+    return { ...step, length: segmentLength(step.rail), entry, exit };
+  };
+
+  /** 次に通る区間（行き止まりなら null） */
+  const nextStep = (step: RunStep): RunStep | null => {
+    const q = store.trackGraph.partner[step.exit];
+    return q === -1 ? null : makeStep(q, siblingPort(q, passSide(q)));
+  };
+
+  /** 手前の区間（行き止まりなら null） */
+  const prevStep = (step: RunStep): RunStep | null => {
+    const p = store.trackGraph.partner[step.entry];
+    return p === -1 ? null : makeStep(siblingPort(p, passSide(p)), p);
+  };
+
+  /** 初期位置: 先頭車両を rails[0] の start に置き、後続車両の分の履歴を手前にさかのぼって作る */
+  const initSteps = () => {
+    steps = [makeStep(0, siblingPort(0, passSide(0)))];
+    leadDist = 0;
+    let behind = 0;
+    while (behind < TRAIN_LENGTH) {
+      const prev = prevStep(steps[0]);
+      if (!prev) break;
+      steps.unshift(prev);
+      behind += prev.length;
+    }
+  };
+
+  /** 先頭車両を dist だけ進め、後続車両に要らなくなった履歴を捨てる */
+  const moveLead = (dist: number) => {
+    leadDist += dist;
+    let current = steps[steps.length - 1];
+    while (leadDist > current.length) {
+      const next = nextStep(current);
+      if (!next) {
+        leadDist = current.length;
+        break;
+      }
+      leadDist -= current.length;
+      steps.push(next);
+      current = next;
+    }
+    let keep = steps.length - 1;
+    let behind = leadDist;
+    while (keep > 0 && behind < TRAIN_LENGTH) {
+      keep--;
+      behind += steps[keep].length;
+    }
+    if (keep > 0) steps.splice(0, keep);
+  };
+
+  /** 先頭車両から back だけ後ろの区間と進行度 t（履歴をたどる） */
+  const locateBehind = (back: number): { step: RunStep; t: number } => {
+    let i = steps.length - 1;
+    let d = leadDist - back;
+    while (d < 0 && i > 0) {
+      i--;
+      d += steps[i].length;
+    }
+    const step = steps[i];
+    return { step, t: Math.max(0, Math.min(1, d / (step.length || 1))) };
+  };
+
+  /** 先頭車両から ahead だけ先の区間と進行度 t（今の分岐の向きでたどる） */
+  const locateAhead = (ahead: number): { step: RunStep; t: number } => {
+    let step = steps[steps.length - 1];
+    let d = leadDist + ahead;
+    while (d > step.length) {
+      const next = nextStep(step);
+      if (!next) {
+        d = step.length;
+        break;
+      }
+      d -= step.length;
+      step = next;
+    }
+    return { step, t: Math.max(0, Math.min(1, d / (step.length || 1))) };
+  };
+
+  /**
+   * 次の駅停車点までの距離（BRAKE_DISTANCE 以内に駅がなければ null。それより遠ければ減速の必要はない）
+   * 停車点 = 編成の中央が駅の中心に来るときの先頭車両の位置。今の分岐の向きでたどる
+   * 停車直後の駅は距離 0 になるため除外する
+   */
+  const distanceToNextStop = (): number | null => {
+    const trainHalf = TRAIN_LENGTH / 2;
+    let step = steps[steps.length - 1];
+    let acc = -leadDist; // 先頭車両から step の入口までの距離
+    while (acc < BRAKE_DISTANCE) {
+      if (step.rail.type === "station") {
+        const d = acc + step.length / 2 + trainHalf;
+        if (d >= STOP_EPS) return d;
+      }
+      acc += step.length;
+      const next = nextStep(step);
+      if (!next) return null;
+      step = next;
+    }
+    return null;
   };
 
   /**
    * 速度を更新して進行距離を進める（駅では減速・停車・発車）
    */
-  const advance = (dt: number, L: number) => {
-    const avgSegLen = store.trainRoute.length > 0 ? L / store.trainRoute.length : 1;
+  const advance = (dt: number) => {
+    const rails = store.correctedRails;
+    const avgSegLen = rails.length > 0 ? rails.reduce((acc, r) => acc + segmentLength(r), 0) / rails.length : 1;
     const maxSpeed = store.trainSpeed * SPEED_PER_SEC * avgSegLen;
     const accel = Math.max(maxSpeed / BRAKE_TIME, (maxSpeed * maxSpeed) / (2 * BRAKE_DISTANCE));
 
@@ -109,19 +204,19 @@ export function useTrainRunner() {
       dwellRemaining = 0;
     }
 
-    const stopDist = store.stopAtStations ? distanceToNextStop(L) : null;
+    const stopDist = store.stopAtStations ? distanceToNextStop() : null;
     // 停車点までに止まれる速度 v = √(2ad) を上限にする
     const target = stopDist === null ? maxSpeed : Math.min(maxSpeed, Math.sqrt(2 * accel * stopDist));
     currentSpeed = Math.min(target, currentSpeed + accel * dt);
 
     const step = currentSpeed * dt;
     if (stopDist !== null && step >= stopDist - STOP_EPS) {
-      progressDist = wrap(progressDist + stopDist, L);
+      moveLead(stopDist);
       currentSpeed = 0;
       dwellRemaining = STATION_DWELL_SEC;
       return;
     }
-    progressDist = wrap(progressDist + step, L);
+    moveLead(step);
   };
 
   /**
@@ -222,6 +317,8 @@ export function useTrainRunner() {
 
       return { position: [x, y, z], rotation: [-pitch, -yaw, 0] };
     }
+    // 分岐レールは区間を作るときに直線・カーブへ置き換えるので、ここには来ない
+    if (r.type === "switch") return getPoseOnRail(switchPath(r, "end"), t);
     // curve（通常のカーブ、高度変化なし）
     const cx = r.position[0];
     const cz = r.position[2];
@@ -300,21 +397,17 @@ export function useTrainRunner() {
    * 電車を1ステップ進行させ、全車両の位置・回転を更新
    */
   const stepTrain = (dt: number) => {
-    const L = totalRailLength();
-    if (L <= 0) return;
-    advance(dt, L);
+    if (store.correctedRails.length === 0) return;
+    if (steps.length === 0) initSteps();
+    advance(dt);
 
-    // 進行距離に対応する区間を走査
-    const { step: currentStep, t } = locate(progressDist);
-    const lead = getPoseOnStep(currentStep, t);
+    const currentStep = steps[steps.length - 1];
+    const lead = getPoseOnStep(currentStep, Math.min(1, leadDist / (currentStep.length || 1)));
 
-    // 後続車両の位置計算（先頭から順番に配置）
+    // 後続車両の位置計算（先頭から順番に、通ってきた区間をさかのぼる）
     const poses: CarPose[] = [];
     for (let i = 0; i < CAR_COUNT; i++) {
-      let back = progressDist - i * CAR_SPACING;
-      back = wrap(back, L);
-
-      const { step, t: tt } = locate(back);
+      const { step, t: tt } = locateBehind(i * CAR_SPACING);
       const pose = getPoseOnStep(step, tt);
 
       // ピッチ角度のスムージング（レール境界での急激な変化を防ぐ）
@@ -334,8 +427,7 @@ export function useTrainRunner() {
     const LOOK_AHEAD_DIST = 1.5;
     let lookAheadYaw: number | undefined;
     {
-      const laDist = wrap(progressDist + LOOK_AHEAD_DIST, L);
-      const { step: laStep, t: lt } = locate(laDist);
+      const { step: laStep, t: lt } = locateAhead(LOOK_AHEAD_DIST);
       const laPose = getPoseOnStep(laStep, lt);
       lookAheadYaw = laPose.rotation[1] - Math.PI;
     }
@@ -382,7 +474,7 @@ export function useTrainRunner() {
 
   const reset = () => {
     store.carTransforms = [...initialPose];
-    progressDist = 0;
+    steps = [];
     currentSpeed = 0;
     dwellRemaining = 0;
   };
@@ -390,6 +482,11 @@ export function useTrainRunner() {
   // Watch trainKey for reset (replaces resetTrain callback)
   watch(() => store.trainKey, () => {
     reset();
+  });
+
+  // 線路が変わったら、履歴のポートの添字が使えなくなるので初期位置からやり直す
+  watch(() => store.trackGraph, () => {
+    steps = [];
   });
 
   // Auto-start if window is available

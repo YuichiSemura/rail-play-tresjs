@@ -36,7 +36,7 @@ const makeInitialCarPoses = (): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
-  const { closeLoop, findOpenPorts } = useRailsGeometry();
+  const { analyzeTrack } = useRailsGeometry();
 
   // ============================
   // ゲームオブジェクト
@@ -63,6 +63,8 @@ export const useGameStore = defineStore("game", () => {
   const trainSpeed = ref(1.0);
   const stopAtStations = ref(true);
   const trainKey = ref(0);
+  /** 分岐レールごとに、start から入ったときに進む側（未設定は end）。保存しない */
+  const switchStates = ref<Record<string, "end" | "branch">>({});
   const trainCustomization = ref<TrainCustomization>({
     bodyColor: "#2E86C1",
     roofColor: "#1B4F72",
@@ -84,6 +86,8 @@ export const useGameStore = defineStore("game", () => {
   // ============================
   const lastPointer = ref<{ x: number; z: number } | null>(null);
   const placementYaw = ref(0);
+  /** 分岐レールの置き方（diverge: 端から分かれる / merge: 端に向かって合流する） */
+  const switchFacing = ref<"diverge" | "merge">("diverge");
   const ghostRail = ref<Rail | null>(null);
   const ghostTree = ref<{ position: [number, number, number]; rotation?: [number, number, number] } | null>(null);
   const ghostBuilding = ref<{
@@ -246,34 +250,27 @@ export const useGameStore = defineStore("game", () => {
     cameraRotation.value = [...ORBIT_INITIAL_ROTATION];
   };
 
-  /** 結合部のあそびでループを閉じた結果。保存データ自体は変えない */
-  const loopClosure = computed(() => closeLoop(rails.value));
+  /** 線路全体のつながりと、結合部のあそびで輪を閉じた結果。保存データ自体は変えない */
+  const trackAnalysis = computed(() => analyzeTrack(rails.value));
 
-  /** 描画用のレール列（並びは保存データと同じ。ループ完成時は補正後、それ以外は保存データそのもの） */
-  const correctedRails = computed(() => {
-    const result = loopClosure.value;
-    if (!result.ok) return rails.value;
-    const corrected = new Map(result.route.map((step) => [step.rail.id, step.rail]));
-    return rails.value.map((r) => corrected.get(r.id) ?? r);
-  });
+  /** 描画用のレール列（並びは保存データと同じ。完成時は補正後、それ以外は保存データそのもの） */
+  const correctedRails = computed(() => trackAnalysis.value.rails);
 
-  /** 列車が走る経路（ループ完成時のみ。補正後のレールを接続順に並べたもの） */
-  const trainRoute = computed(() => (loopClosure.value.ok ? loopClosure.value.route : []));
+  /** 列車が走る線路のつながり（ポートは correctedRails のもの） */
+  const trackGraph = computed(() => trackAnalysis.value.graph);
 
   /** どのレールともつながっていない端（次のレールを置ける場所） */
-  const openPorts = computed(() => findOpenPorts(rails.value));
+  const openPorts = computed(() => trackAnalysis.value.openPorts);
 
-  /** 列の両端が近くまで来ているのにループにならない理由（該当しなければ null） */
+  /** 端どうしが近くまで来ているのにつながらない理由（該当しなければ null） */
   const loopCloseIssue = computed(() => {
-    const result = loopClosure.value;
-    if (result.ok) return null;
-    switch (result.reason) {
-      case "open":
-        return null;
+    const issue = trackAnalysis.value.issue;
+    if (!issue) return null;
+    switch (issue.reason) {
       case "height":
         return "つなぐ先の端と高さが合っていないため、周回線路になりません";
       case "heading":
-        return `つなぐ先の端と向きが${Math.round(Math.abs((result.headingDiff * 180) / Math.PI))}°ずれているため、周回線路になりません`;
+        return `つなぐ先の端と向きが${Math.round(Math.abs((issue.headingDiff * 180) / Math.PI))}°ずれているため、周回線路になりません`;
       case "play":
         return "つなぐ先の端との位置のずれが大きすぎるため、周回線路になりません";
     }
@@ -286,9 +283,9 @@ export const useGameStore = defineStore("game", () => {
     }
   };
 
-  /** 周回判定 + 自動モード切替 */
+  /** 周回判定（すべての端がつながり、行き止まりがない）+ 自動モード切替 */
   const isLoopComplete = (): boolean => {
-    const isConnected = loopClosure.value.ok;
+    const isConnected = trackAnalysis.value.complete;
     if (isConnected && !isRailsLocked.value) {
       isRailsLocked.value = true;
       gameMode.value = "run";
@@ -298,17 +295,46 @@ export const useGameStore = defineStore("game", () => {
 
   const canRunTrain = computed(() => rails.value.length > 2 && isLoopComplete());
 
+  /** レールを取り除いても、残りが1つにつながったままか（線路が2つに分かれないようにする） */
+  const canRemoveRail = (id: string): boolean => {
+    const { ports, partner } = trackGraph.value;
+    const neighbors = new Map<string, string[]>();
+    ports.forEach((port, i) => {
+      const list = neighbors.get(port.rail.id) ?? [];
+      if (partner[i] !== -1) list.push(ports[partner[i]].rail.id);
+      neighbors.set(port.rail.id, list);
+    });
+    neighbors.delete(id);
+    const first = neighbors.keys().next();
+    if (first.done) return true;
+    const seen = new Set([first.value]);
+    const queue = [first.value];
+    while (queue.length > 0) {
+      for (const next of neighbors.get(queue.pop() as string) ?? []) {
+        if (next === id || seen.has(next)) continue;
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+    return seen.size === neighbors.size;
+  };
+
+  /** 分岐レールの進む側を切り替える */
+  const toggleSwitch = (id: string) => {
+    switchStates.value[id] = switchStates.value[id] === "branch" ? "end" : "branch";
+  };
+
   return {
     // ゲームオブジェクト
     rails, trees, buildings, piers,
     // ゲーム制御
     gameMode, selectedTool, isRailsLocked, currentTitle, isRestoring, helpDialog,
     // 列車
-    trainRunning, trainSpeed, stopAtStations, trainKey, trainCustomization,
+    trainRunning, trainSpeed, stopAtStations, trainKey, trainCustomization, switchStates,
     // カメラ
     cameraMode, cameraPosition, cameraRotation, followTarget,
     // ゴーストプレビュー
-    lastPointer, placementYaw,
+    lastPointer, placementYaw, switchFacing,
     ghostRail, ghostTree, ghostBuilding, ghostPier, pierCandidates,
     // 列車表示
     carTransforms,
@@ -325,6 +351,6 @@ export const useGameStore = defineStore("game", () => {
     saveDataInfo,
     // アクション
     incrementTrainKey, resetGhosts, resetToOrbit,
-    correctedRails, trainRoute, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain,
+    correctedRails, trackGraph, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain, canRemoveRail, toggleSwitch,
   };
 });

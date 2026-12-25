@@ -91,6 +91,28 @@
           駅ホーム
         </v-btn>
       </v-item>
+      <v-item value="switch" v-slot="{ isSelected, toggle }">
+        <v-btn
+          :color="isSelected ? 'primary' : undefined"
+          :variant="isSelected ? 'elevated' : 'outlined'"
+          @click="toggle"
+          :disabled="store.isRailsLocked"
+        >
+          <v-icon>mdi-source-branch</v-icon>
+          分岐（片開き）
+        </v-btn>
+      </v-item>
+      <v-item value="switch-y" v-slot="{ isSelected, toggle }">
+        <v-btn
+          :color="isSelected ? 'primary' : undefined"
+          :variant="isSelected ? 'elevated' : 'outlined'"
+          @click="toggle"
+          :disabled="store.isRailsLocked"
+        >
+          <v-icon>mdi-call-split</v-icon>
+          分岐（Y字）
+        </v-btn>
+      </v-item>
       <v-item value="tree" v-slot="{ isSelected, toggle }">
         <v-btn
           :color="isSelected ? 'primary' : undefined"
@@ -132,6 +154,20 @@
         </v-btn>
       </v-item>
     </v-item-group>
+
+    <div v-if="store.selectedTool === 'switch' || store.selectedTool === 'switch-y'" class="px-2 pb-2">
+      <v-btn-toggle v-model="store.switchFacing" mandatory density="comfortable" color="primary" variant="outlined">
+        <v-btn value="diverge">
+          <v-icon>mdi-call-split</v-icon>
+          分かれる
+        </v-btn>
+        <v-btn value="merge">
+          <v-icon>mdi-call-merge</v-icon>
+          合流する
+        </v-btn>
+      </v-btn-toggle>
+      <div class="text-caption text-medium-emphasis mt-1">左右はカーソルのある側で決まります</div>
+    </div>
 
     <!-- rotate ツール削除 -->
 
@@ -324,7 +360,17 @@ watch(
   () => store.isRailsLocked,
   (isLocked) => {
     if (isLocked) {
-      const railTools = ["straight", "curve", "slope", "curve-slope-up", "curve-slope-down", "station", "crossing"];
+      const railTools = [
+        "straight",
+        "curve",
+        "slope",
+        "curve-slope-up",
+        "curve-slope-down",
+        "station",
+        "crossing",
+        "switch",
+        "switch-y",
+      ];
       if (railTools.includes(store.selectedTool)) {
         store.selectedTool = "tree";
       }

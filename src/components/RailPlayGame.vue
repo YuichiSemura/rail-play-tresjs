@@ -161,6 +161,8 @@ const {
   makeRightCurveSlope,
   makeStation,
   makeCrossing,
+  makeSwitch,
+  railPorts,
   canPlaceSlope,
   canPlaceRail,
   generatePierCandidates,
@@ -194,7 +196,16 @@ const nearestOpenPort = (x: number, z: number): RailPort | null => {
 const createRail = (
   x: number,
   z: number,
-  type: "straight" | "curve" | "slope" | "curve-slope-up" | "curve-slope-down" | "station" | "crossing"
+  type:
+    | "straight"
+    | "curve"
+    | "slope"
+    | "curve-slope-up"
+    | "curve-slope-down"
+    | "station"
+    | "crossing"
+    | "switch"
+    | "switch-y"
 ): Rail => {
   // カーソルに最も近い未接続の端から外向きに延ばす（なければ原点+X）
   let pose: Pose = { point: [0, 0, 0], theta: 0 };
@@ -324,6 +335,32 @@ const createRail = (
 
     const ascending = false;
     return leftSide ? makeLeftCurveSlope(pose, ascending) : makeRightCurveSlope(pose, ascending);
+  } else if (type === "switch" || type === "switch-y") {
+    if (rails.value.length === 0) {
+      pose.theta = getPlacementRotation();
+    }
+    // 置き方の候補（分かれる: start を端に置く / 合流する: end か branch を端に置く）
+    const merge = store.switchFacing === "merge";
+    const candidates =
+      type === "switch"
+        ? (["left", "right"] as const).map((variant) => makeSwitch(pose, variant, merge ? "end" : "start"))
+        : merge
+          ? (["end", "branch"] as const).map((via) => makeSwitch(pose, "y", via))
+          : [makeSwitch(pose, "y")];
+    // カーソルと同じ側に、端以外のポートの重心がくる候補を選ぶ（カーブと同じく、左右はカーソル側）
+    const dir = { x: Math.cos(pose.theta), z: -Math.sin(pose.theta) };
+    const sideOf = (px: number, pz: number) => dir.x * (pz - pose.point[2]) - dir.z * (px - pose.point[0]) <= 0;
+    const cursorLeft = sideOf(snapToGrid(x), snapToGrid(z));
+    return (
+      candidates.find((r) => {
+        const free = railPorts(r).filter(
+          (p) => Math.hypot(p.point[0] - pose.point[0], p.point[2] - pose.point[2]) > 1e-6
+        );
+        const cx = free.reduce((acc, p) => acc + p.point[0], 0) / free.length;
+        const cz = free.reduce((acc, p) => acc + p.point[2], 0) / free.length;
+        return sideOf(cx, cz) === cursorLeft;
+      }) ?? candidates[0]
+    );
   }
 
   throw new Error(`Unknown rail type: ${type}`);
@@ -442,7 +479,9 @@ const onPlaneClick = (event: ClickEvent) => {
     selectedTool.value === "curve" ||
     selectedTool.value === "slope" ||
     selectedTool.value === "curve-slope-up" ||
-    selectedTool.value === "curve-slope-down"
+    selectedTool.value === "curve-slope-down" ||
+    selectedTool.value === "switch" ||
+    selectedTool.value === "switch-y"
   ) {
     if (isRailsLocked.value) {
       store.showNotification(
@@ -582,13 +621,18 @@ const onCanvasClick = () => {
 };
 
 const onRailClick = (rail: Rail) => {
+  // 運転中は分岐レールをクリックすると進む向きが切り替わる
+  if (gameMode.value === "run" && rail.type === "switch") {
+    store.toggleSwitch(rail.id);
+    return;
+  }
   if (gameMode.value !== "build") return;
 
   if (selectedTool.value === "delete") {
     const index = rails.value.findIndex((r) => r.id === rail.id);
     if (index > -1) {
-      // 列が2つに分かれないよう、端がつながっていないレール（周回完成時はどれでも）だけ削除できる
-      if (isRailsLocked.value || store.openPorts.some((p) => p.rail.id === rail.id)) {
+      // 線路が2つに分かれないよう、取り除いても残りがつながったままのレールだけ削除できる
+      if (store.canRemoveRail(rail.id)) {
         saveToHistory();
         rails.value.splice(index, 1);
         if (isRailsLocked.value) {
@@ -596,7 +640,7 @@ const onRailClick = (rail: Rail) => {
           gameMode.value = "build";
         }
       } else {
-        store.showNotification("線路の削除は、端がつながっていないレールのみ可能です", "warning");
+        store.showNotification("線路が2つに分かれてしまうため、このレールは削除できません", "warning");
       }
     }
   }
@@ -680,6 +724,7 @@ watch(gameMode, () => {
   updateGhost();
   updatePierCandidates();
 });
+watch(() => store.switchFacing, () => updateGhost());
 watch(
   () => rails.value.length,
   () => {

@@ -11,7 +11,16 @@ export function useGhostPreview(
   createRail: (
     x: number,
     z: number,
-    type: "straight" | "curve" | "slope" | "curve-slope-up" | "curve-slope-down" | "station" | "crossing"
+    type:
+      | "straight"
+      | "curve"
+      | "slope"
+      | "curve-slope-up"
+      | "curve-slope-down"
+      | "station"
+      | "crossing"
+      | "switch"
+      | "switch-y"
   ) => Rail
 ) {
   const store = useGameStore();
@@ -74,7 +83,9 @@ export function useGhostPreview(
       store.selectedTool === "curve-slope-up" ||
       store.selectedTool === "curve-slope-down" ||
       store.selectedTool === "station" ||
-      store.selectedTool === "crossing"
+      store.selectedTool === "crossing" ||
+      store.selectedTool === "switch" ||
+      store.selectedTool === "switch-y"
     ) {
       if (store.rails.length === 0) {
         if (!store.lastPointer) return; // 初回は向き決めに必要
@@ -91,6 +102,8 @@ export function useGhostPreview(
             | "curve-slope-down"
             | "station"
             | "crossing"
+            | "switch"
+            | "switch-y"
         );
         if (gr.type === "straight" || gr.type === "slope" || gr.type === "station" || gr.type === "crossing") {
           gr.rotation = [gr.rotation[0], desired, gr.rotation[2]];
@@ -183,6 +196,9 @@ export function useGhostPreview(
       } else if (store.selectedTool === "curve-slope-down") {
         if (!store.lastPointer) return;
         store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "curve-slope-down");
+      } else if (store.selectedTool === "switch" || store.selectedTool === "switch-y") {
+        if (!store.lastPointer) return;
+        store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, store.selectedTool);
       }
       return;
     }
