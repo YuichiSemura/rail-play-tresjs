@@ -193,7 +193,12 @@ export function useGhostPreview(
         store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "curve");
       } else if (store.selectedTool === "slope") {
         if (!store.lastPointer) return;
-        store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "slope");
+        // 地面より下がる・高さ制限を超える向きはゴーストを出さない（クリック時に通知する）
+        try {
+          store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "slope");
+        } catch {
+          return;
+        }
       } else if (store.selectedTool === "station") {
         if (!store.lastPointer) return;
         store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "station");
