@@ -113,6 +113,8 @@
 
     <!-- Ghost rail preview -->
     <RailSegment v-if="ghostRail" :key="`ghost-${ghostRail.id}`" :rail="ghostRail" :ghost="true" />
+    <!-- 挿入でずれる側の線路 -->
+    <RailSegment v-for="rail in ghostMovedRails" :key="`ghost-moved-${rail.id}`" :rail="rail" :ghost="true" />
 
     <!-- Ghost tree/building preview -->
     <SceneryTree v-if="ghostTree" :position="ghostTree.position" :rotation="ghostTree.rotation" :ghost="true" />
@@ -183,6 +185,7 @@ const {
   carTransforms,
   trainCustomization,
   ghostRail,
+  ghostMovedRails,
   ghostTree,
   ghostBuilding,
   ghostPier,

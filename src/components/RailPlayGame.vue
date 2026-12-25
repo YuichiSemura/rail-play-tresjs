@@ -117,7 +117,6 @@ import HelpDialog from "./panels/HelpDialog.vue";
 import {
   CURVE_SEGMENT_ANGLE as CURVE_ANGLE,
   RAIL_STRAIGHT_FULL_LENGTH,
-  RAIL_STRAIGHT_HALF_LENGTH,
   RAIL_SLOPE_RUN,
 } from "../constants/rail";
 
@@ -225,9 +224,9 @@ const createRail = (
       if (Math.hypot(dx, dz) > 1e-3) {
         pose.theta = Math.atan2(dz, dx);
       }
-      return makeStraight(pose, RAIL_STRAIGHT_FULL_LENGTH);
+      return makeStraight(pose, store.straightLength);
     }
-    return makeStraight(pose, RAIL_STRAIGHT_FULL_LENGTH);
+    return makeStraight(pose, store.straightLength);
   } else if (type === "curve") {
     if (rails.value.length === 0) {
       const desired = getPlacementRotation();
@@ -457,6 +456,21 @@ const addStationAt = (x: number, z: number) => {
   }
 };
 
+// つなぎ目に直線レールを挿入し、片側の線路をずらす
+const insertStraightAt = (x: number, z: number) => {
+  const plan = store.planStraightInsertion(x, z);
+  if ("error" in plan) {
+    store.showNotification(plan.error, "warning");
+    return;
+  }
+  const moved = new Map(plan.moved.map((r) => [r.id, r]));
+  saveToHistory();
+  rails.value = [...rails.value.map((r) => moved.get(r.id) ?? r), plan.inserted];
+  piers.value = plan.piers;
+  store.isLoopComplete();
+  store.notifyLoopCloseIssue();
+};
+
 const onPlaneClick = (event: ClickEvent) => {
   if (gameMode.value !== "build") return;
   if (selectedTool.value === "none") return;
@@ -491,6 +505,11 @@ const onPlaneClick = (event: ClickEvent) => {
       return;
     }
 
+    if (selectedTool.value === "straight" && store.straightPlacement === "insert") {
+      insertStraightAt(point.x, point.z);
+      return;
+    }
+
     let newRail: Rail;
     try {
       newRail = createRail(point.x, point.z, selectedTool.value);
@@ -513,7 +532,7 @@ const onPlaneClick = (event: ClickEvent) => {
       if (newRail.type === "straight" || newRail.type === "slope") {
         newRail.rotation = [newRail.rotation[0], getPlacementRotation(), newRail.rotation[2]];
         const [ix, iy, iz] = newRail.position;
-        const len = newRail.type === "straight" ? RAIL_STRAIGHT_HALF_LENGTH : RAIL_SLOPE_RUN / 2;
+        const len = newRail.type === "straight" ? store.straightLength / 2 : RAIL_SLOPE_RUN / 2;
         const dirX = Math.cos(-newRail.rotation[1]);
         const dirZ = Math.sin(-newRail.rotation[1]);
         const startY = newRail.connections.start[1];
@@ -725,6 +744,7 @@ watch(gameMode, () => {
   updatePierCandidates();
 });
 watch(() => store.switchFacing, () => updateGhost());
+watch([() => store.straightLength, () => store.straightPlacement], () => updateGhost());
 watch(
   () => rails.value.length,
   () => {

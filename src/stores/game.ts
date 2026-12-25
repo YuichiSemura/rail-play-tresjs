@@ -1,7 +1,7 @@
 import { ref, computed } from "vue";
 import { defineStore } from "pinia";
 import type { Rail } from "../types/rail";
-import type { GameMode } from "../types/common";
+import type { GameMode, Vec3 } from "../types/common";
 import type {
   TreeData,
   BuildingData,
@@ -12,6 +12,7 @@ import type {
 } from "../types/gameObjects";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
 import { useRailsGeometry } from "../composables/useRailsGeometry";
+import { RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
 export type CameraMode = "orbit" | "front" | "follow";
 
@@ -36,7 +37,7 @@ const makeInitialCarPoses = (): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
-  const { analyzeTrack } = useRailsGeometry();
+  const { analyzeTrack, makeStraight, transformRail, railPorts, canPlaceRail } = useRailsGeometry();
 
   // ============================
   // ゲームオブジェクト
@@ -88,7 +89,13 @@ export const useGameStore = defineStore("game", () => {
   const placementYaw = ref(0);
   /** 分岐レールの置き方（diverge: 端から分かれる / merge: 端に向かって合流する） */
   const switchFacing = ref<"diverge" | "merge">("diverge");
+  /** 直線レールの長さ（1 / ½ / ¼ 本分） */
+  const straightLength = ref(RAIL_STRAIGHT_FULL_LENGTH);
+  /** 直線レールの置き方（extend: 空いている端につなぐ / insert: つなぎ目に挿入する） */
+  const straightPlacement = ref<"extend" | "insert">("extend");
   const ghostRail = ref<Rail | null>(null);
+  /** 挿入でずれる側のレール（移動後の位置） */
+  const ghostMovedRails = ref<Rail[]>([]);
   const ghostTree = ref<{ position: [number, number, number]; rotation?: [number, number, number] } | null>(null);
   const ghostBuilding = ref<{
     position: [number, number, number];
@@ -237,6 +244,7 @@ export const useGameStore = defineStore("game", () => {
 
   const resetGhosts = () => {
     ghostRail.value = null;
+    ghostMovedRails.value = [];
     ghostTree.value = null;
     ghostBuilding.value = null;
     ghostPier.value = null;
@@ -319,6 +327,69 @@ export const useGameStore = defineStore("game", () => {
     return seen.size === neighbors.size;
   };
 
+  /**
+   * カーソルに最も近いつなぎ目に直線レールを挿入したときの線路（保存データは変えない）
+   * つなぎ目で線路を2つに切り、レールの少ない側を、挿入するレールの長さだけ平行移動する
+   * つなぎ目が輪の一部（切っても線路が分かれない）のときは挿入できない
+   */
+  const planStraightInsertion = (
+    x: number,
+    z: number
+  ): { inserted: Rail; moved: Rail[]; piers: PierData[] } | { error: string } => {
+    const { ports, partner } = trackGraph.value;
+    let joint = -1;
+    let minDistance = Number.POSITIVE_INFINITY;
+    ports.forEach((port, i) => {
+      if (partner[i] < i) return; // 未接続と、ペアの2つ目は除く
+      const distance = Math.hypot(port.point[0] - x, port.point[2] - z);
+      if (distance < minDistance) {
+        minDistance = distance;
+        joint = i;
+      }
+    });
+    if (joint === -1) return { error: "レールを挿入できるつなぎ目がありません" };
+
+    // つなぎ目を切ったときに、片側から届くレール
+    const cut = [joint, partner[joint]];
+    const neighbors = new Map<string, string[]>();
+    ports.forEach((port, i) => {
+      const list = neighbors.get(port.rail.id) ?? [];
+      if (partner[i] !== -1 && !cut.includes(i)) list.push(ports[partner[i]].rail.id);
+      neighbors.set(port.rail.id, list);
+    });
+    const far = new Set([ports[cut[1]].rail.id]);
+    const queue = [ports[cut[1]].rail.id];
+    while (queue.length > 0) {
+      for (const next of neighbors.get(queue.pop() as string) ?? []) {
+        if (far.has(next)) continue;
+        far.add(next);
+        queue.push(next);
+      }
+    }
+    if (far.has(ports[cut[0]].rail.id)) return { error: "輪になっている部分には挿入できません" };
+
+    // レールの少ない側を動かす。動かさない側の端から、挿入するレールを延ばす
+    const moveFar = far.size * 2 <= neighbors.size;
+    const fixed = ports[moveFar ? cut[0] : cut[1]];
+    const movedSource = rails.value.filter((r) => far.has(r.id) === moveFar);
+    const inserted = makeStraight({ point: fixed.point, theta: fixed.heading }, straightLength.value);
+    const to = inserted.connections.end;
+    const moved = movedSource.map((r) => transformRail(r, fixed.point, to, 0));
+    if (![inserted, ...moved].every(canPlaceRail)) return { error: "線路がエリア外に出るため挿入できません" };
+
+    // 動く側のレールの端の真下にある橋脚も一緒に動かす（切ったつなぎ目の橋脚は残す）
+    const near = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.1;
+    const movedPoints = movedSource.flatMap(railPorts).map((p) => p.point);
+    const dx = to[0] - fixed.point[0];
+    const dz = to[2] - fixed.point[2];
+    const movedPiers = piers.value.map((pier) =>
+      !near(pier.position, fixed.point) && movedPoints.some((q) => near(pier.position, q))
+        ? { ...pier, position: [pier.position[0] + dx, pier.position[1], pier.position[2] + dz] as Vec3 }
+        : pier
+    );
+    return { inserted, moved, piers: movedPiers };
+  };
+
   /** 分岐レールの進む側を切り替える */
   const toggleSwitch = (id: string) => {
     switchStates.value[id] = switchStates.value[id] === "branch" ? "end" : "branch";
@@ -334,8 +405,8 @@ export const useGameStore = defineStore("game", () => {
     // カメラ
     cameraMode, cameraPosition, cameraRotation, followTarget,
     // ゴーストプレビュー
-    lastPointer, placementYaw, switchFacing,
-    ghostRail, ghostTree, ghostBuilding, ghostPier, pierCandidates,
+    lastPointer, placementYaw, switchFacing, straightLength, straightPlacement,
+    ghostRail, ghostMovedRails, ghostTree, ghostBuilding, ghostPier, pierCandidates,
     // 列車表示
     carTransforms,
     // 通知
@@ -351,6 +422,6 @@ export const useGameStore = defineStore("game", () => {
     saveDataInfo,
     // アクション
     incrementTrainKey, resetGhosts, resetToOrbit,
-    correctedRails, trackGraph, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain, canRemoveRail, toggleSwitch,
+    correctedRails, trackGraph, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain, canRemoveRail, planStraightInsertion, toggleSwitch,
   };
 });
