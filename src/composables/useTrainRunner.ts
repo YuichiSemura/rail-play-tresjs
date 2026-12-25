@@ -1,8 +1,18 @@
 import { watch, onUnmounted } from "vue";
 import { useGameStore, type CarPose } from "../stores/game";
 import { useRailsGeometry } from "./useRailsGeometry";
-import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
-import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
+import {
+  CAR_SPACING,
+  CAR_COUNT,
+  HEIGHT_OFFSET,
+  WHEEL_BASE,
+} from "../constants/train";
+import {
+  CURVE_SEGMENT_ANGLE as CURVE_ANGLE,
+  RAIL_CURVE_RADIUS,
+  RAIL_HEIGHT,
+  RAIL_STRAIGHT_FULL_LENGTH,
+} from "../constants/rail";
 import type { Rail } from "../types/rail";
 import type { PortSide, RouteStep } from "./useRailsGeometry";
 
@@ -45,8 +55,11 @@ export function useTrainRunner() {
   // タブ復帰時などの大きなフレーム間隔で瞬間移動しないための上限
   const MAX_DT = 0.1;
 
-  // 後続車両の位置を決めるのに必要な履歴の長さ
   const TRAIN_LENGTH = (CAR_COUNT - 1) * CAR_SPACING;
+  // 後続車両（最後尾の後ろの車輪まで）の位置を決めるのに必要な履歴の長さ
+  const HISTORY_LENGTH = TRAIN_LENGTH + WHEEL_BASE / 2;
+  // 車輪の下端から車体の中心までの高さ（平らな所では、レールの上面から HEIGHT_OFFSET - RAIL_HEIGHT 上が中心）
+  const WHEEL_TO_CENTER = HEIGHT_OFFSET - RAIL_HEIGHT;
 
   // 先頭車両が通ってきた区間（最後が今いる区間）と、その区間の中での進行距離。空なら次のフレームで初期位置に置く
   let steps: RunStep[] = [];
@@ -106,7 +119,7 @@ export function useTrainRunner() {
     steps = [makeStep(0, siblingPort(0, passSide(0)))];
     leadDist = 0;
     let behind = 0;
-    while (behind < TRAIN_LENGTH) {
+    while (behind < HISTORY_LENGTH) {
       const prev = prevStep(steps[0]);
       if (!prev) break;
       steps.unshift(prev);
@@ -130,7 +143,7 @@ export function useTrainRunner() {
     }
     let keep = steps.length - 1;
     let behind = leadDist;
-    while (keep > 0 && behind < TRAIN_LENGTH) {
+    while (keep > 0 && behind < HISTORY_LENGTH) {
       keep--;
       behind += steps[keep].length;
     }
@@ -388,11 +401,10 @@ export function useTrainRunner() {
     trainPoseCallbacks.forEach((callback) => callback(pose));
   };
 
-  const angleLerp = (current: number, target: number, t: number) => {
-    let delta = target - current;
-    while (delta > Math.PI) delta -= Math.PI * 2;
-    while (delta < -Math.PI) delta += Math.PI * 2;
-    return current + delta * t;
+  /** 先頭車両から back だけ後ろ（負なら前）の線路上の姿勢 */
+  const poseAt = (back: number): CarPose => {
+    const { step, t } = back < 0 ? locateAhead(-back) : locateBehind(back);
+    return getPoseOnStep(step, t);
   };
 
   /**
@@ -409,15 +421,23 @@ export function useTrainRunner() {
     // 後続車両の位置計算（先頭から順番に、通ってきた区間をさかのぼる）
     const poses: CarPose[] = [];
     for (let i = 0; i < CAR_COUNT; i++) {
-      const { step, t: tt } = locateBehind(i * CAR_SPACING);
-      const pose = getPoseOnStep(step, tt);
+      const pose = poseAt(i * CAR_SPACING);
 
-      // ピッチ角度のスムージング（レール境界での急激な変化を防ぐ）
-      const prev = store.carTransforms[i];
-      const PITCH_LERP = 0.08; // 60fps 基準の1フレームあたりの補間率
-      const pitchLerp = 1 - (1 - PITCH_LERP) ** (dt * 60);
-      const smoothedPitch = prev ? angleLerp(prev.rotation[0], pose.rotation[0], pitchLerp) : pose.rotation[0];
-      poses.push({ position: pose.position, rotation: [smoothedPitch, pose.rotation[1], pose.rotation[2]] });
+      // 前後の車輪をそれぞれ線路上に置き、その2点から車体の傾きと高さを決める
+      // （車体の中心の1点だけで決めると、坂の途中や坂の出入口で車輪が浮いたり沈んだりする）
+      const front = poseAt(i * CAR_SPACING - WHEEL_BASE / 2).position;
+      const rear = poseAt(i * CAR_SPACING + WHEEL_BASE / 2).position;
+      const pitch = Math.atan2(
+        front[1] - rear[1],
+        Math.hypot(front[0] - rear[0], front[2] - rear[2]),
+      );
+      // 傾いた車体は、車輪を結ぶ線から垂直に WHEEL_TO_CENTER 離れた所に中心が来る
+      const y =
+        (front[1] + rear[1]) / 2 + WHEEL_TO_CENTER * (1 / Math.cos(pitch) - 1);
+      poses.push({
+        position: [pose.position[0], y, pose.position[2]],
+        rotation: [-pitch, pose.rotation[1], pose.rotation[2]],
+      });
     }
     store.carTransforms = poses;
 
