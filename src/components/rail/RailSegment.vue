@@ -5,7 +5,7 @@
       <TresMesh :position="rail.position" :rotation="rail.rotation">
         <TresBoxGeometry :args="[RAIL_STRAIGHT_FULL_LENGTH, RAIL_HEIGHT, RAIL_THICKNESS]" />
         <TresMeshLambertMaterial
-          :color="ghost ? '#6AA0FF' : '#4169E1'"
+          :color="railColor"
           :transparent="ghost"
           :opacity="ghost ? 0.35 : 1"
           :side="2"
@@ -37,7 +37,7 @@
       <TresGroup v-if="curveGeometry" :rotation="[0, -Math.PI / 4, 0]">
         <TresMesh :geometry="curveGeometry" :position="[0, 0, 0]" :rotation="[Math.PI / 2, 0, 0]">
           <TresMeshLambertMaterial
-            :color="ghost ? '#6AA0FF' : '#4169E1'"
+            :color="railColor"
             :transparent="ghost"
             :opacity="ghost ? 0.35 : 1"
             :side="2"
@@ -56,7 +56,7 @@
       <TresGroup v-if="curveGeometry" :rotation="[0, Math.PI / 4, 0]">
         <TresMesh :geometry="curveGeometry" :position="[0, 0, 0]" :rotation="[Math.PI / 2, 0, 0]">
           <TresMeshLambertMaterial
-            :color="ghost ? '#6AA0FF' : '#4169E1'"
+            :color="railColor"
             :transparent="ghost"
             :opacity="ghost ? 0.35 : 1"
             :side="2"
@@ -133,15 +133,24 @@
       </TresGroup>
       <RailCrossing :position="rail.position" :rotation="rail.rotation" :ghost="ghost" />
     </TresGroup>
+
+    <!-- Switch rail: 直線・カーブの2本を重ねて描く。進まない側は灰色にし、進む側を少し上に描いて重なりのちらつきを防ぐ -->
+    <TresGroup v-else-if="rail.type === 'switch'" :key="`switch-${rail.id}`">
+      <TresGroup v-for="path in switchPaths" :key="path.to" :position="[0, path.active ? 0.004 : 0, 0]">
+        <RailSegment :rail="path.rail" :ghost="ghost" :inactive="!path.active" />
+      </TresGroup>
+    </TresGroup>
   </TresGroup>
 </template>
 
 <script setup lang="ts">
 import type { Rail } from "../../types/rail";
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import * as THREE from "three";
 import RailStation from "./RailStation.vue";
 import RailCrossing from "./RailCrossing.vue";
+import { useGameStore } from "../../stores/game";
+import { useRailsGeometry } from "../../composables/useRailsGeometry";
 import {
   RAIL_STRAIGHT_FULL_LENGTH,
   CURVE_SEGMENT_ANGLE,
@@ -156,6 +165,8 @@ import {
 const props = defineProps<{
   rail: Rail;
   ghost?: boolean;
+  /** 分岐レールのうち、今は進まない側 */
+  inactive?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -166,6 +177,19 @@ const onClick = () => {
   if (props.ghost) return;
   emit("click", props.rail);
 };
+
+const store = useGameStore();
+const { switchPath } = useRailsGeometry();
+
+const railColor = computed(() => (props.ghost ? "#6AA0FF" : props.inactive ? "#9AA4B8" : "#4169E1"));
+
+// 分岐レールの2本の通り道（start → end / start → branch）
+const switchPaths = computed(() => {
+  const rail = props.rail;
+  if (rail.type !== "switch") return [];
+  const selected = store.switchStates[rail.id] ?? "end";
+  return (["end", "branch"] as const).map((to) => ({ to, rail: switchPath(rail, to), active: to === selected }));
+});
 
 const curveGeometry = ref<THREE.ExtrudeGeometry | null>(null);
 const slopeGeometry = ref<THREE.BufferGeometry | null>(null);

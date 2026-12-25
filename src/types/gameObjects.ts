@@ -39,6 +39,8 @@ export type ToolType =
   | "pier"
   | "station"
   | "crossing"
+  | "switch"
+  | "switch-y"
   | "delete";
 
 /** ゲームオブジェクトのRefをまとめた型 */

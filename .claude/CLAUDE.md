@@ -35,7 +35,7 @@
 
 - `useRailsGeometry()` — pure geometry/placement utilities
 - `useGhostPreview(createRail)` — ghost preview + smart snap (1 param)
-- `useTrainRunner()` — train physics, watches `store.trainKey` for reset
+- `useTrainRunner()` — train physics on the track graph (`store.trackGraph`), watches `store.trainKey` for reset
 - `useCameraController()` — camera modes: orbit / front / follow
 - `useUndoRedo()` — save/undo/redo (build mode only, max 50 states)
 - `useSaveLoad()` — auto-save (1.5s debounce), manual save (2 slots)
@@ -43,8 +43,8 @@
 
 ### Types
 
-- `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing
-- `types/gameObjects.ts` — `ToolType` (12 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
+- `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing | Switch
+- `types/gameObjects.ts` — `ToolType` (14 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
 - `types/common.ts` — `Vec3`, `GameMode`, `Pose`, `CarPose`
 
 ### Coordinate System
@@ -74,13 +74,17 @@
 
 ### Rail placement rules
 
-- Connections are not stored: each rail has 2 ports (`railPorts`: point + outward heading), and ports that touch (< 0.01, same height, opposite heading) are treated as connected on every evaluation
+- Connections are not stored: each rail has ports (`railPorts`: point + outward heading; 2 ports, switches have a 3rd `branch`), and ports that touch (< 0.01, same height, opposite heading) are treated as connected on every evaluation
   - Array order of `store.rails` is NOT the connection order; rails can be placed from any open port (`store.openPorts`), so a rail may be traversed end → start (`RouteStep.reversed`)
-  - New rails are always created with `start` at the chosen port (the port nearest the cursor), heading outward
-- Rails can only be deleted if they have an open port (any rail while the loop is locked), so the track never splits in two
-- Loop detection (`isLoopComplete`) auto-locks rails and switches to run mode
-  - Traces the connected rails (`traceRoute`); the two open ends must meet with matching height and heading; small position gaps are absorbed by joint play (≤ ±3° per joint, `closeLoop` in `useRailsGeometry`)
-  - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / piers use (same order as `rails`); `store.trainRoute` = corrected rails in traversal order, used by the train
+  - New rails are created with `start` at the chosen port (the port nearest the cursor), heading outward — except a merging switch (`store.switchFacing === "merge"`), which puts its `end` / `branch` there
+- Rails can only be deleted if the rest stays in one piece (`store.canRemoveRail`)
+- Completion (`isLoopComplete`) = every port is connected (no dead ends in any switch setting); it auto-locks rails and switches to run mode
+  - `analyzeTrack` in `useRailsGeometry`: open ports that are near each other (< 0.5) with matching height and heading are joined by joint play (≤ ±3° per joint); the correction is solved over a DFS spanning tree, with one closure constraint per non-tree joint (handles multiple loops)
+  - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / piers use (same order as `rails`); `store.trackGraph` = ports of corrected rails + `partner` (incl. joint-play joints), used by the train
+- Switches (`type: "switch"`, `variant: "y" | "left" | "right"`): `start` = trunk; `end` = straight (left curve for Y); `branch` = curve. `switchPath(rail, "end" | "branch")` returns the path as a plain straight / curve rail (rendering and train use it)
+  - Switch setting lives in `store.switchStates` (not saved, not in history); click a switch in run mode to toggle. Entering from `end` / `branch` always merges (spring point)
+  - The train's lead car follows the graph; trailing cars follow the lead's path history (`useTrainRunner`)
+  - A parallel passing loop made of 片開き switches does not close (siding is 0.343 shorter; too much for joint play); Y switches close exactly
 - Once locked, must clear all to place new rails
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 
