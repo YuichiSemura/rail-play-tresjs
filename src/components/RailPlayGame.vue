@@ -504,6 +504,7 @@ const onPlaneClick = (event: ClickEvent) => {
     }
     saveToHistory();
     rails.value.push(newRail);
+    store.isLoopComplete();
     store.notifyLoopCloseIssue();
     return;
   }
