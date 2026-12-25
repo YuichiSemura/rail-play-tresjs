@@ -204,6 +204,7 @@ const createRail = (
     | "crossing"
     | "switch"
     | "switch-y"
+    | "switch-double"
 ): Rail => {
   // カーソルに最も近い未接続の端から外向きに延ばす（なければ原点+X）
   let pose: Pose = { point: [0, 0, 0], theta: 0 };
@@ -240,7 +241,7 @@ const createRail = (
       };
       const dL = Math.abs(norm(desired - leftYaw));
       const dR = Math.abs(norm(desired - rightYaw));
-      return dL <= dR ? makeLeftCurve(pose) : makeRightCurve(pose);
+      return dL <= dR ? makeLeftCurve(pose, store.curveRadius) : makeRightCurve(pose, store.curveRadius);
     }
 
     const leftSide = (() => {
@@ -250,7 +251,7 @@ const createRail = (
       const cross = dir.x * vz - dir.z * vx;
       return cross <= 0;
     })();
-    return leftSide ? makeLeftCurve(pose) : makeRightCurve(pose);
+    return leftSide ? makeLeftCurve(pose, store.curveRadius) : makeRightCurve(pose, store.curveRadius);
   } else if (type === "slope") {
     const sx = pose.point[0];
     const sz = pose.point[2];
@@ -333,15 +334,17 @@ const createRail = (
 
     const ascending = false;
     return leftSide ? makeLeftCurveSlope(pose, ascending) : makeRightCurveSlope(pose, ascending);
-  } else if (type === "switch" || type === "switch-y") {
+  } else if (type === "switch" || type === "switch-y" || type === "switch-double") {
     if (rails.value.length === 0) {
       pose.theta = getPlacementRotation();
     }
     // 置き方の候補（分かれる: start を端に置く / 合流する: end か branch を端に置く）
     const merge = store.switchFacing === "merge";
     const candidates =
-      type === "switch"
-        ? (["left", "right"] as const).map((variant) => makeSwitch(pose, variant, merge ? "end" : "start"))
+      type === "switch" || type === "switch-double"
+        ? (type === "switch" ? (["left", "right"] as const) : (["double-left", "double-right"] as const)).map(
+            (variant) => makeSwitch(pose, variant, merge ? "end" : "start")
+          )
         : merge
           ? (["end", "branch"] as const).map((via) => makeSwitch(pose, "y", via))
           : [makeSwitch(pose, "y")];
@@ -494,7 +497,8 @@ const onPlaneClick = (event: ClickEvent) => {
     selectedTool.value === "curve-slope-up" ||
     selectedTool.value === "curve-slope-down" ||
     selectedTool.value === "switch" ||
-    selectedTool.value === "switch-y"
+    selectedTool.value === "switch-y" ||
+    selectedTool.value === "switch-double"
   ) {
     if (isRailsLocked.value) {
       store.showNotification(
@@ -563,13 +567,13 @@ const onPlaneClick = (event: ClickEvent) => {
         if ((newRail.direction || "left") === "left") {
           if (dR < dL) {
             const pose = { point: newRail.connections.start, theta: base } as Pose;
-            const rerail = makeRightCurve(pose);
+            const rerail = makeRightCurve(pose, store.curveRadius);
             newRail = rerail;
           }
         } else {
           if (dL < dR) {
             const pose = { point: newRail.connections.start, theta: base } as Pose;
-            const rerail = makeLeftCurve(pose);
+            const rerail = makeLeftCurve(pose, store.curveRadius);
             newRail = rerail;
           }
         }

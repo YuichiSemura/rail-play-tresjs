@@ -19,6 +19,11 @@ export const RAIL_CURVE_RADIUS = 2;
 export const RAIL_CURVE_INNER_RADIUS = RAIL_CURVE_RADIUS - RAIL_THICKNESS / 2; // 1.8
 export const RAIL_CURVE_OUTER_RADIUS = RAIL_CURVE_RADIUS + RAIL_THICKNESS / 2; // 2.2
 
+// 複線の線路間隔（プラレールの複線幅 60mm を、直線 216mm = 2 として換算）
+export const RAIL_DOUBLE_TRACK_SPACING = RAIL_STRAIGHT_FULL_LENGTH * (60 / 216); // ≈ 0.556
+// 複線外側曲線の半径（通常のカーブと並べると、線路間隔のまま曲がる）
+export const RAIL_DOUBLE_CURVE_RADIUS = RAIL_CURVE_RADIUS + RAIL_DOUBLE_TRACK_SPACING; // ≈ 2.556
+
 // カーブレールの垂直方向の厚み（Extrude depth）
 export const RAIL_HEIGHT = 0.1;
 

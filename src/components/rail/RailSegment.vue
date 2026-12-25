@@ -135,6 +135,23 @@
       <RailCrossing :position="rail.position" :rotation="rail.rotation" :ghost="ghost" />
     </TresGroup>
 
+    <!-- S-curve（単線・複線ポイントの分岐側。輪郭はワールド座標で作る） -->
+    <TresGroup v-else-if="rail.type === 's-curve'" :key="`s-curve-${rail.id}`">
+      <TresMesh
+        v-if="sCurveGeometry"
+        :geometry="sCurveGeometry"
+        :position="[0, rail.connections.start[1], 0]"
+        :rotation="[Math.PI / 2, 0, 0]"
+      >
+        <TresMeshLambertMaterial
+          :color="railColor"
+          :transparent="ghost"
+          :opacity="ghost ? 0.35 : 1"
+          :side="2"
+        />
+      </TresMesh>
+    </TresGroup>
+
     <!-- Switch rail: 直線・カーブの2本を重ねて描く。進まない側は灰色にし、進む側を少し上に描いて重なりのちらつきを防ぐ -->
     <TresGroup v-else-if="rail.type === 'switch'" :key="`switch-${rail.id}`">
       <TresGroup v-for="path in switchPaths" :key="path.to" :position="[0, path.active ? 0.004 : 0, 0]">
@@ -155,8 +172,6 @@ import { useRailsGeometry } from "../../composables/useRailsGeometry";
 import {
   RAIL_STRAIGHT_FULL_LENGTH,
   CURVE_SEGMENT_ANGLE,
-  RAIL_CURVE_INNER_RADIUS,
-  RAIL_CURVE_OUTER_RADIUS,
   RAIL_HEIGHT,
   RAIL_THICKNESS,
   RAIL_SLOPE_RUN,
@@ -180,7 +195,7 @@ const onClick = () => {
 };
 
 const store = useGameStore();
-const { switchPath } = useRailsGeometry();
+const { switchPath, curveRadius, sCurvePose } = useRailsGeometry();
 
 // 直線レールの長さ（1 / ½ / ¼ 本分）
 const straightLength = computed(() => {
@@ -201,6 +216,7 @@ const switchPaths = computed(() => {
 const curveGeometry = ref<THREE.ExtrudeGeometry | null>(null);
 const slopeGeometry = ref<THREE.BufferGeometry | null>(null);
 const curveSlopeGeometry = ref<THREE.BufferGeometry | null>(null);
+const sCurveGeometry = ref<THREE.ExtrudeGeometry | null>(null);
 
 // より直線的なease-in-out関数（緩やかな曲線）
 const easeInOutQuad = (t: number) => {
@@ -300,23 +316,25 @@ const buildCurveGeometry = () => {
   }
   if (props.rail.type !== "curve") return;
   const isRight = props.rail.direction === "right";
+  const outerRadius = curveRadius(props.rail) + RAIL_THICKNESS / 2;
+  const innerRadius = curveRadius(props.rail) - RAIL_THICKNESS / 2;
   const shape = new THREE.Shape();
   const a0 = 0;
   const a1 = CURVE_SEGMENT_ANGLE;
   if (!isRight) {
-    shape.moveTo(RAIL_CURVE_OUTER_RADIUS * Math.cos(a0), RAIL_CURVE_OUTER_RADIUS * Math.sin(a0));
-    shape.absarc(0, 0, RAIL_CURVE_OUTER_RADIUS, a0, a1, false);
-    shape.lineTo(RAIL_CURVE_INNER_RADIUS * Math.cos(a1), RAIL_CURVE_INNER_RADIUS * Math.sin(a1));
-    shape.absarc(0, 0, RAIL_CURVE_INNER_RADIUS, a1, a0, true);
-    shape.lineTo(RAIL_CURVE_OUTER_RADIUS * Math.cos(a0), RAIL_CURVE_OUTER_RADIUS * Math.sin(a0));
+    shape.moveTo(outerRadius * Math.cos(a0), outerRadius * Math.sin(a0));
+    shape.absarc(0, 0, outerRadius, a0, a1, false);
+    shape.lineTo(innerRadius * Math.cos(a1), innerRadius * Math.sin(a1));
+    shape.absarc(0, 0, innerRadius, a1, a0, true);
+    shape.lineTo(outerRadius * Math.cos(a0), outerRadius * Math.sin(a0));
   } else {
     const a0r = -CURVE_SEGMENT_ANGLE;
     const a1r = 0;
-    shape.moveTo(RAIL_CURVE_OUTER_RADIUS * Math.cos(a0r), RAIL_CURVE_OUTER_RADIUS * Math.sin(a0r));
-    shape.absarc(0, 0, RAIL_CURVE_OUTER_RADIUS, a0r, a1r, false);
-    shape.lineTo(RAIL_CURVE_INNER_RADIUS * Math.cos(a1r), RAIL_CURVE_INNER_RADIUS * Math.sin(a1r));
-    shape.absarc(0, 0, RAIL_CURVE_INNER_RADIUS, a1r, a0r, true);
-    shape.lineTo(RAIL_CURVE_OUTER_RADIUS * Math.cos(a0r), RAIL_CURVE_OUTER_RADIUS * Math.sin(a0r));
+    shape.moveTo(outerRadius * Math.cos(a0r), outerRadius * Math.sin(a0r));
+    shape.absarc(0, 0, outerRadius, a0r, a1r, false);
+    shape.lineTo(innerRadius * Math.cos(a1r), innerRadius * Math.sin(a1r));
+    shape.absarc(0, 0, innerRadius, a1r, a0r, true);
+    shape.lineTo(outerRadius * Math.cos(a0r), outerRadius * Math.sin(a0r));
   }
   const extrudeSettings: THREE.ExtrudeGeometryOptions = { depth: RAIL_HEIGHT, bevelEnabled: false, curveSegments: 32 };
   const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
@@ -444,10 +462,36 @@ const buildCurveSlopeGeometry = () => {
   curveSlopeGeometry.value = geom;
 };
 
+// S 字: 中心線の左右にレール幅の半分ずつ離した輪郭を、カーブと同じく押し出す（Shape の x, y = ワールドの x, z）
+const buildSCurveGeometry = () => {
+  if (sCurveGeometry.value) {
+    sCurveGeometry.value.dispose();
+    sCurveGeometry.value = null;
+  }
+  if (props.rail.type !== "s-curve") return;
+  const segments = 32;
+  const pose = { point: props.rail.connections.start, theta: props.rail.rotation[1] };
+  const left: THREE.Vector2[] = [];
+  const right: THREE.Vector2[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const { point, theta } = sCurvePose(pose, props.rail.direction, i / segments);
+    // 左向きの単位ベクトルは (-sin θ, -cos θ)
+    const lx = -Math.sin(theta) * (RAIL_THICKNESS / 2);
+    const lz = -Math.cos(theta) * (RAIL_THICKNESS / 2);
+    left.push(new THREE.Vector2(point[0] + lx, point[2] + lz));
+    right.push(new THREE.Vector2(point[0] - lx, point[2] - lz));
+  }
+  const shape = new THREE.Shape([...left, ...right.reverse()]);
+  const geom = new THREE.ExtrudeGeometry(shape, { depth: RAIL_HEIGHT, bevelEnabled: false });
+  geom.translate(0, 0, -RAIL_HEIGHT);
+  sCurveGeometry.value = geom;
+};
+
 onMounted(() => {
   buildCurveGeometry();
   buildSlopeGeometry();
   buildCurveSlopeGeometry();
+  buildSCurveGeometry();
 });
 
 watch(
@@ -456,6 +500,7 @@ watch(
     buildCurveGeometry();
     buildSlopeGeometry();
     buildCurveSlopeGeometry();
+    buildSCurveGeometry();
   },
   { deep: true }
 );

@@ -113,6 +113,17 @@
           分岐（Y字）
         </v-btn>
       </v-item>
+      <v-item value="switch-double" v-slot="{ isSelected, toggle }">
+        <v-btn
+          :color="isSelected ? 'primary' : undefined"
+          :variant="isSelected ? 'elevated' : 'outlined'"
+          @click="toggle"
+          :disabled="store.isRailsLocked"
+        >
+          <v-icon>mdi-source-fork</v-icon>
+          分岐（単線・複線）
+        </v-btn>
+      </v-item>
       <v-item value="tree" v-slot="{ isSelected, toggle }">
         <v-btn
           :color="isSelected ? 'primary' : undefined"
@@ -183,7 +194,20 @@
       </div>
     </div>
 
-    <div v-if="store.selectedTool === 'switch' || store.selectedTool === 'switch-y'" class="px-2 pb-2">
+    <div v-if="store.selectedTool === 'curve'" class="px-2 pb-2">
+      <v-btn-toggle v-model="store.curveRadius" mandatory density="comfortable" color="primary" variant="outlined">
+        <v-btn :value="RAIL_CURVE_RADIUS">通常</v-btn>
+        <v-btn :value="RAIL_DOUBLE_CURVE_RADIUS">複線外側</v-btn>
+      </v-btn-toggle>
+      <div v-if="store.curveRadius === RAIL_DOUBLE_CURVE_RADIUS" class="text-body-small text-medium-emphasis mt-1">
+        複線の外側に置くカーブです。内側の線路には通常のカーブを置きます
+      </div>
+    </div>
+
+    <div
+      v-if="store.selectedTool === 'switch' || store.selectedTool === 'switch-y' || store.selectedTool === 'switch-double'"
+      class="px-2 pb-2"
+    >
       <v-btn-toggle v-model="store.switchFacing" mandatory density="comfortable" color="primary" variant="outlined">
         <v-btn value="diverge">
           <v-icon>mdi-call-split</v-icon>
@@ -372,7 +396,7 @@ import { useStorageStore } from "../../stores/storage";
 import { useUndoRedo } from "../../composables/useUndoRedo";
 import { usePresets } from "../../composables/usePresets";
 import { useSaveLoad } from "../../composables/useSaveLoad";
-import { RAIL_STRAIGHT_FULL_LENGTH } from "../../constants/rail";
+import { RAIL_CURVE_RADIUS, RAIL_DOUBLE_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../../constants/rail";
 
 const store = useGameStore();
 const storageStore = useStorageStore();
@@ -412,6 +436,7 @@ watch(
         "crossing",
         "switch",
         "switch-y",
+        "switch-double",
       ];
       if (railTools.includes(store.selectedTool)) {
         store.selectedTool = "tree";

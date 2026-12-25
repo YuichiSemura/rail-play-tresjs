@@ -37,7 +37,7 @@ type RunStep = RouteStep & { length: number; entry: number; exit: number };
  */
 export function useTrainRunner() {
   const store = useGameStore();
-  const { segmentLength, switchPath } = useRailsGeometry();
+  const { segmentLength, switchPath, curveRadius, sCurvePose } = useRailsGeometry();
 
   // Internal state
   const initialPose: CarPose[] = Array.from({ length: CAR_COUNT }, (_, i) => ({
@@ -346,17 +346,24 @@ export function useTrainRunner() {
 
       return { position: [x, y, z], rotation: [-pitch, -yaw, 0] };
     }
-    // 分岐レールは区間を作るときに直線・カーブへ置き換えるので、ここには来ない
+    // 分岐レールは区間を作るときに直線・カーブ・S 字へ置き換えるので、ここには来ない
     if (r.type === "switch") return getPoseOnRail(switchPath(r, "end"), t);
-    // curve（通常のカーブ、高度変化なし）
+    if (r.type === "s-curve") {
+      const { point, theta } = sCurvePose({ point: r.connections.start, theta: r.rotation[1] }, r.direction, t);
+      // 直線と同じく、進行方向 (cos θ, -sin θ) から yaw を求める
+      const yaw = Math.atan2(Math.cos(theta), -Math.sin(theta));
+      return { position: [point[0], point[1] + HEIGHT_OFFSET, point[2]], rotation: [0, yaw, 0] };
+    }
+    // curve（通常のカーブ・複線外側曲線、高度変化なし）
     const cx = r.position[0];
     const cz = r.position[2];
     const theta = r.rotation[1];
     const sgn = r.direction === "right" ? -1 : 1;
+    const radius = curveRadius(r);
 
     const phi = -(theta - sgn * (Math.PI / 2) + sgn * CURVE_ANGLE * t);
-    const x = cx + Math.cos(phi) * RAIL_CURVE_RADIUS;
-    const z = cz + Math.sin(phi) * RAIL_CURVE_RADIUS;
+    const x = cx + Math.cos(phi) * radius;
+    const z = cz + Math.sin(phi) * radius;
 
     const tx = -sgn * Math.sin(phi);
     const tz = sgn * Math.cos(phi);
