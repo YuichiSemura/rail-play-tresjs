@@ -75,6 +75,7 @@
 
     <!-- Rails -->
     <RailSegment v-for="rail in correctedRails" :key="rail.id" :rail="rail" @click="onRailClick" />
+    <RailJoints />
 
     <!-- Station platforms are rendered inside RailSegment component -->
 
@@ -156,6 +157,7 @@ import { shallowRef, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { OrbitControls, Sky } from "@tresjs/cientos";
 import RailSegment from "../rail/RailSegment.vue";
+import RailJoints from "../rail/RailJoints.vue";
 import Train from "../train/Train.vue";
 import SceneryTree from "../scenery/SceneryTree.vue";
 import SceneryBuilding from "../scenery/SceneryBuilding.vue";

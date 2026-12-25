@@ -1,5 +1,5 @@
 import { useGameStore } from "../stores/game";
-import { useRailsGeometry } from "./useRailsGeometry";
+import { useRailsGeometry, type RailPort } from "./useRailsGeometry";
 import { RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 import type { Rail, Pose } from "../types/rail";
 import type { GameMode } from "../types/common";
@@ -17,7 +17,10 @@ export function usePresets() {
     makeRightCurve,
     makeStation,
     makeCrossing,
+    makeSwitch,
+    railPorts,
     poseFromRailEnd,
+    generatePierCandidates,
   } = useRailsGeometry();
 
   // オーバル（1直線 + 左半円 + 1直線 + 左半円 = 計10本）
@@ -193,6 +196,94 @@ export function usePresets() {
     store.gameMode = "run";
   };
 
+  // Y字分岐で2線に分かれる駅（駅2本の連結）→ 踏切 → 坂を上って高架 → 坂を下りる（ループ）+ 街並み
+  const createJunctionStationPreset = () => {
+    store.saveToHistory();
+    store.rails = [];
+    store.isRailsLocked = false;
+    store.gameMode = "build";
+
+    let pose: Pose = { point: [-11.83, 0, 3], theta: 0 };
+
+    const add = (r: Rail) => {
+      store.rails.push(r);
+      pose = poseFromRailEnd(r);
+    };
+    const portPose = (r: Rail, side: "start" | "branch"): Pose => {
+      const port = railPorts(r).find((p) => p.side === side) as RailPort;
+      return { point: port.point, theta: port.heading };
+    };
+
+    for (let i = 0; i < 3; i++) add(makeStraight(pose));
+    // 分かれる側の分岐（end 側の線 → branch 側の線の順に駅を2本ずつ置く）
+    const diverge = makeSwitch(pose, "y");
+    add(diverge);
+    add(makeRightCurve(pose));
+    add(makeStation(pose));
+    add(makeStation(pose));
+    add(makeRightCurve(pose));
+    const mergePose = pose;
+    pose = portPose(diverge, "branch");
+    add(makeLeftCurve(pose));
+    add(makeStation(pose));
+    add(makeStation(pose));
+    add(makeLeftCurve(pose));
+    // 合流する側の分岐（左右対称なので、branch 側を end 側の線につなぐと反対側も閉じる）
+    const merge = makeSwitch(mergePose, "y", "branch");
+    store.rails.push(merge);
+    pose = portPose(merge, "start");
+
+    add(makeStraight(pose));
+    add(makeCrossing(pose));
+    add(makeStraight(pose));
+    add(makeStraight(pose));
+    add(makeLeftCurve(pose));
+    add(makeLeftCurve(pose));
+    add(makeStraight(pose));
+    add(makeLeftCurve(pose));
+    add(makeLeftCurve(pose));
+    // 外へふくらんで坂を上り、高架を渡って下りる
+    add(makeRightCurve(pose));
+    add(makeLeftCurve(pose));
+    add(makeSlope(pose, true));
+    add(makeSlope(pose, true));
+    add(makeStraight(pose));
+    add(makeSlope(pose, false));
+    add(makeSlope(pose, false));
+    add(makeLeftCurve(pose));
+    add(makeRightCurve(pose));
+    add(makeLeftCurve(pose));
+    add(makeLeftCurve(pose));
+    add(makeStraight(pose));
+    add(makeLeftCurve(pose));
+    add(makeLeftCurve(pose));
+
+    store.piers = generatePierCandidates(store.rails).map((c) => ({
+      position: c.position,
+      height: c.railHeight,
+      rotation: [0, c.rotation, 0],
+    }));
+    const treePositions: [number, number][] = [
+      [-6, 7], [-3, 6], [0, 7], [3, 6], [6, 7],
+      [-12, 0], [12, 0], [-9, 6], [9, 6], [11, 5], [-7, -1], [7, -1],
+    ];
+    store.trees = treePositions.map(([x, z]) => ({ position: [x, 0, z] }));
+    // 初期カメラから駅が隠れないよう、街並みは高架の奥に置く
+    const buildingSpecs: [number, number, number][] = [
+      [-6, -8, 1.5], [-4, -7, 2.1], [-2, -8, 2.7], [0, -7, 1.5], [2, -8, 2.1], [4, -7, 2.7],
+      [-4, -1, 1.5], [4, -1, 2.1],
+    ];
+    const colors = ["#7FB3D5", "#85C1E9", "#5DADE2", "#A9CCE3", "#5499C7"];
+    store.buildings = buildingSpecs.map(([x, z, height], idx) => ({
+      position: [x, 0, z],
+      height,
+      color: colors[idx % colors.length],
+    }));
+
+    store.isRailsLocked = true;
+    store.gameMode = "run";
+  };
+
   // JSONファイルからプリセットデータをロード
   const loadCurveSlopePreset = async () => {
     try {
@@ -244,6 +335,7 @@ export function usePresets() {
     createOvalPreset,
     createSCurvePreset,
     createSlopeUpDownCurvesPreset,
+    createJunctionStationPreset,
     loadCurveSlopePreset,
   };
 }

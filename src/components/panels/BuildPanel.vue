@@ -269,6 +269,18 @@
           <span class="text-caption">曲線スロープ</span>
         </v-btn>
       </v-col>
+      <v-col cols="6">
+        <v-btn
+          color="secondary"
+          @click="createJunctionStationPreset()"
+          :disabled="store.rails.length > 0"
+          block
+          class="mb-2"
+        >
+          <v-icon size="small">mdi-source-branch</v-icon>
+          <span class="text-caption">分岐駅と高架</span>
+        </v-btn>
+      </v-col>
       <v-col cols="12">
         <v-btn
           color="warning"
@@ -370,6 +382,7 @@ const {
   createOvalPreset,
   createSCurvePreset,
   createSlopeUpDownCurvesPreset,
+  createJunctionStationPreset,
   loadCurveSlopePreset,
 } = usePresets();
 const {

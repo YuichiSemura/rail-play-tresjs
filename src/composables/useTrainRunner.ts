@@ -168,21 +168,38 @@ export function useTrainRunner() {
   /**
    * 次の駅停車点までの距離（BRAKE_DISTANCE 以内に駅がなければ null。それより遠ければ減速の必要はない）
    * 停車点 = 編成の中央が駅の中心に来るときの先頭車両の位置。今の分岐の向きでたどる
+   * 駅レールが連結していれば1つの駅とみなし、その全体の中央で1回だけ止まる
    * 停車直後の駅は距離 0 になるため除外する
    */
   const distanceToNextStop = (): number | null => {
     const trainHalf = TRAIN_LENGTH / 2;
-    let step = steps[steps.length - 1];
+    // 駅だけで輪になっていても止まるよう、たどる本数に上限を設ける
+    const maxSteps = store.rails.length;
+    let step: RunStep | null = steps[steps.length - 1];
     let acc = -leadDist; // 先頭車両から step の入口までの距離
-    while (acc < BRAKE_DISTANCE) {
-      if (step.rail.type === "station") {
-        const d = acc + step.length / 2 + trainHalf;
-        if (d >= STOP_EPS) return d;
+    // 連結した駅の途中にいるなら、その先頭の駅までさかのぼる
+    if (step.rail.type === "station") {
+      for (let i = 0; i < maxSteps; i++) {
+        const prev = prevStep(step);
+        if (prev?.rail.type !== "station") break;
+        step = prev;
+        acc -= prev.length;
       }
-      acc += step.length;
-      const next = nextStep(step);
-      if (!next) return null;
-      step = next;
+    }
+    while (step && acc < BRAKE_DISTANCE) {
+      if (step.rail.type !== "station") {
+        acc += step.length;
+        step = nextStep(step);
+        continue;
+      }
+      let stationLength = 0;
+      for (let i = 0; step?.rail.type === "station" && i < maxSteps; i++) {
+        stationLength += step.length;
+        step = nextStep(step);
+      }
+      const d = acc + stationLength / 2 + trainHalf;
+      if (d >= STOP_EPS) return d;
+      acc += stationLength;
     }
     return null;
   };
