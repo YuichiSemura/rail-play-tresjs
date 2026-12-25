@@ -13,6 +13,11 @@ import { AREA_LIMIT } from "../constants/area";
 import type { Rail } from "../types/rail";
 import type { Pose, Vec3, Euler } from "../types/common";
 
+export type LoopCloseResult =
+  | { ok: true; rails: Rail[] }
+  | { ok: false; reason: "open" | "height" | "play" }
+  | { ok: false; reason: "heading"; headingDiff: number };
+
 /**
  * 線路配置・幾何計算のユーティリティ関数群
  *
@@ -571,7 +576,11 @@ export function useRailsGeometry() {
    * 結合部の「あそび」でループを閉じた補正後のレール列を返す
    *
    * @param rails 保存データのレール列（配列の並び順 = 接続順）
-   * @returns 補正後のレール列。ループにならない場合は null
+   * @returns 補正後のレール列。ループにならない場合はその理由
+   *   - open: 末尾終点が先頭始点の近くにない
+   *   - height: 高さが合わない
+   *   - heading: 向きが合わない（headingDiff にずれ角 [rad]）
+   *   - play: 位置のずれがあそびで吸収できる範囲を超える
    *
    * 【計算方法】
    * - 先頭レールは固定し、結合部 i（レール i の始点）に微小回転 δᵢ を与える
@@ -579,15 +588,16 @@ export function useRailsGeometry() {
    * - 線形化した拘束 Aδ = b の最小ノルム解 δ = Aᵀ(AAᵀ)⁻¹b を求め、非線形分は数回反復して消す
    * - すべての |δᵢ| があそびの上限以内のときだけループとみなす
    */
-  const closeLoop = (rails: Rail[]): Rail[] | null => {
+  const closeLoop = (rails: Rail[]): LoopCloseResult => {
     const n = rails.length;
-    if (n < 3) return null;
+    if (n < 3) return { ok: false, reason: "open" };
     const start = rails[0].connections.start;
     const end = rails[n - 1].connections.end;
-    if (Math.abs(end[1] - start[1]) > LOOP_CLOSE_EPSILON) return null;
-    if (Math.hypot(end[0] - start[0], end[2] - start[2]) >= LOOP_CLOSE_DISTANCE) return null;
+    if (Math.hypot(end[0] - start[0], end[2] - start[2]) >= LOOP_CLOSE_DISTANCE) return { ok: false, reason: "open" };
+    if (Math.abs(end[1] - start[1]) > LOOP_CLOSE_EPSILON) return { ok: false, reason: "height" };
     const turn = poseFromRailEnd(rails[n - 1]).theta - rails[0].rotation[1];
-    if (Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > LOOP_CLOSE_EPSILON) return null;
+    const headingDiff = Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (Math.abs(headingDiff) > LOOP_CLOSE_EPSILON) return { ok: false, reason: "heading", headingDiff };
 
     const buildChain = (deltas: number[]): Rail[] => {
       const chain = [rails[0]];
@@ -616,14 +626,14 @@ export function useRailsGeometry() {
       });
       const m = [0, 1, 2].map((a) => [0, 1, 2].map((b) => cols.reduce((acc, col) => acc + col[a] * col[b], 0)));
       const y = solve3(m, rhs);
-      if (!y) return null;
+      if (!y) return { ok: false, reason: "play" };
       deltas = cols.map((col) => col[0] * y[0] + col[1] * y[1] + col[2] * y[2]);
       chain = buildChain(deltas);
     }
     const last = chain[n - 1].connections.end;
-    if (Math.hypot(last[0] - start[0], last[2] - start[2]) > 1e-6) return null;
-    if (deltas.some((d) => Math.abs(d) > JOINT_PLAY_MAX)) return null;
-    return chain;
+    if (Math.hypot(last[0] - start[0], last[2] - start[2]) > 1e-6) return { ok: false, reason: "play" };
+    if (deltas.some((d) => Math.abs(d) > JOINT_PLAY_MAX)) return { ok: false, reason: "play" };
+    return { ok: true, rails: chain };
   };
 
   // 3×3 連立方程式を Cramer の公式で解く（特異なら null）

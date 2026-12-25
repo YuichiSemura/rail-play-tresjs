@@ -400,6 +400,7 @@ const addStationAt = (x: number, z: number) => {
     saveToHistory();
     rails.value.push(newRail);
     store.isLoopComplete();
+    store.notifyLoopCloseIssue();
   }
 };
 
@@ -503,6 +504,7 @@ const onPlaneClick = (event: ClickEvent) => {
     }
     saveToHistory();
     rails.value.push(newRail);
+    store.notifyLoopCloseIssue();
     return;
   }
   if (selectedTool.value === "tree") {
@@ -525,6 +527,7 @@ const onPlaneClick = (event: ClickEvent) => {
       saveToHistory();
       rails.value.push(newRail);
       store.isLoopComplete();
+      store.notifyLoopCloseIssue();
     }
     return;
   }

@@ -246,15 +246,38 @@ export const useGameStore = defineStore("game", () => {
     cameraRotation.value = [...ORBIT_INITIAL_ROTATION];
   };
 
-  /** 結合部のあそびでループを閉じたレール列（閉じない場合は null）。保存データ自体は変えない */
-  const closedRails = computed(() => closeLoop(rails.value));
+  /** 結合部のあそびでループを閉じた結果。保存データ自体は変えない */
+  const loopClosure = computed(() => closeLoop(rails.value));
 
   /** 描画・走行用のレール列（ループ完成時は補正後、それ以外は保存データそのもの） */
-  const correctedRails = computed(() => closedRails.value ?? rails.value);
+  const correctedRails = computed(() => (loopClosure.value.ok ? loopClosure.value.rails : rails.value));
+
+  /** 末尾が先頭の近くまで来ているのにループにならない理由（該当しなければ null） */
+  const loopCloseIssue = computed(() => {
+    const result = loopClosure.value;
+    if (result.ok) return null;
+    switch (result.reason) {
+      case "open":
+        return null;
+      case "height":
+        return "始点と高さが合っていないため、周回線路になりません";
+      case "heading":
+        return `始点と向きが${Math.round(Math.abs((result.headingDiff * 180) / Math.PI))}°ずれているため、周回線路になりません`;
+      case "play":
+        return "始点との位置のずれが大きすぎるため、周回線路になりません";
+    }
+  });
+
+  /** ループにならない理由があれば通知（レール配置直後に呼ぶ） */
+  const notifyLoopCloseIssue = () => {
+    if (loopCloseIssue.value) {
+      showNotification(loopCloseIssue.value, "warning");
+    }
+  };
 
   /** 周回判定 + 自動モード切替 */
   const isLoopComplete = (): boolean => {
-    const isConnected = closedRails.value !== null;
+    const isConnected = loopClosure.value.ok;
     if (isConnected && !isRailsLocked.value) {
       isRailsLocked.value = true;
       gameMode.value = "run";
@@ -291,6 +314,6 @@ export const useGameStore = defineStore("game", () => {
     saveDataInfo,
     // アクション
     incrementTrainKey, resetGhosts, resetToOrbit,
-    correctedRails, isLoopComplete, canRunTrain,
+    correctedRails, notifyLoopCloseIssue, isLoopComplete, canRunTrain,
   };
 });
