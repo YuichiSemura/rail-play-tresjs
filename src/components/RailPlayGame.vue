@@ -339,29 +339,45 @@ const createRail = (
       pose.theta = getPlacementRotation();
     }
     // 置き方の候補（分かれる: start を端に置く / 合流する: end か branch を端に置く）
-    const merge = store.switchFacing === "merge";
-    const candidates =
-      type === "switch" || type === "switch-double"
-        ? (type === "switch" ? (["left", "right"] as const) : (["double-left", "double-right"] as const)).map(
-            (variant) => makeSwitch(pose, variant, merge ? "end" : "start")
-          )
-        : merge
-          ? (["end", "branch"] as const).map((via) => makeSwitch(pose, "y", via))
-          : [makeSwitch(pose, "y")];
-    // カーソルと同じ側に、端以外のポートの重心がくる候補を選ぶ（カーブと同じく、左右はカーソル側）
+    const variants =
+      type === "switch"
+        ? (["left", "right"] as const)
+        : type === "switch-double"
+          ? (["double-left", "double-right"] as const)
+          : (["y"] as const);
+    const vias = type === "switch-y" ? (["end", "branch"] as const) : (["end"] as const);
+    const diverging = variants.map((variant) => makeSwitch(pose, variant));
+    const merging = variants.flatMap((variant) => vias.map((via) => makeSwitch(pose, variant, via)));
+    // 端以外のポート
+    const freePorts = (r: Rail) =>
+      railPorts(r).filter((p) => Math.hypot(p.point[0] - pose.point[0], p.point[2] - pose.point[2]) > 1e-6);
+    // カーソルと同じ側に、端以外のポートの重心がくるか（カーブと同じく、左右はカーソル側）
+    // 複線の間隔はグリッドより狭いので、カーソル位置はスナップしない
     const dir = { x: Math.cos(pose.theta), z: -Math.sin(pose.theta) };
     const sideOf = (px: number, pz: number) => dir.x * (pz - pose.point[2]) - dir.z * (px - pose.point[0]) <= 0;
-    const cursorLeft = sideOf(snapToGrid(x), snapToGrid(z));
-    return (
-      candidates.find((r) => {
-        const free = railPorts(r).filter(
-          (p) => Math.hypot(p.point[0] - pose.point[0], p.point[2] - pose.point[2]) > 1e-6
-        );
-        const cx = free.reduce((acc, p) => acc + p.point[0], 0) / free.length;
-        const cz = free.reduce((acc, p) => acc + p.point[2], 0) / free.length;
-        return sideOf(cx, cz) === cursorLeft;
-      }) ?? candidates[0]
+    const cursorLeft = sideOf(x, z);
+    const onCursorSide = (r: Rail) => {
+      const free = freePorts(r);
+      const cx = free.reduce((acc, p) => acc + p.point[0], 0) / free.length;
+      const cz = free.reduce((acc, p) => acc + p.point[2], 0) / free.length;
+      return sideOf(cx, cz) === cursorLeft;
+    };
+    // 合流する候補のうち、ほかの空いている端にもぴったりつながるもの（並んだ2本を1本にまとめる）
+    const closing = merging.filter((r) =>
+      freePorts(r).some((p) =>
+        store.openPorts.some(
+          (o) =>
+            Math.hypot(o.point[0] - p.point[0], o.point[2] - p.point[2]) < 1e-2 &&
+            Math.abs(o.point[1] - p.point[1]) < 1e-3 &&
+            Math.cos(o.heading - p.heading) + 1 < 1e-6
+        )
+      )
     );
+    // 合流する: つながる候補を優先する / 分かれる: カーソルが並んだ2本の間にあれば、つながる候補で合流する
+    if (store.switchFacing === "merge") {
+      return closing.find(onCursorSide) ?? closing[0] ?? merging.find(onCursorSide) ?? merging[0];
+    }
+    return closing.find(onCursorSide) ?? diverging.find(onCursorSide) ?? diverging[0];
   }
 
   throw new Error(`Unknown rail type: ${type}`);
