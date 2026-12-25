@@ -1,154 +1,156 @@
 <template>
-  <TresCanvas
-    style="height: 100%"
-    :alpha="true"
+  <!-- TresCanvas (v5) は DOM のポインタイベントを外へ流さないため、ラッパーで受ける -->
+  <div
+    style="width: 100%; height: 100%"
     @click="onCanvasClick"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMoveScene"
     @pointerup="onPointerUp"
     @pointerleave="onPointerUp"
   >
-    <Sky />
-    <!-- Main Camera (orbit / front 共用) -->
-    <TresPerspectiveCamera
-      ref="cameraRef"
-      :position="cameraPosition"
-      :rotation="cameraRotation"
-      :fov="cameraMode === 'orbit' ? 50 : 70"
-    />
+    <TresCanvas :alpha="true">
+      <Sky />
+      <!-- Main Camera (orbit / front 共用) -->
+      <TresPerspectiveCamera
+        ref="cameraRef"
+        :position="cameraPosition"
+        :rotation="cameraRotation"
+        :fov="cameraMode === 'orbit' ? 50 : 70"
+      />
 
-    <!-- Controls (orbit と follow モード時) -->
-    <OrbitControls
-      v-if="cameraMode === 'orbit' || cameraMode === 'follow'"
-      ref="orbitControlsRef"
-      :target="cameraMode === 'follow' ? followTarget : undefined"
-      :maxPolarAngle="Math.PI / 2 - 0.005"
-      :minDistance="3"
-      :maxDistance="cameraMode === 'follow' ? 6 : 70"
-      :minAzimuthAngle="-Infinity"
-      :maxAzimuthAngle="Infinity"
-      :minPolarAngle="0"
-      :enablePan="true"
-      @change="restrictCameraTarget"
-    />
+      <!-- Controls (orbit と follow モード時) -->
+      <OrbitControls
+        v-if="cameraMode === 'orbit' || cameraMode === 'follow'"
+        ref="orbitControlsRef"
+        :target="cameraMode === 'follow' ? followTarget : undefined"
+        :maxPolarAngle="Math.PI / 2 - 0.005"
+        :minDistance="3"
+        :maxDistance="cameraMode === 'follow' ? 6 : 70"
+        :minAzimuthAngle="-Infinity"
+        :maxAzimuthAngle="Infinity"
+        :minPolarAngle="0"
+        :enablePan="true"
+        @change="restrictCameraTarget"
+      />
 
-    <!-- Lights -->
-    <TresAmbientLight :intensity="0.5" />
-    <TresDirectionalLight :position="[10, 10, 5]" :intensity="1" cast-shadow />
+      <!-- Lights -->
+      <TresAmbientLight :intensity="0.5" />
+      <TresDirectionalLight :position="[10, 10, 5]" :intensity="1" cast-shadow />
 
-    <!-- Floor -->
-    <TresMesh
-      :rotation="[-Math.PI / 2, 0, 0]"
-      :position="[0, -0.01, 0]"
-      @click="onPlaneClick"
-      @pointer-move="onPlanePointerMove"
-    >
-      <TresPlaneGeometry :args="[50, 50]" />
-      <TresMeshLambertMaterial color="#90EE90" :side="2" />
-    </TresMesh>
+      <!-- Floor -->
+      <TresMesh
+        :rotation="[-Math.PI / 2, 0, 0]"
+        :position="[0, -0.01, 0]"
+        @click="onPlaneClick"
+        @pointermove="onPlanePointerMove"
+      >
+        <TresPlaneGeometry :args="[50, 50]" />
+        <TresMeshLambertMaterial color="#90EE90" :side="2" />
+      </TresMesh>
 
-    <!-- Grid helpers (just above the floor) - unified color -->
-    <!-- Minor grid: 1u step -->
-    <TresGridHelper :args="[50, 50, '#888888', '#888888']" :position="[0, -0.005, 0]" />
-    <!-- Major grid: 2u step (double overlay for stronger look) -->
-    <TresGridHelper :args="[50, 25, '#888888', '#888888']" :position="[0, -0.004, 0]" />
-    <TresGridHelper :args="[50, 25, '#888888', '#888888']" :position="[0, -0.003, 0]" />
+      <!-- Grid helpers (just above the floor) - unified color -->
+      <!-- Minor grid: 1u step -->
+      <TresGridHelper :args="[50, 50, '#888888', '#888888']" :position="[0, -0.005, 0]" />
+      <!-- Major grid: 2u step (double overlay for stronger look) -->
+      <TresGridHelper :args="[50, 25, '#888888', '#888888']" :position="[0, -0.004, 0]" />
+      <TresGridHelper :args="[50, 25, '#888888', '#888888']" :position="[0, -0.003, 0]" />
 
-    <!-- Axis-aligned grid lines (X/Z at 0) -->
-    <!-- X-axis grid line at Z=0 -->
-    <TresMesh :position="[0, -0.002, 0]">
-      <TresBoxGeometry :args="[50, 0.001, 0.04]" />
-      <TresMeshBasicMaterial color="#888888" />
-    </TresMesh>
-    <!-- Z-axis grid line at X=0 -->
-    <TresMesh :position="[0, -0.002, 0]">
-      <TresBoxGeometry :args="[0.04, 0.001, 50]" />
-      <TresMeshBasicMaterial color="#888888" />
-    </TresMesh>
+      <!-- Axis-aligned grid lines (X/Z at 0) -->
+      <!-- X-axis grid line at Z=0 -->
+      <TresMesh :position="[0, -0.002, 0]">
+        <TresBoxGeometry :args="[50, 0.001, 0.04]" />
+        <TresMeshBasicMaterial color="#888888" />
+      </TresMesh>
+      <!-- Z-axis grid line at X=0 -->
+      <TresMesh :position="[0, -0.002, 0]">
+        <TresBoxGeometry :args="[0.04, 0.001, 50]" />
+        <TresMeshBasicMaterial color="#888888" />
+      </TresMesh>
 
-    <!-- Origin: axes + small marker -->
-    <TresAxesHelper :args="[3]" :position="[0, 0, 0]" />
-    <TresMesh :position="[0, 0.05, 0]">
-      <TresSphereGeometry :args="[0.07, 16, 16]" />
-      <TresMeshStandardMaterial color="#FFD700" />
-    </TresMesh>
+      <!-- Origin: axes + small marker -->
+      <TresAxesHelper :args="[3]" :position="[0, 0, 0]" />
+      <TresMesh :position="[0, 0.05, 0]">
+        <TresSphereGeometry :args="[0.07, 16, 16]" />
+        <TresMeshStandardMaterial color="#FFD700" />
+      </TresMesh>
 
-    <!-- Rails -->
-    <RailSegment v-for="rail in correctedRails" :key="rail.id" :rail="rail" @click="onRailClick" />
-    <RailJoints />
+      <!-- Rails -->
+      <RailSegment v-for="rail in correctedRails" :key="rail.id" :rail="rail" @click="onRailClick" />
+      <RailJoints />
 
-    <!-- Station platforms are rendered inside RailSegment component -->
+      <!-- Station platforms are rendered inside RailSegment component -->
 
-    <!-- Train -->
-    <Train :cars="carTransforms" :customization="trainCustomization" />
+      <!-- Train -->
+      <Train :cars="carTransforms" :customization="trainCustomization" />
 
-    <!-- Trees -->
-    <SceneryTree
-      v-for="(t, i) in trees"
-      :key="`tree-${i}-${t.position[0]}-${t.position[2]}`"
-      :position="t.position"
-      :rotation="t.rotation"
-      @click="onTreeClick(i)"
-    />
+      <!-- Trees -->
+      <SceneryTree
+        v-for="(t, i) in trees"
+        :key="`tree-${i}-${t.position[0]}-${t.position[2]}`"
+        :position="t.position"
+        :rotation="t.rotation"
+        @click="onTreeClick(i)"
+      />
 
-    <!-- Buildings -->
-    <SceneryBuilding
-      v-for="(b, i) in buildings"
-      :key="`building-${i}-${b.position[0]}-${b.position[2]}-${b.color}`"
-      :position="b.position"
-      :height="b.height"
-      :color="b.color"
-      :rotation="b.rotation"
-      @click="onBuildingClick(i)"
-    />
+      <!-- Buildings -->
+      <SceneryBuilding
+        v-for="(b, i) in buildings"
+        :key="`building-${i}-${b.position[0]}-${b.position[2]}-${b.color}`"
+        :position="b.position"
+        :height="b.height"
+        :color="b.color"
+        :rotation="b.rotation"
+        @click="onBuildingClick(i)"
+      />
 
-    <!-- Piers -->
-    <SceneryPier
-      v-for="(p, i) in piers"
-      :key="`pier-${i}-${p.position[0]}-${p.position[2]}`"
-      :position="p.position"
-      :height="p.height"
-      :rotation="p.rotation"
-      @click="onPierClick(i)"
-    />
+      <!-- Piers -->
+      <SceneryPier
+        v-for="(p, i) in piers"
+        :key="`pier-${i}-${p.position[0]}-${p.position[2]}`"
+        :position="p.position"
+        :height="p.height"
+        :rotation="p.rotation"
+        @click="onPierClick(i)"
+      />
 
-    <!-- Ghost rail preview -->
-    <RailSegment v-if="ghostRail" :key="`ghost-${ghostRail.id}`" :rail="ghostRail" :ghost="true" />
-    <!-- 挿入でずれる側の線路 -->
-    <RailSegment v-for="rail in ghostMovedRails" :key="`ghost-moved-${rail.id}`" :rail="rail" :ghost="true" />
+      <!-- Ghost rail preview -->
+      <RailSegment v-if="ghostRail" :key="`ghost-${ghostRail.id}`" :rail="ghostRail" :ghost="true" />
+      <!-- 挿入でずれる側の線路 -->
+      <RailSegment v-for="rail in ghostMovedRails" :key="`ghost-moved-${rail.id}`" :rail="rail" :ghost="true" />
 
-    <!-- Ghost tree/building preview -->
-    <SceneryTree v-if="ghostTree" :position="ghostTree.position" :rotation="ghostTree.rotation" :ghost="true" />
-    <SceneryBuilding
-      v-if="ghostBuilding"
-      :position="ghostBuilding.position"
-      :height="ghostBuilding.height"
-      :color="ghostBuilding.color"
-      :rotation="ghostBuilding.rotation"
-      :ghost="true"
-    />
+      <!-- Ghost tree/building preview -->
+      <SceneryTree v-if="ghostTree" :position="ghostTree.position" :rotation="ghostTree.rotation" :ghost="true" />
+      <SceneryBuilding
+        v-if="ghostBuilding"
+        :position="ghostBuilding.position"
+        :height="ghostBuilding.height"
+        :color="ghostBuilding.color"
+        :rotation="ghostBuilding.rotation"
+        :ghost="true"
+      />
 
-    <!-- Ghost pier preview -->
-    <SceneryPier
-      v-if="ghostPier"
-      :position="ghostPier.position"
-      :height="ghostPier.height"
-      :rotation="ghostPier.rotation"
-      :ghost="true"
-    />
+      <!-- Ghost pier preview -->
+      <SceneryPier
+        v-if="ghostPier"
+        :position="ghostPier.position"
+        :height="ghostPier.height"
+        :rotation="ghostPier.rotation"
+        :ghost="true"
+      />
 
-    <!-- Pier candidates preview (semi-transparent) -->
-    <SceneryPier
-      v-for="(candidate, i) in pierCandidates"
-      :key="`pier-candidate-${i}`"
-      :position="candidate.position"
-      :height="candidate.height"
-      :rotation="candidate.rotation"
-      :candidate="true"
-    />
+      <!-- Pier candidates preview (semi-transparent) -->
+      <SceneryPier
+        v-for="(candidate, i) in pierCandidates"
+        :key="`pier-candidate-${i}`"
+        :position="candidate.position"
+        :height="candidate.height"
+        :rotation="candidate.rotation"
+        :candidate="true"
+      />
 
-    <!-- Ghost station preview is rendered inside RailSegment component -->
-  </TresCanvas>
+      <!-- Ghost station preview is rendered inside RailSegment component -->
+    </TresCanvas>
+  </div>
 </template>
 
 <script setup lang="ts">

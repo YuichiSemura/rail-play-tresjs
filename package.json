@@ -12,17 +12,17 @@
     "format": "biome format . --write"
   },
   "dependencies": {
-    "@tresjs/cientos": "^4.3.1",
-    "@tresjs/core": "^4.3.6",
+    "@tresjs/cientos": "^5.14.0",
+    "@tresjs/core": "^5.13.0",
     "pinia": "^2.3.1",
-    "three": "^0.159.0",
+    "three": "^0.188.0",
     "vue": "^3.5.48",
     "vuetify": "^3.13.8"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@mdi/font": "^7.4.47",
-    "@types/three": "^0.159.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-vue": "^6.1.2",
     "typescript": "^6.0.3",
     "vite": "^8.4.6",
