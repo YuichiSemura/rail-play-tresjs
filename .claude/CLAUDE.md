@@ -4,10 +4,10 @@
 
 ## Commands
 
-- `npm run dev` — Vite dev server
-- `npm run build` — `vue-tsc && vite build`
-- `npm run lint` — `biome lint src/`
-- `npm run format` — `biome format . --write`
+- `pnpm dev` — Vite dev server
+- `pnpm build` — `vue-tsc && vite build`
+- `pnpm lint` — `biome lint src/`
+- `pnpm format` — `biome format . --write`
 
 ## Conventions
 

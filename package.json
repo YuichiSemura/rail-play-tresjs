@@ -14,7 +14,6 @@
   "dependencies": {
     "@tresjs/cientos": "^4.3.1",
     "@tresjs/core": "^4.3.5",
-    "@tresjs/leches": "latest",
     "pinia": "^2.1.7",
     "three": "^0.159.0",
     "vue": "^3.3.9",
@@ -30,7 +29,5 @@
     "vite-plugin-glsl": "^1.2.0",
     "vue-tsc": "^2.2.10"
   },
-  "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "4.6.1"
-  }
+  "packageManager": "pnpm@9.15.9"
 }
