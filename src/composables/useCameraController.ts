@@ -96,7 +96,7 @@ export function useCameraController() {
     const targetPos: [number, number, number] = [px, py + FRONT_HEIGHT, pz];
 
     // 距離ベース先読み方式
-    const LOOK_AHEAD_BLEND = 0.6;
+    const LOOK_AHEAD_BLEND = 0.8;
     const BLENDED_YAW_SMOOTH = 0.12;
 
     let blendedYaw = yaw;
