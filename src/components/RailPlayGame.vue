@@ -58,7 +58,7 @@
 
           <CustomizePanel v-else-if="gameMode === 'customize'" />
         </div>
-        <div class="sidebar-footer text-caption text-medium-emphasis">
+        <div class="sidebar-footer text-body-small text-medium-emphasis">
           ソースコードの参照・バグ報告:
           <a href="https://github.com/YuichiSemura/rail-play-tresjs" target="_blank" rel="noopener"
             >YuichiSemura/rail-play-tresjs</a

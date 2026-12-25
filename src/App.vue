@@ -18,6 +18,16 @@ import RailPlayGame from "./components/RailPlayGame.vue";
 const sidebarOpen = ref(true);
 </script>
 
+<style>
+/* Vuetify 4 で廃止された v3 のリセット（全要素の margin / padding を 0）を、リセット用レイヤーに補う */
+@layer vuetify-core.reset {
+  * {
+    margin: 0;
+    padding: 0;
+  }
+}
+</style>
+
 <style scoped>
 .sidebar-toggle-btn {
   position: fixed;

@@ -6,7 +6,7 @@
       <v-label class="mb-2">車体色</v-label>
       <div class="d-flex align-center">
         <input type="color" v-model="bodyColor" class="color-picker mr-3" />
-        <v-text-field v-model="bodyColor" dense hide-details variant="outlined" style="max-width: 120px" />
+        <v-text-field v-model="bodyColor" hide-details variant="outlined" style="max-width: 120px" />
       </div>
     </div>
 
@@ -14,7 +14,7 @@
       <v-label class="mb-2">屋根色</v-label>
       <div class="d-flex align-center">
         <input type="color" v-model="roofColor" class="color-picker mr-3" />
-        <v-text-field v-model="roofColor" dense hide-details variant="outlined" style="max-width: 120px" />
+        <v-text-field v-model="roofColor" hide-details variant="outlined" style="max-width: 120px" />
       </div>
     </div>
 
@@ -22,7 +22,7 @@
       <v-label class="mb-2">窓色</v-label>
       <div class="d-flex align-center">
         <input type="color" v-model="windowColor" class="color-picker mr-3" />
-        <v-text-field v-model="windowColor" dense hide-details variant="outlined" style="max-width: 120px" />
+        <v-text-field v-model="windowColor" hide-details variant="outlined" style="max-width: 120px" />
       </div>
     </div>
 
@@ -30,30 +30,30 @@
       <v-label class="mb-2">車輪色</v-label>
       <div class="d-flex align-center">
         <input type="color" v-model="wheelColor" class="color-picker mr-3" />
-        <v-text-field v-model="wheelColor" dense hide-details variant="outlined" style="max-width: 120px" />
+        <v-text-field v-model="wheelColor" hide-details variant="outlined" style="max-width: 120px" />
       </div>
     </div>
 
     <v-divider class="my-4" />
 
     <v-card-subtitle>プリセット</v-card-subtitle>
-    <v-row dense>
+    <v-row density="compact">
       <v-col cols="6">
         <v-btn color="primary" @click="applyPreset('default')" block class="mb-2">
           <v-icon size="small">mdi-restore</v-icon>
-          <span class="text-caption">デフォルト</span>
+          <span class="text-body-small">デフォルト</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
         <v-btn color="secondary" @click="applyPreset('red')" block class="mb-2">
           <v-icon size="small">mdi-palette</v-icon>
-          <span class="text-caption">赤い電車</span>
+          <span class="text-body-small">赤い電車</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
         <v-btn color="success" @click="applyPreset('green')" block class="mb-2">
           <v-icon size="small">mdi-palette</v-icon>
-          <span class="text-caption">緑の電車</span>
+          <span class="text-body-small">緑の電車</span>
         </v-btn>
       </v-col>
     </v-row>

@@ -1,13 +1,13 @@
 <template>
   <v-dialog v-model="model" max-width="800px">
     <v-card>
-      <v-card-title class="text-h5">
+      <v-card-title class="text-headline-small">
         <v-icon class="mr-2">mdi-help-circle</v-icon>
         遊び方ガイド
       </v-card-title>
       <v-card-text>
         <!-- アプリ名タイトル -->
-        <div class="text-h6 mb-4 d-flex align-center">
+        <div class="text-title-large mb-4 d-flex align-center">
           <v-icon class="mr-2" size="20">mdi-train</v-icon>
           レールあそびアプリ
         </div>
