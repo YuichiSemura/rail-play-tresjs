@@ -16,7 +16,7 @@ export function useCameraController() {
   const isFrontLookActive = ref(false);
 
   // Constants
-  const FRONT_OFFSET: [number, number, number] = [0, 0.15, -0.85];
+  const FRONT_HEIGHT = 0.15;
   const CAM_POS_LERP = 0.18;
   const CAM_ROT_LERP = 0.12;
   const MAX_LOOK = Math.PI / 4;
@@ -77,6 +77,7 @@ export function useCameraController() {
     curveDirection?: string;
     secondCarPosition?: [number, number, number];
     lookAheadYaw?: number;
+    frontCameraPosition?: [number, number, number];
   }) => {
     // フォローモード: 2両目を注視点として設定
     if (store.cameraMode === "follow" && payload.secondCarPosition) {
@@ -86,16 +87,16 @@ export function useCameraController() {
 
     if (store.cameraMode !== "front") return;
 
-    const [px, py, pz] = payload.position;
+    if (!payload.frontCameraPosition) return;
+
+    const [px, py, pz] = payload.frontCameraPosition;
     const [pitch, yaw] = payload.rotation;
 
-    // yaw に基づきローカルオフセットを回転
-    const ox = FRONT_OFFSET[0] * Math.cos(yaw) - FRONT_OFFSET[2] * Math.sin(yaw);
-    const oz = FRONT_OFFSET[0] * Math.sin(yaw) + FRONT_OFFSET[2] * Math.cos(yaw);
-    const targetPos: [number, number, number] = [px - ox, py + FRONT_OFFSET[1], pz + oz];
+    // 線路上の点の少し上にカメラを置く
+    const targetPos: [number, number, number] = [px, py + FRONT_HEIGHT, pz];
 
     // 距離ベース先読み方式
-    const LOOK_AHEAD_BLEND = 0.6;
+    const LOOK_AHEAD_BLEND = 0.8;
     const BLENDED_YAW_SMOOTH = 0.12;
 
     let blendedYaw = yaw;
