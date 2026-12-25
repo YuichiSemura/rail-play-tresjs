@@ -6,11 +6,12 @@ import {
   RAIL_SLOPE_RUN,
   RAIL_SLOPE_RISE,
   RAIL_CURVE_SLOPE_RISE,
+  RAIL_DOUBLE_TRACK_SPACING,
   MAX_RAIL_HEIGHT,
   MIN_PIER_HEIGHT,
 } from "../constants/rail";
 import { AREA_LIMIT } from "../constants/area";
-import type { Rail, SwitchRail } from "../types/rail";
+import type { Rail, SCurveRail, SwitchRail } from "../types/rail";
 import type { Pose, Vec3, Euler } from "../types/common";
 
 export type PortSide = "start" | "end" | "branch";
@@ -49,6 +50,14 @@ export type TrackAnalysis = {
  * - 各レールは start/end の接続点を持ち、電車はこの間を移動する
  */
 export function useRailsGeometry() {
+  // S 字: 直線1本分進む間に複線の間隔だけずれる（逆向きの円弧2つ。前進 2r·sinα、横 2r(1 - cosα)）
+  // 片方の円弧の角度 α ≈ 31°
+  const S_CURVE_ANGLE = 2 * Math.atan(RAIL_DOUBLE_TRACK_SPACING / RAIL_STRAIGHT_FULL_LENGTH);
+  const S_CURVE_RADIUS = RAIL_STRAIGHT_FULL_LENGTH / (2 * Math.sin(S_CURVE_ANGLE)); // ≈ 1.94
+
+  /** カーブの半径（複線外側曲線以外は RAIL_CURVE_RADIUS） */
+  const curveRadius = (r: Rail): number => (r.type === "curve" && r.radius) || RAIL_CURVE_RADIUS;
+
   /**
    * レールセグメントの長さを計算
    *
@@ -58,13 +67,16 @@ export function useRailsGeometry() {
    * 【計算方法】
    * - 直線系（直線、スロープ、駅、踏切）: start-end間の直線距離
    * - 曲線系（カーブ、カーブスロープ）: 弧長 = 半径 × 角度
+   * - S 字: 円弧2つ分の弧長
    */
   const segmentLength = (r: Rail): number =>
     r.type === "switch"
       ? segmentLength(switchPath(r, "end"))
       : r.type === "straight" || r.type === "slope" || r.type === "station" || r.type === "crossing"
         ? Math.hypot(r.connections.end[0] - r.connections.start[0], r.connections.end[2] - r.connections.start[2])
-        : RAIL_CURVE_RADIUS * CURVE_ANGLE;
+        : r.type === "s-curve"
+          ? 2 * S_CURVE_RADIUS * S_CURVE_ANGLE
+          : curveRadius(r) * CURVE_ANGLE;
 
   /**
    * 直線レールを生成
@@ -422,6 +434,7 @@ export function useRailsGeometry() {
    * 左カーブレールを生成
    *
    * @param pose 配置起点と向き
+   * @param radius 半径（複線外側曲線は RAIL_DOUBLE_CURVE_RADIUS）
    * @returns 左カーブレールオブジェクト
    *
    * 【幾何学的計算】
@@ -433,8 +446,8 @@ export function useRailsGeometry() {
    * - 中心座標: 現在位置から垂直左方向（sin/cosの符号に注意）
    * - 終点: 中心から回転後の方向への半径分のベクトル
    */
-  const makeLeftCurve = (pose: Pose): Rail => {
-    const r = RAIL_CURVE_RADIUS;
+  const makeLeftCurve = (pose: Pose, radius = RAIL_CURVE_RADIUS): Rail => {
+    const r = radius;
     const cx = pose.point[0] - Math.sin(pose.theta) * r;
     const cz = pose.point[2] - Math.cos(pose.theta) * r;
     const position: Vec3 = [cx, pose.point[1], cz];
@@ -451,6 +464,7 @@ export function useRailsGeometry() {
       rotation,
       connections: { start: pose.point, end },
       direction: "left",
+      ...(radius !== RAIL_CURVE_RADIUS && { radius }),
     };
   };
 
@@ -458,6 +472,7 @@ export function useRailsGeometry() {
    * 右カーブレールを生成
    *
    * @param pose 配置起点と向き
+   * @param radius 半径（複線外側曲線は RAIL_DOUBLE_CURVE_RADIUS）
    * @returns 右カーブレールオブジェクト
    *
    * 【幾何学的計算】
@@ -469,8 +484,8 @@ export function useRailsGeometry() {
    * - 中心位置: 左は -sin(θ), 右は -sin(-θ) = sin(θ)
    * - 終点角度: 左は +CURVE_ANGLE, 右は -CURVE_ANGLE
    */
-  const makeRightCurve = (pose: Pose): Rail => {
-    const r = RAIL_CURVE_RADIUS;
+  const makeRightCurve = (pose: Pose, radius = RAIL_CURVE_RADIUS): Rail => {
+    const r = radius;
     const cx = pose.point[0] - Math.sin(-pose.theta) * r;
     const cz = pose.point[2] + Math.cos(-pose.theta) * r;
     const position: Vec3 = [cx, pose.point[1], cz];
@@ -487,6 +502,7 @@ export function useRailsGeometry() {
       rotation,
       connections: { start: pose.point, end },
       direction: "right",
+      ...(radius !== RAIL_CURVE_RADIUS && { radius }),
     };
   };
 
@@ -560,17 +576,63 @@ export function useRailsGeometry() {
     };
   };
 
+  /** S 字を生成（position は start と end の中点、rotation は start での向き） */
+  const makeSCurve = (pose: Pose, direction: SCurveRail["direction"]): Rail => {
+    const start = pose.point;
+    const end = sCurvePose(pose, direction, 1).point;
+    return {
+      id: `s-curve-${direction}-${Date.now()}-${Math.random()}`,
+      type: "s-curve",
+      position: [(start[0] + end[0]) / 2, start[1], (start[2] + end[2]) / 2],
+      rotation: [0, pose.theta, 0],
+      connections: { start, end },
+      direction,
+    };
+  };
+
+  /**
+   * S 字の上の点と向き
+   *
+   * @param pose S 字の start と、そこでの向き
+   * @param t 0（start）〜 1（end）。2つの円弧は同じ半径なので、t は弧長に比例する
+   */
+  const sCurvePose = (pose: Pose, direction: SCurveRail["direction"], t: number): Pose => {
+    const sgn = direction === "left" ? 1 : -1;
+    // 前半の円弧を phi だけ曲がった点の、前への進み f と横へのずれ l
+    const arc = (phi: number) => [S_CURVE_RADIUS * Math.sin(phi), S_CURVE_RADIUS * (1 - Math.cos(phi))];
+    const phi = 2 * S_CURVE_ANGLE * t;
+    // 後半は終点から見て前半と点対称
+    const back = phi > S_CURVE_ANGLE;
+    const turn = back ? 2 * S_CURVE_ANGLE - phi : phi;
+    const [af, al] = arc(turn);
+    const f = back ? RAIL_STRAIGHT_FULL_LENGTH - af : af;
+    const l = back ? RAIL_DOUBLE_TRACK_SPACING - al : al;
+    const theta = pose.theta;
+    const [sx, sy, sz] = pose.point;
+    const x = sx + f * Math.cos(theta) - sgn * l * Math.sin(theta);
+    const z = sz - f * Math.sin(theta) - sgn * l * Math.cos(theta);
+    return { point: [x, sy, z], theta: theta + sgn * turn };
+  };
+
+  /** 分岐レールの start から end / branch への通り道を、直線・カーブ・S 字として作る */
+  const makeSwitchPath = (pose: Pose, variant: SwitchRail["variant"], to: "end" | "branch"): Rail => {
+    if (to === "end") return variant === "y" ? makeLeftCurve(pose) : makeStraight(pose);
+    if (variant === "double-left") return makeSCurve(pose, "left");
+    if (variant === "double-right") return makeSCurve(pose, "right");
+    return variant === "left" ? makeLeftCurve(pose) : makeRightCurve(pose);
+  };
+
   /**
    * 分岐レールを生成
    *
    * @param pose 配置起点と向き（起点は手前のレールの端、向きはその端から外へ向かう向き）
-   * @param variant 分岐の形（y: 左右のカーブ、left / right: 直線と左 / 右カーブ）
+   * @param variant 分岐の形（y: 左右のカーブ、left / right: 直線と左 / 右カーブ、double-left / double-right: 直線と左 / 右へずれる S 字）
    * @param via 起点に置く端。start なら起点から分かれ、end / branch なら起点に向かって合流する
    */
   const makeSwitch = (pose: Pose, variant: SwitchRail["variant"], via: PortSide = "start"): Rail => {
     const start = pose.point;
-    const end = variant === "y" ? makeLeftCurve(pose).connections.end : makeStraight(pose).connections.end;
-    const branch = (variant === "right" || variant === "y" ? makeRightCurve(pose) : makeLeftCurve(pose)).connections.end;
+    const end = makeSwitchPath(pose, variant, "end").connections.end;
+    const branch = makeSwitchPath(pose, variant, "branch").connections.end;
     const rail: SwitchRail = {
       id: `switch-${variant}-${Date.now()}-${Math.random()}`,
       type: "switch",
@@ -586,20 +648,12 @@ export function useRailsGeometry() {
   };
 
   /**
-   * 分岐レールのうち、start と to の間を通る部分を、直線・カーブのレールとして返す（id は分岐レールと同じ）
-   * 描画と走行は、この直線・カーブをそのまま使う
+   * 分岐レールのうち、start と to の間を通る部分を、直線・カーブ・S 字のレールとして返す（id は分岐レールと同じ）
+   * 描画と走行は、この直線・カーブ・S 字をそのまま使う
    */
   const switchPath = (rail: SwitchRail, to: "end" | "branch"): Rail => {
     const pose: Pose = { point: rail.connections.start, theta: rail.rotation[1] };
-    const path =
-      to === "end"
-        ? rail.variant === "y"
-          ? makeLeftCurve(pose)
-          : makeStraight(pose)
-        : rail.variant === "left"
-          ? makeLeftCurve(pose)
-          : makeRightCurve(pose);
-    return { ...path, id: rail.id };
+    return { ...makeSwitchPath(pose, rail.variant, to), id: rail.id };
   };
 
   /**
@@ -612,7 +666,7 @@ export function useRailsGeometry() {
    * 次のレールを連続配置する際の起点として使用
    *
    * 【計算方法】
-   * - 直線系: レールの回転角度をそのまま使用
+   * - 直線系・S 字: レールの回転角度をそのまま使用
    * - カーブ系: 終端での接線方向を計算
    *   - 右カーブ: 開始角度 - カーブ角度
    *   - 左カーブ: 開始角度 + カーブ角度
@@ -623,7 +677,13 @@ export function useRailsGeometry() {
   const poseFromRailEnd = (rail: Rail): Pose => {
     const end = rail.connections.end;
     if (rail.type === "switch") return poseFromRailEnd(switchPath(rail, "end"));
-    if (rail.type === "straight" || rail.type === "slope" || rail.type === "station" || rail.type === "crossing") {
+    if (
+      rail.type === "straight" ||
+      rail.type === "slope" ||
+      rail.type === "station" ||
+      rail.type === "crossing" ||
+      rail.type === "s-curve"
+    ) {
       const theta = rail.rotation[1];
       return { point: end, theta };
     }
@@ -940,6 +1000,8 @@ export function useRailsGeometry() {
 
   return {
     segmentLength,
+    curveRadius,
+    sCurvePose,
     makeStraight,
     makeSlope,
     makeLeftCurve,

@@ -12,7 +12,7 @@ import type {
 } from "../types/gameObjects";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
 import { useRailsGeometry } from "../composables/useRailsGeometry";
-import { RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
+import { RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
 export type CameraMode = "orbit" | "front" | "follow";
 
@@ -93,6 +93,8 @@ export const useGameStore = defineStore("game", () => {
   const straightLength = ref(RAIL_STRAIGHT_FULL_LENGTH);
   /** 直線レールの置き方（extend: 空いている端につなぐ / insert: つなぎ目に挿入する） */
   const straightPlacement = ref<"extend" | "insert">("extend");
+  /** カーブの半径（通常 / 複線外側曲線） */
+  const curveRadius = ref(RAIL_CURVE_RADIUS);
   const ghostRail = ref<Rail | null>(null);
   /** 挿入でずれる側のレール（移動後の位置） */
   const ghostMovedRails = ref<Rail[]>([]);
@@ -405,7 +407,7 @@ export const useGameStore = defineStore("game", () => {
     // カメラ
     cameraMode, cameraPosition, cameraRotation, followTarget,
     // ゴーストプレビュー
-    lastPointer, placementYaw, switchFacing, straightLength, straightPlacement,
+    lastPointer, placementYaw, switchFacing, straightLength, straightPlacement, curveRadius,
     ghostRail, ghostMovedRails, ghostTree, ghostBuilding, ghostPier, pierCandidates,
     // 列車表示
     carTransforms,

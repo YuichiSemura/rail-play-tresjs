@@ -41,6 +41,7 @@ export type ToolType =
   | "crossing"
   | "switch"
   | "switch-y"
+  | "switch-double"
   | "delete";
 
 /** ゲームオブジェクトのRefをまとめた型 */

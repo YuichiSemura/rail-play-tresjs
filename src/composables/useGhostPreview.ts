@@ -21,6 +21,7 @@ export function useGhostPreview(
       | "crossing"
       | "switch"
       | "switch-y"
+      | "switch-double"
   ) => Rail
 ) {
   const store = useGameStore();
@@ -86,7 +87,8 @@ export function useGhostPreview(
       store.selectedTool === "station" ||
       store.selectedTool === "crossing" ||
       store.selectedTool === "switch" ||
-      store.selectedTool === "switch-y"
+      store.selectedTool === "switch-y" ||
+      store.selectedTool === "switch-double"
     ) {
       // 挿入: つなぎ目に入れるレールと、ずれる側の線路を表示する
       if (store.selectedTool === "straight" && store.straightPlacement === "insert") {
@@ -114,6 +116,7 @@ export function useGhostPreview(
             | "crossing"
             | "switch"
             | "switch-y"
+            | "switch-double"
         );
         if (gr.type === "straight" || gr.type === "slope" || gr.type === "station" || gr.type === "crossing") {
           gr.rotation = [gr.rotation[0], desired, gr.rotation[2]];
@@ -156,7 +159,7 @@ export function useGhostPreview(
           const dR = Math.abs(norm(desired - rightYaw));
           // 再生成して一貫性確保
           const pose: Pose = { point: gr.connections.start, theta: base };
-          const chosen = dL <= dR ? makeLeftCurve(pose) : makeRightCurve(pose);
+          const chosen = dL <= dR ? makeLeftCurve(pose, store.curveRadius) : makeRightCurve(pose, store.curveRadius);
           store.ghostRail = chosen;
           return;
         } else if (gr.type === "curve-slope") {
@@ -211,7 +214,11 @@ export function useGhostPreview(
       } else if (store.selectedTool === "curve-slope-down") {
         if (!store.lastPointer) return;
         store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "curve-slope-down");
-      } else if (store.selectedTool === "switch" || store.selectedTool === "switch-y") {
+      } else if (
+        store.selectedTool === "switch" ||
+        store.selectedTool === "switch-y" ||
+        store.selectedTool === "switch-double"
+      ) {
         if (!store.lastPointer) return;
         store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, store.selectedTool);
       }
