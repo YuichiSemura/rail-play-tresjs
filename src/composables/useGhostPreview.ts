@@ -49,7 +49,7 @@ export function useGhostPreview(
       return;
     }
 
-    const candidates = generatePierCandidates(store.rails);
+    const candidates = generatePierCandidates(store.correctedRails);
     store.pierCandidates = candidates.map(candidate => ({
       position: candidate.position,
       height: Math.max(0.7, candidate.railHeight),

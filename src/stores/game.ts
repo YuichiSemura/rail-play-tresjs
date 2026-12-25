@@ -11,6 +11,7 @@ import type {
   HistoryState,
 } from "../types/gameObjects";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
+import { useRailsGeometry } from "../composables/useRailsGeometry";
 
 export type CameraMode = "orbit" | "front" | "follow";
 
@@ -35,6 +36,8 @@ const makeInitialCarPoses = (): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
+  const { closeLoop } = useRailsGeometry();
+
   // ============================
   // ゲームオブジェクト
   // ============================
@@ -243,17 +246,38 @@ export const useGameStore = defineStore("game", () => {
     cameraRotation.value = [...ORBIT_INITIAL_ROTATION];
   };
 
+  /** 結合部のあそびでループを閉じた結果。保存データ自体は変えない */
+  const loopClosure = computed(() => closeLoop(rails.value));
+
+  /** 描画・走行用のレール列（ループ完成時は補正後、それ以外は保存データそのもの） */
+  const correctedRails = computed(() => (loopClosure.value.ok ? loopClosure.value.rails : rails.value));
+
+  /** 末尾が先頭の近くまで来ているのにループにならない理由（該当しなければ null） */
+  const loopCloseIssue = computed(() => {
+    const result = loopClosure.value;
+    if (result.ok) return null;
+    switch (result.reason) {
+      case "open":
+        return null;
+      case "height":
+        return "始点と高さが合っていないため、周回線路になりません";
+      case "heading":
+        return `始点と向きが${Math.round(Math.abs((result.headingDiff * 180) / Math.PI))}°ずれているため、周回線路になりません`;
+      case "play":
+        return "始点との位置のずれが大きすぎるため、周回線路になりません";
+    }
+  });
+
+  /** ループにならない理由があれば通知（レール配置直後に呼ぶ） */
+  const notifyLoopCloseIssue = () => {
+    if (loopCloseIssue.value) {
+      showNotification(loopCloseIssue.value, "warning");
+    }
+  };
+
   /** 周回判定 + 自動モード切替 */
   const isLoopComplete = (): boolean => {
-    if (rails.value.length < 3) return false;
-    const firstRail = rails.value[0];
-    const lastRail = rails.value[rails.value.length - 1];
-    const distance = Math.sqrt(
-      (firstRail.connections.start[0] - lastRail.connections.end[0]) ** 2 +
-        (firstRail.connections.start[1] - lastRail.connections.end[1]) ** 2 +
-        (firstRail.connections.start[2] - lastRail.connections.end[2]) ** 2,
-    );
-    const isConnected = distance < 0.5;
+    const isConnected = loopClosure.value.ok;
     if (isConnected && !isRailsLocked.value) {
       isRailsLocked.value = true;
       gameMode.value = "run";
@@ -290,6 +314,6 @@ export const useGameStore = defineStore("game", () => {
     saveDataInfo,
     // アクション
     incrementTrainKey, resetGhosts, resetToOrbit,
-    isLoopComplete, canRunTrain,
+    correctedRails, notifyLoopCloseIssue, isLoopComplete, canRunTrain,
   };
 });

@@ -361,7 +361,7 @@ const addBuildingAt = (x: number, z: number) => {
 };
 
 const addPierAt = (x: number, z: number) => {
-  const candidates = generatePierCandidates(rails.value);
+  const candidates = generatePierCandidates(store.correctedRails);
   const clickPos: [number, number, number] = [x, 0, z];
   const nearestCandidate = findNearestPierCandidate(clickPos, candidates);
 
@@ -400,6 +400,7 @@ const addStationAt = (x: number, z: number) => {
     saveToHistory();
     rails.value.push(newRail);
     store.isLoopComplete();
+    store.notifyLoopCloseIssue();
   }
 };
 
@@ -503,6 +504,8 @@ const onPlaneClick = (event: ClickEvent) => {
     }
     saveToHistory();
     rails.value.push(newRail);
+    store.isLoopComplete();
+    store.notifyLoopCloseIssue();
     return;
   }
   if (selectedTool.value === "tree") {
@@ -525,6 +528,7 @@ const onPlaneClick = (event: ClickEvent) => {
       saveToHistory();
       rails.value.push(newRail);
       store.isLoopComplete();
+      store.notifyLoopCloseIssue();
     }
     return;
   }

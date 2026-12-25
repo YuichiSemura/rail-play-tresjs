@@ -13,6 +13,11 @@ import { AREA_LIMIT } from "../constants/area";
 import type { Rail } from "../types/rail";
 import type { Pose, Vec3, Euler } from "../types/common";
 
+export type LoopCloseResult =
+  | { ok: true; rails: Rail[] }
+  | { ok: false; reason: "open" | "height" | "play" }
+  | { ok: false; reason: "heading"; headingDiff: number };
+
 /**
  * 線路配置・幾何計算のユーティリティ関数群
  *
@@ -535,6 +540,113 @@ export function useRailsGeometry() {
     return { point: end, theta };
   };
 
+  /**
+   * レールを剛体変換する（Y軸回転 + 平行移動）
+   *
+   * @param rail 元のレール
+   * @param from 回転の中心（元の座標系）
+   * @param to 回転後に from が移る先
+   * @param angle Y軸回転量（rotation[1] と同じ向き）
+   *
+   * 【注意】
+   * 走行では曲線が position/rotation、直線が connections を使うため、すべてを一貫して変換する
+   */
+  const transformRail = (rail: Rail, from: Vec3, to: Vec3, angle: number): Rail => {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const apply = (p: Vec3): Vec3 => {
+      const dx = p[0] - from[0];
+      const dz = p[2] - from[2];
+      return [to[0] + dx * c + dz * s, p[1] + to[1] - from[1], to[2] - dx * s + dz * c];
+    };
+    return {
+      ...rail,
+      position: apply(rail.position),
+      rotation: [rail.rotation[0], rail.rotation[1] + angle, rail.rotation[2]],
+      connections: { start: apply(rail.connections.start), end: apply(rail.connections.end) },
+    };
+  };
+
+  // ループを閉じるときの許容値
+  const LOOP_CLOSE_DISTANCE = 0.5; // 末尾終点と先頭始点の水平距離
+  const LOOP_CLOSE_EPSILON = 1e-3; // 高さ・向きの一致判定
+  const JOINT_PLAY_MAX = (3 * Math.PI) / 180; // 結合部1か所あたりのあそび（±3°）
+
+  /**
+   * 結合部の「あそび」でループを閉じた補正後のレール列を返す
+   *
+   * @param rails 保存データのレール列（配列の並び順 = 接続順）
+   * @returns 補正後のレール列。ループにならない場合はその理由
+   *   - open: 末尾終点が先頭始点の近くにない
+   *   - height: 高さが合わない
+   *   - heading: 向きが合わない（headingDiff にずれ角 [rad]）
+   *   - play: 位置のずれがあそびで吸収できる範囲を超える
+   *
+   * 【計算方法】
+   * - 先頭レールは固定し、結合部 i（レール i の始点）に微小回転 δᵢ を与える
+   * - 拘束: Σδᵢ = 0（最終的な向きを保つ）と、末尾終点 = 先頭始点（x, z）の3本
+   * - 線形化した拘束 Aδ = b の最小ノルム解 δ = Aᵀ(AAᵀ)⁻¹b を求め、非線形分は数回反復して消す
+   * - すべての |δᵢ| があそびの上限以内のときだけループとみなす
+   */
+  const closeLoop = (rails: Rail[]): LoopCloseResult => {
+    const n = rails.length;
+    if (n < 3) return { ok: false, reason: "open" };
+    const start = rails[0].connections.start;
+    const end = rails[n - 1].connections.end;
+    if (Math.hypot(end[0] - start[0], end[2] - start[2]) >= LOOP_CLOSE_DISTANCE) return { ok: false, reason: "open" };
+    if (Math.abs(end[1] - start[1]) > LOOP_CLOSE_EPSILON) return { ok: false, reason: "height" };
+    const turn = poseFromRailEnd(rails[n - 1]).theta - rails[0].rotation[1];
+    const headingDiff = Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (Math.abs(headingDiff) > LOOP_CLOSE_EPSILON) return { ok: false, reason: "heading", headingDiff };
+
+    const buildChain = (deltas: number[]): Rail[] => {
+      const chain = [rails[0]];
+      let angle = 0;
+      for (let i = 1; i < n; i++) {
+        angle += deltas[i - 1];
+        chain.push(transformRail(rails[i], rails[i].connections.start, chain[i - 1].connections.end, angle));
+      }
+      return chain;
+    };
+
+    let deltas = new Array<number>(n - 1).fill(0);
+    let chain = buildChain(deltas);
+    for (let iter = 0; iter < 5; iter++) {
+      const e = chain[n - 1].connections.end;
+      // A の列 k: [1, ∂E.x/∂δ, ∂E.z/∂δ]（結合部まわりに回したときの終点の動き）
+      const cols = chain.slice(1).map((r) => {
+        const q = r.connections.start;
+        return [1, e[2] - q[2], -(e[0] - q[0])];
+      });
+      // 線形化: A(δ' - δ) = r  →  Aδ' = r + Aδ（向きの拘束 Σδ' = 0 は線形なので右辺 0 のまま）
+      const rhs = [0, start[0] - e[0], start[2] - e[2]];
+      cols.forEach((col, k) => {
+        rhs[1] += col[1] * deltas[k];
+        rhs[2] += col[2] * deltas[k];
+      });
+      const m = [0, 1, 2].map((a) => [0, 1, 2].map((b) => cols.reduce((acc, col) => acc + col[a] * col[b], 0)));
+      const y = solve3(m, rhs);
+      if (!y) return { ok: false, reason: "play" };
+      deltas = cols.map((col) => col[0] * y[0] + col[1] * y[1] + col[2] * y[2]);
+      chain = buildChain(deltas);
+    }
+    const last = chain[n - 1].connections.end;
+    if (Math.hypot(last[0] - start[0], last[2] - start[2]) > 1e-6) return { ok: false, reason: "play" };
+    if (deltas.some((d) => Math.abs(d) > JOINT_PLAY_MAX)) return { ok: false, reason: "play" };
+    return { ok: true, rails: chain };
+  };
+
+  // 3×3 連立方程式を Cramer の公式で解く（特異なら null）
+  const solve3 = (m: number[][], b: number[]): number[] | null => {
+    const det = (a: number[][]) =>
+      a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+      a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+      a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    const d = det(m);
+    if (Math.abs(d) < 1e-12) return null;
+    return [0, 1, 2].map((col) => det(m.map((row, i) => row.map((v, j) => (j === col ? b[i] : v)))) / d);
+  };
+
   return {
     segmentLength,
     makeStraight,
@@ -546,6 +658,8 @@ export function useRailsGeometry() {
     makeStation,
     makeCrossing,
     poseFromRailEnd,
+    transformRail,
+    closeLoop,
     canPlaceSlope,
     canPlaceRail,
     isWithinArea,

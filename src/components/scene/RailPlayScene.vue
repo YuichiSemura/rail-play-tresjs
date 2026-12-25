@@ -74,7 +74,7 @@
     </TresMesh>
 
     <!-- Rails -->
-    <RailSegment v-for="rail in rails" :key="rail.id" :rail="rail" @click="onRailClick" />
+    <RailSegment v-for="rail in correctedRails" :key="rail.id" :rail="rail" @click="onRailClick" />
 
     <!-- Station platforms are rendered inside RailSegment component -->
 
@@ -176,7 +176,7 @@ const {
   cameraRotation,
   cameraMode,
   followTarget,
-  rails,
+  correctedRails,
   trees,
   buildings,
   piers,
