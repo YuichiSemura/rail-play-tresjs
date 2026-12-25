@@ -12,6 +12,8 @@
     </v-btn>
 
     <v-slider v-model="store.trainSpeed" :min="0.1" :max="8.0" :step="0.1" label="速度" />
+
+    <v-switch v-model="store.stopAtStations" color="success" label="駅に止まる" hide-details density="compact" />
   </v-card-text>
 </template>
 

@@ -29,15 +29,82 @@ export function useTrainRunner() {
     rotation: [0, Math.PI / 2, 0] as [number, number, number],
   }));
 
+  // 60fps 時の従来の進行量（trainSpeed * 0.008 * 平均レール長 / フレーム）を秒速に換算
+  const SPEED_PER_SEC = 0.008 * 60;
+  // 加減速: 最高速度からの停止を最大 BRAKE_TIME 秒・最大 BRAKE_DISTANCE の距離に収める
+  const BRAKE_TIME = 2.5;
+  const BRAKE_DISTANCE = 4;
+  const STATION_DWELL_SEC = 3;
+  const STOP_EPS = 1e-3;
+  // タブ復帰時などの大きなフレーム間隔で瞬間移動しないための上限
+  const MAX_DT = 0.1;
+
   let progressDist = 0;
+  let currentSpeed = 0;
+  let dwellRemaining = 0;
+  let lastTime: number | null = null;
   let animId: number | null = null;
 
   // Helper functions
+  const wrap = (v: number, m: number) => ((v % m) + m) % m;
+
   /**
    * 全レール長の合計を計算
    * 電車の進行距離計算とループ処理で使用
    */
   const totalRailLength = () => store.rails.reduce((acc, r) => acc + segmentLength(r), 0);
+
+  /**
+   * 次の駅停車点までの距離（駅がなければ null）
+   * 停車点 = 編成の中央が駅の中心に来るときの先頭車両の進行距離
+   * 停車直後の駅は距離 0 になるため、1周先として扱い除外する
+   */
+  const distanceToNextStop = (L: number): number | null => {
+    const trainHalf = ((CAR_COUNT - 1) * CAR_SPACING) / 2;
+    let min: number | null = null;
+    let acc = 0;
+    for (const r of store.rails) {
+      const seg = segmentLength(r);
+      if (r.type === "station") {
+        let d = wrap(acc + seg / 2 + trainHalf - progressDist, L);
+        if (d < STOP_EPS) d += L;
+        if (min === null || d < min) min = d;
+      }
+      acc += seg;
+    }
+    return min;
+  };
+
+  /**
+   * 速度を更新して進行距離を進める（駅では減速・停車・発車）
+   */
+  const advance = (dt: number, L: number) => {
+    const avgSegLen = store.rails.length > 0 ? L / store.rails.length : 1;
+    const maxSpeed = store.trainSpeed * SPEED_PER_SEC * avgSegLen;
+    const accel = Math.max(maxSpeed / BRAKE_TIME, (maxSpeed * maxSpeed) / (2 * BRAKE_DISTANCE));
+
+    if (dwellRemaining > 0) {
+      if (store.stopAtStations) {
+        dwellRemaining = Math.max(0, dwellRemaining - dt);
+        return;
+      }
+      dwellRemaining = 0;
+    }
+
+    const stopDist = store.stopAtStations ? distanceToNextStop(L) : null;
+    // 停車点までに止まれる速度 v = √(2ad) を上限にする
+    const target = stopDist === null ? maxSpeed : Math.min(maxSpeed, Math.sqrt(2 * accel * stopDist));
+    currentSpeed = Math.min(target, currentSpeed + accel * dt);
+
+    const step = currentSpeed * dt;
+    if (stopDist !== null && step >= stopDist - STOP_EPS) {
+      progressDist = wrap(progressDist + stopDist, L);
+      currentSpeed = 0;
+      dwellRemaining = STATION_DWELL_SEC;
+      return;
+    }
+    progressDist = wrap(progressDist + step, L);
+  };
 
   /**
    * スロープ用のease-in-outイージング関数
@@ -205,13 +272,10 @@ export function useTrainRunner() {
   /**
    * 電車を1ステップ進行させ、全車両の位置・回転を更新
    */
-  const stepTrain = () => {
+  const stepTrain = (dt: number) => {
     const L = totalRailLength();
     if (L <= 0) return;
-    const avgSegLen = store.rails.length > 0 ? L / store.rails.length : 1;
-    progressDist += store.trainSpeed * 0.008 * avgSegLen;
-    const wrap = (v: number, m: number) => ((v % m) + m) % m;
-    progressDist = wrap(progressDist, L);
+    advance(dt, L);
 
     // 進行距離に対応する区間を走査
     let d = progressDist;
@@ -245,8 +309,9 @@ export function useTrainRunner() {
 
       // ピッチ角度のスムージング（レール境界での急激な変化を防ぐ）
       const prev = store.carTransforms[i];
-      const PITCH_LERP = 0.08;
-      const smoothedPitch = prev ? angleLerp(prev.rotation[0], pose.rotation[0], PITCH_LERP) : pose.rotation[0];
+      const PITCH_LERP = 0.08; // 60fps 基準の1フレームあたりの補間率
+      const pitchLerp = 1 - (1 - PITCH_LERP) ** (dt * 60);
+      const smoothedPitch = prev ? angleLerp(prev.rotation[0], pose.rotation[0], pitchLerp) : pose.rotation[0];
       poses.push({ position: pose.position, rotation: [smoothedPitch, pose.rotation[1], pose.rotation[2]] });
     }
     store.carTransforms = poses;
@@ -285,9 +350,11 @@ export function useTrainRunner() {
   };
 
   // Animation loop
-  const loop = () => {
+  const loop = (time: number) => {
+    const dt = lastTime === null ? 0 : Math.min(MAX_DT, (time - lastTime) / 1000);
+    lastTime = time;
     if (store.trainRunning && store.canRunTrain) {
-      stepTrain();
+      stepTrain(dt);
     }
 
     animId = requestAnimationFrame(loop);
@@ -296,7 +363,7 @@ export function useTrainRunner() {
   // Public methods
   const start = () => {
     if (animId === null && typeof window !== "undefined") {
-      loop();
+      animId = requestAnimationFrame(loop);
     }
   };
 
@@ -305,11 +372,14 @@ export function useTrainRunner() {
       cancelAnimationFrame(animId);
       animId = null;
     }
+    lastTime = null;
   };
 
   const reset = () => {
     store.carTransforms = [...initialPose];
     progressDist = 0;
+    currentSpeed = 0;
+    dwellRemaining = 0;
   };
 
   // Watch trainKey for reset (replaces resetTrain callback)

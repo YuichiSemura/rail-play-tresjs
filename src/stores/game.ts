@@ -58,6 +58,7 @@ export const useGameStore = defineStore("game", () => {
   // ============================
   const trainRunning = ref(false);
   const trainSpeed = ref(1.0);
+  const stopAtStations = ref(true);
   const trainKey = ref(0);
   const trainCustomization = ref<TrainCustomization>({
     bodyColor: "#2E86C1",
@@ -268,7 +269,7 @@ export const useGameStore = defineStore("game", () => {
     // ゲーム制御
     gameMode, selectedTool, isRailsLocked, currentTitle, isRestoring, helpDialog,
     // 列車
-    trainRunning, trainSpeed, trainKey, trainCustomization,
+    trainRunning, trainSpeed, stopAtStations, trainKey, trainCustomization,
     // カメラ
     cameraMode, cameraPosition, cameraRotation, followTarget,
     // ゴーストプレビュー
