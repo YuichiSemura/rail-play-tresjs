@@ -355,6 +355,7 @@ export function useTrainRunner() {
       curveDirection?: string;
       secondCarPosition?: [number, number, number];
       lookAheadYaw?: number;
+      frontCameraPosition?: [number, number, number];
     }) => void
   > = [];
 
@@ -366,6 +367,7 @@ export function useTrainRunner() {
       curveDirection?: string;
       secondCarPosition?: [number, number, number];
       lookAheadYaw?: number;
+      frontCameraPosition?: [number, number, number];
     }) => void
   ) => {
     trainPoseCallbacks.push(callback);
@@ -382,6 +384,7 @@ export function useTrainRunner() {
     curveDirection?: string;
     secondCarPosition?: [number, number, number];
     lookAheadYaw?: number;
+    frontCameraPosition?: [number, number, number];
   }) => {
     trainPoseCallbacks.forEach((callback) => callback(pose));
   };
@@ -432,6 +435,12 @@ export function useTrainRunner() {
       lookAheadYaw = laPose.rotation[1] - Math.PI;
     }
 
+    // フロントカメラの位置: 先頭車両から FRONT_CAMERA_AHEAD 先の線路上の点
+    // （接線方向へ直線で伸ばすと、カーブでは外側へ膨らむ）
+    const FRONT_CAMERA_AHEAD = 0.85;
+    const { step: fcStep, t: fcT } = locateAhead(FRONT_CAMERA_AHEAD);
+    const frontCameraPosition = getPoseOnStep(fcStep, fcT).position;
+
     emitTrainPose({
       position: lead.position,
       rotation: [lead.rotation[0], lead.rotation[1] - Math.PI, lead.rotation[2]],
@@ -443,6 +452,7 @@ export function useTrainRunner() {
           : undefined,
       secondCarPosition,
       lookAheadYaw,
+      frontCameraPosition,
     });
   };
 
