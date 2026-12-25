@@ -2,7 +2,6 @@
   <!-- TresCanvas (v5) は DOM のポインタイベントを外へ流さないため、ラッパーで受ける -->
   <div
     style="width: 100%; height: 100%"
-    @click="onCanvasClick"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMoveScene"
     @pointerup="onPointerUp"
@@ -200,7 +199,6 @@ const cameraRef = shallowRef<any>(null);
 
 // Emits
 const emit = defineEmits<{
-  canvasClick: [];
   planeClick: [event: ClickEvent];
   planePointerMove: [event: ClickEvent];
   railClick: [rail: Rail];
@@ -213,10 +211,6 @@ const emit = defineEmits<{
 }>();
 
 // Event handlers
-const onCanvasClick = () => {
-  emit("canvasClick");
-};
-
 const onPlaneClick = (event: ClickEvent) => {
   emit("planeClick", event);
 };

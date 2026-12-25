@@ -3,7 +3,6 @@
     <!-- 背面100%表示のRailPlayScene -->
     <div class="scene-background">
       <RailPlayScene
-        @canvas-click="onCanvasClick"
         @plane-click="onPlaneClick"
         @plane-pointer-move="onPlanePointerMove"
         @rail-click="onRailClick"
@@ -633,10 +632,6 @@ const onPlanePointerMove = (event: ClickEvent) => {
   const pointLike = intersect?.point ?? event.point;
   if (!pointLike) return;
   updatePointer(pointLike.x, pointLike.z);
-};
-
-const onCanvasClick = () => {
-  // Canvas level click handling if needed
 };
 
 const onRailClick = (rail: Rail) => {
