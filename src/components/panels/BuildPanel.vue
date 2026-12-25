@@ -161,6 +161,26 @@
         <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 2">1/2</v-btn>
         <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 4">1/4</v-btn>
       </v-btn-toggle>
+      <v-btn-toggle
+        v-model="store.straightPlacement"
+        mandatory
+        density="comfortable"
+        color="primary"
+        variant="outlined"
+        class="mt-2"
+      >
+        <v-btn value="extend">
+          <v-icon>mdi-arrow-right</v-icon>
+          端につなぐ
+        </v-btn>
+        <v-btn value="insert">
+          <v-icon>mdi-arrow-expand-horizontal</v-icon>
+          間に挿入
+        </v-btn>
+      </v-btn-toggle>
+      <div v-if="store.straightPlacement === 'insert'" class="text-caption text-medium-emphasis mt-1">
+        カーソルに近いつなぎ目にレールを入れ、レールの少ない側をその長さだけずらします（輪の中には入れられません）
+      </div>
     </div>
 
     <div v-if="store.selectedTool === 'switch' || store.selectedTool === 'switch-y'" class="px-2 pb-2">

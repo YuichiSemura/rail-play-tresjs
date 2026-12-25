@@ -69,6 +69,7 @@ export function useGhostPreview(
   const updateGhost = () => {
     // ゴーストのみ初期化（橋脚候補は別途管理）
     store.ghostRail = null;
+    store.ghostMovedRails = [];
     store.ghostTree = null;
     store.ghostBuilding = null;
     store.ghostPier = null;
@@ -87,6 +88,15 @@ export function useGhostPreview(
       store.selectedTool === "switch" ||
       store.selectedTool === "switch-y"
     ) {
+      // 挿入: つなぎ目に入れるレールと、ずれる側の線路を表示する
+      if (store.selectedTool === "straight" && store.straightPlacement === "insert") {
+        if (!store.lastPointer) return;
+        const plan = store.planStraightInsertion(store.lastPointer.x, store.lastPointer.z);
+        if ("error" in plan) return;
+        store.ghostRail = plan.inserted;
+        store.ghostMovedRails = plan.moved;
+        return;
+      }
       if (store.rails.length === 0) {
         if (!store.lastPointer) return; // 初回は向き決めに必要
         // 初回のみ、placementYaw を反映

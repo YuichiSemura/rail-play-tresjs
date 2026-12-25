@@ -456,6 +456,21 @@ const addStationAt = (x: number, z: number) => {
   }
 };
 
+// つなぎ目に直線レールを挿入し、片側の線路をずらす
+const insertStraightAt = (x: number, z: number) => {
+  const plan = store.planStraightInsertion(x, z);
+  if ("error" in plan) {
+    store.showNotification(plan.error, "warning");
+    return;
+  }
+  const moved = new Map(plan.moved.map((r) => [r.id, r]));
+  saveToHistory();
+  rails.value = [...rails.value.map((r) => moved.get(r.id) ?? r), plan.inserted];
+  piers.value = plan.piers;
+  store.isLoopComplete();
+  store.notifyLoopCloseIssue();
+};
+
 const onPlaneClick = (event: ClickEvent) => {
   if (gameMode.value !== "build") return;
   if (selectedTool.value === "none") return;
@@ -487,6 +502,11 @@ const onPlaneClick = (event: ClickEvent) => {
         "周回線路が完成しています。新しい線路を配置するには「すべてクリア」を実行してください。",
         "warning"
       );
+      return;
+    }
+
+    if (selectedTool.value === "straight" && store.straightPlacement === "insert") {
+      insertStraightAt(point.x, point.z);
       return;
     }
 
@@ -724,6 +744,7 @@ watch(gameMode, () => {
   updatePierCandidates();
 });
 watch(() => store.switchFacing, () => updateGhost());
+watch([() => store.straightLength, () => store.straightPlacement], () => updateGhost());
 watch(
   () => rails.value.length,
   () => {

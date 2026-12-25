@@ -86,11 +86,13 @@
   - The train's lead car follows the graph; trailing cars follow the lead's path history (`useTrainRunner`)
   - A parallel passing loop made of 片開き switches does not close (siding is 0.343 shorter; too much for joint play); Y switches close exactly
 - Once locked, must clear all to place new rails
+- Straight insertion (`store.straightPlacement === "insert"`): `store.planStraightInsertion` cuts the joint nearest the cursor, puts a straight (`store.straightLength`) there and translates the side with fewer rails (plus piers under its ports). Refused if the joint is on a loop (cutting doesn't split the track)
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 
 ## Constants Reference
 
-- Straight rail: full length 2 (half = 1), thickness 0.4
+- Straight rail: full length 2 (half = 1), thickness 0.4; 1/2 and 1/4 straights (length 1 / 0.5) are `type: "straight"` too — length is derived from `connections`
+- Train max speed scales with `RAIL_STRAIGHT_FULL_LENGTH` (not the average rail length)
 - Curve: radius 2, segment 45° (8 curves = full circle)
 - Slope: run 4, rise 0.7; curve-slope rise 0.175
 - Max height: 4.2; area limit: ±25 units
