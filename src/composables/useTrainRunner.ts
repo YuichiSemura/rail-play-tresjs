@@ -402,7 +402,9 @@ export function useTrainRunner() {
     lookAheadYaw?: number;
     frontCameraPosition?: [number, number, number];
   }) => {
-    trainPoseCallbacks.forEach((callback) => callback(pose));
+    trainPoseCallbacks.forEach((callback) => {
+      callback(pose);
+    });
   };
 
   const angleLerp = (current: number, target: number, t: number) => {

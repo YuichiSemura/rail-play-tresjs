@@ -808,7 +808,9 @@ export function useRailsGeometry() {
     const rootPort = loose.find((i) => ports[i].side === "start") ?? loose[0] ?? 0;
     const root = owner[rootPort];
     const portsOf: number[][] = rails.map(() => []);
-    ports.forEach((_, i) => portsOf[owner[i]].push(i));
+    ports.forEach((_, i) => {
+      portsOf[owner[i]].push(i);
+    });
     const entry = new Array<number>(n).fill(-1); // 木の辺で入ってくるポート（根は rootPort）
     const order: number[] = []; // 根以外のレール（たどった順）。δ の添字はこの順
     const edgeIndex = new Array<number>(n).fill(-1);
