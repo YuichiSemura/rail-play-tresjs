@@ -108,7 +108,7 @@ export function useGhostPreview(
         if (gr.type === "straight" || gr.type === "slope" || gr.type === "station" || gr.type === "crossing") {
           gr.rotation = [gr.rotation[0], desired, gr.rotation[2]];
           const [ix, iy, iz] = gr.position;
-          const len = gr.type === "straight" ? RAIL_STRAIGHT_HALF_LENGTH : RAIL_SLOPE_RUN / 2;
+          const len = gr.type === "straight" ? store.straightLength / 2 : RAIL_SLOPE_RUN / 2;
           const dirX = Math.cos(-gr.rotation[1]);
           const dirZ = Math.sin(-gr.rotation[1]);
           const startY = gr.connections.start[1];

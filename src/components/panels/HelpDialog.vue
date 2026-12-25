@@ -36,7 +36,7 @@
             <v-expansion-panel-text>
               <h4 class="mb-2">基本レール</h4>
               <ul class="mb-3">
-                <li><strong>直線レール:</strong> まっすぐなレールを配置</li>
+                <li><strong>直線レール:</strong> まっすぐなレールを配置。選択中に長さを 1 / 1/2 / 1/4 から選べます</li>
                 <li><strong>カーブレール:</strong> 左右90°のカーブレールを配置</li>
                 <li><strong>スロープ:</strong> 上り・下りの坂道レールを配置</li>
               </ul>

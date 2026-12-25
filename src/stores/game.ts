@@ -12,6 +12,7 @@ import type {
 } from "../types/gameObjects";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
 import { useRailsGeometry } from "../composables/useRailsGeometry";
+import { RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
 export type CameraMode = "orbit" | "front" | "follow";
 
@@ -88,6 +89,8 @@ export const useGameStore = defineStore("game", () => {
   const placementYaw = ref(0);
   /** 分岐レールの置き方（diverge: 端から分かれる / merge: 端に向かって合流する） */
   const switchFacing = ref<"diverge" | "merge">("diverge");
+  /** 直線レールの長さ（1 / ½ / ¼ 本分） */
+  const straightLength = ref(RAIL_STRAIGHT_FULL_LENGTH);
   const ghostRail = ref<Rail | null>(null);
   const ghostTree = ref<{ position: [number, number, number]; rotation?: [number, number, number] } | null>(null);
   const ghostBuilding = ref<{
@@ -334,7 +337,7 @@ export const useGameStore = defineStore("game", () => {
     // カメラ
     cameraMode, cameraPosition, cameraRotation, followTarget,
     // ゴーストプレビュー
-    lastPointer, placementYaw, switchFacing,
+    lastPointer, placementYaw, switchFacing, straightLength,
     ghostRail, ghostTree, ghostBuilding, ghostPier, pierCandidates,
     // 列車表示
     carTransforms,

@@ -2,7 +2,7 @@ import { watch, onUnmounted } from "vue";
 import { useGameStore, type CarPose } from "../stores/game";
 import { useRailsGeometry } from "./useRailsGeometry";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
-import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS } from "../constants/rail";
+import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 import type { Rail } from "../types/rail";
 import type { PortSide, RouteStep } from "./useRailsGeometry";
 
@@ -191,9 +191,8 @@ export function useTrainRunner() {
    * 速度を更新して進行距離を進める（駅では減速・停車・発車）
    */
   const advance = (dt: number) => {
-    const rails = store.correctedRails;
-    const avgSegLen = rails.length > 0 ? rails.reduce((acc, r) => acc + segmentLength(r), 0) / rails.length : 1;
-    const maxSpeed = store.trainSpeed * SPEED_PER_SEC * avgSegLen;
+    // 基準は直線1本分の長さ（短い直線を多く使っても遅くならないよう、レールの平均の長さには比例させない）
+    const maxSpeed = store.trainSpeed * SPEED_PER_SEC * RAIL_STRAIGHT_FULL_LENGTH;
     const accel = Math.max(maxSpeed / BRAKE_TIME, (maxSpeed * maxSpeed) / (2 * BRAKE_DISTANCE));
 
     if (dwellRemaining > 0) {

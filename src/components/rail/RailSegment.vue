@@ -3,7 +3,7 @@
     <!-- Straight rail -->
     <TresGroup v-if="rail.type === 'straight'" :key="`straight-${rail.id}`" :position="[0, RAIL_HEIGHT / 2, 0]">
       <TresMesh :position="rail.position" :rotation="rail.rotation">
-        <TresBoxGeometry :args="[RAIL_STRAIGHT_FULL_LENGTH, RAIL_HEIGHT, RAIL_THICKNESS]" />
+        <TresBoxGeometry :args="[straightLength, RAIL_HEIGHT, RAIL_THICKNESS]" />
         <TresMeshLambertMaterial
           :color="railColor"
           :transparent="ghost"
@@ -180,6 +180,12 @@ const onClick = () => {
 
 const store = useGameStore();
 const { switchPath } = useRailsGeometry();
+
+// 直線レールの長さ（1 / ½ / ¼ 本分）
+const straightLength = computed(() => {
+  const { start, end } = props.rail.connections;
+  return Math.hypot(end[0] - start[0], end[2] - start[2]);
+});
 
 const railColor = computed(() => (props.ghost ? "#6AA0FF" : props.inactive ? "#9AA4B8" : "#4169E1"));
 

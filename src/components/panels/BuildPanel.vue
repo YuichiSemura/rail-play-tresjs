@@ -155,6 +155,14 @@
       </v-item>
     </v-item-group>
 
+    <div v-if="store.selectedTool === 'straight'" class="px-2 pb-2">
+      <v-btn-toggle v-model="store.straightLength" mandatory density="comfortable" color="primary" variant="outlined">
+        <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH">1</v-btn>
+        <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 2">1/2</v-btn>
+        <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 4">1/4</v-btn>
+      </v-btn-toggle>
+    </div>
+
     <div v-if="store.selectedTool === 'switch' || store.selectedTool === 'switch-y'" class="px-2 pb-2">
       <v-btn-toggle v-model="store.switchFacing" mandatory density="comfortable" color="primary" variant="outlined">
         <v-btn value="diverge">
@@ -332,6 +340,7 @@ import { useStorageStore } from "../../stores/storage";
 import { useUndoRedo } from "../../composables/useUndoRedo";
 import { usePresets } from "../../composables/usePresets";
 import { useSaveLoad } from "../../composables/useSaveLoad";
+import { RAIL_STRAIGHT_FULL_LENGTH } from "../../constants/rail";
 
 const store = useGameStore();
 const storageStore = useStorageStore();

@@ -117,7 +117,6 @@ import HelpDialog from "./panels/HelpDialog.vue";
 import {
   CURVE_SEGMENT_ANGLE as CURVE_ANGLE,
   RAIL_STRAIGHT_FULL_LENGTH,
-  RAIL_STRAIGHT_HALF_LENGTH,
   RAIL_SLOPE_RUN,
 } from "../constants/rail";
 
@@ -225,9 +224,9 @@ const createRail = (
       if (Math.hypot(dx, dz) > 1e-3) {
         pose.theta = Math.atan2(dz, dx);
       }
-      return makeStraight(pose, RAIL_STRAIGHT_FULL_LENGTH);
+      return makeStraight(pose, store.straightLength);
     }
-    return makeStraight(pose, RAIL_STRAIGHT_FULL_LENGTH);
+    return makeStraight(pose, store.straightLength);
   } else if (type === "curve") {
     if (rails.value.length === 0) {
       const desired = getPlacementRotation();
@@ -513,7 +512,7 @@ const onPlaneClick = (event: ClickEvent) => {
       if (newRail.type === "straight" || newRail.type === "slope") {
         newRail.rotation = [newRail.rotation[0], getPlacementRotation(), newRail.rotation[2]];
         const [ix, iy, iz] = newRail.position;
-        const len = newRail.type === "straight" ? RAIL_STRAIGHT_HALF_LENGTH : RAIL_SLOPE_RUN / 2;
+        const len = newRail.type === "straight" ? store.straightLength / 2 : RAIL_SLOPE_RUN / 2;
         const dirX = Math.cos(-newRail.rotation[1]);
         const dirZ = Math.sin(-newRail.rotation[1]);
         const startY = newRail.connections.start[1];
