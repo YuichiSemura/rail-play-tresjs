@@ -54,7 +54,7 @@
           @click="toggle"
           :disabled="store.isRailsLocked"
         >
-          <v-icon>mdi-chart-timeline-variant</v-icon>
+          <v-icon>mdi-elevation-rise</v-icon>
           曲線スロープ（上り）
         </v-btn>
       </v-item>
@@ -65,7 +65,7 @@
           @click="toggle"
           :disabled="store.isRailsLocked"
         >
-          <v-icon>mdi-chart-timeline-variant-reverse</v-icon>
+          <v-icon>mdi-elevation-decline</v-icon>
           曲線スロープ（下り）
         </v-btn>
       </v-item>

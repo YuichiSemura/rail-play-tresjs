@@ -1,5 +1,6 @@
 <template>
-  <TresGroup ref="root" @click="onClick">
+  <!-- ゴーストはレイキャスト対象から外し、床へのクリック・ポインタ移動を遮らない -->
+  <TresGroup ref="root" @click="onClick" :pointer-events="ghost ? 'none' : undefined">
     <!-- Straight rail -->
     <TresGroup v-if="rail.type === 'straight'" :key="`straight-${rail.id}`" :position="[0, RAIL_HEIGHT / 2, 0]">
       <TresMesh :position="rail.position" :rotation="rail.rotation">

@@ -1,5 +1,10 @@
 <template>
-  <TresGroup :position="position" :rotation="rotation" @click="onClick">
+  <TresGroup
+    :position="position"
+    :rotation="rotation"
+    @click="onClick"
+    :pointer-events="props.ghost || props.candidate ? 'none' : undefined"
+  >
     <TresMesh :position="[-(FRAME_WIDTH / 2 - LEG_THICK / 2), LEG_HEIGHT / 2, 0]">
       <TresBoxGeometry :args="[LEG_THICK, LEG_HEIGHT, FRAME_DEPTH]" />
       <TresMeshLambertMaterial

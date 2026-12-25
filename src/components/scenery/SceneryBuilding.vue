@@ -4,6 +4,7 @@
     :rotation="rotation"
     :scale="scale"
     @click="!ghost && $emit('click')"
+    :pointer-events="ghost ? 'none' : undefined"
     :render-order="ghost ? 1 : 0"
   >
     <TresMesh :position="[0, height / 2, 0]">
