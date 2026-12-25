@@ -36,10 +36,11 @@
 - `useRailsGeometry()` — pure geometry/placement utilities
 - `useGhostPreview(createRail)` — ghost preview + smart snap (1 param)
 - `useTrainRunner()` — train physics on the track graph (`store.trackGraph`), watches `store.trainKey` for reset
+  - Station stop: consecutive station rails count as one station; the train stops once with its middle at the center of the whole group
 - `useCameraController()` — camera modes: orbit / front / follow
 - `useUndoRedo()` — save/undo/redo (build mode only, max 50 states)
 - `useSaveLoad()` — auto-save (1.5s debounce), manual save (2 slots)
-- `usePresets()` — preset track generators (oval, S-curve, slope, curve-slope)
+- `usePresets()` — preset track generators (oval, S-curve, slope, curve-slope, junction station)
 
 ### Types
 
