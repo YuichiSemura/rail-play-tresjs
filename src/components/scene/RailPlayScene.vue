@@ -154,7 +154,7 @@
 
 <script setup lang="ts">
 import { TresCanvas } from "@tresjs/core";
-import { shallowRef, onMounted } from "vue";
+import { shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { OrbitControls, Sky } from "@tresjs/cientos";
 import RailSegment from "../rail/RailSegment.vue";
@@ -253,10 +253,11 @@ const onPointerUp = () => {
   emit("frontLookEnd");
 };
 
-onMounted(() => {
-  // three.js の Euler 回転順を YXZ に設定（前後のピッチが進行方向に対して自然になる）
+// three.js の Euler 回転順を YXZ に設定（前後のピッチが進行方向に対して自然になる）
+// TresCanvas の中身はこのコンポーネントの onMounted より後にマウントされるため、ref が入った時点で設定する
+watch(cameraRef, (camRef) => {
   // Tres のカメラは内部 three の Camera を保持している
-  const cam = cameraRef.value?.instance || cameraRef.value;
+  const cam = camRef?.instance || camRef;
   if (cam && cam.rotation) {
     cam.rotation.order = "YXZ";
   }
