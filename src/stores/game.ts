@@ -36,7 +36,7 @@ const makeInitialCarPoses = (): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
-  const { closeLoop } = useRailsGeometry();
+  const { closeLoop, findOpenPorts } = useRailsGeometry();
 
   // ============================
   // ゲームオブジェクト
@@ -249,10 +249,21 @@ export const useGameStore = defineStore("game", () => {
   /** 結合部のあそびでループを閉じた結果。保存データ自体は変えない */
   const loopClosure = computed(() => closeLoop(rails.value));
 
-  /** 描画・走行用のレール列（ループ完成時は補正後、それ以外は保存データそのもの） */
-  const correctedRails = computed(() => (loopClosure.value.ok ? loopClosure.value.rails : rails.value));
+  /** 描画用のレール列（並びは保存データと同じ。ループ完成時は補正後、それ以外は保存データそのもの） */
+  const correctedRails = computed(() => {
+    const result = loopClosure.value;
+    if (!result.ok) return rails.value;
+    const corrected = new Map(result.route.map((step) => [step.rail.id, step.rail]));
+    return rails.value.map((r) => corrected.get(r.id) ?? r);
+  });
 
-  /** 末尾が先頭の近くまで来ているのにループにならない理由（該当しなければ null） */
+  /** 列車が走る経路（ループ完成時のみ。補正後のレールを接続順に並べたもの） */
+  const trainRoute = computed(() => (loopClosure.value.ok ? loopClosure.value.route : []));
+
+  /** どのレールともつながっていない端（次のレールを置ける場所） */
+  const openPorts = computed(() => findOpenPorts(rails.value));
+
+  /** 列の両端が近くまで来ているのにループにならない理由（該当しなければ null） */
   const loopCloseIssue = computed(() => {
     const result = loopClosure.value;
     if (result.ok) return null;
@@ -260,11 +271,11 @@ export const useGameStore = defineStore("game", () => {
       case "open":
         return null;
       case "height":
-        return "始点と高さが合っていないため、周回線路になりません";
+        return "つなぐ先の端と高さが合っていないため、周回線路になりません";
       case "heading":
-        return `始点と向きが${Math.round(Math.abs((result.headingDiff * 180) / Math.PI))}°ずれているため、周回線路になりません`;
+        return `つなぐ先の端と向きが${Math.round(Math.abs((result.headingDiff * 180) / Math.PI))}°ずれているため、周回線路になりません`;
       case "play":
-        return "始点との位置のずれが大きすぎるため、周回線路になりません";
+        return "つなぐ先の端との位置のずれが大きすぎるため、周回線路になりません";
     }
   });
 
@@ -314,6 +325,6 @@ export const useGameStore = defineStore("game", () => {
     saveDataInfo,
     // アクション
     incrementTrainKey, resetGhosts, resetToOrbit,
-    correctedRails, notifyLoopCloseIssue, isLoopComplete, canRunTrain,
+    correctedRails, trainRoute, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain,
   };
 });

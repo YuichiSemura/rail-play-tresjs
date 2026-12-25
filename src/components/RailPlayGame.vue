@@ -110,6 +110,7 @@ import BuildPanel from "./panels/BuildPanel.vue";
 import RunPanel from "./panels/RunPanel.vue";
 import CustomizePanel from "./panels/CustomizePanel.vue";
 import type { Rail, Pose } from "../types/rail";
+import type { RailPort } from "../composables/useRailsGeometry";
 import type { GameMode } from "../types/common";
 import HelpDialog from "./panels/HelpDialog.vue";
 // 共通定数
@@ -160,7 +161,6 @@ const {
   makeRightCurveSlope,
   makeStation,
   makeCrossing,
-  poseFromRailEnd,
   canPlaceSlope,
   canPlaceRail,
   generatePierCandidates,
@@ -176,16 +176,32 @@ const snapToGridSize = (position: number, size: number): number => {
   return Math.round(position / size) * size;
 };
 
+// カーソルに最も近い未接続の端
+const nearestOpenPort = (x: number, z: number): RailPort | null => {
+  let nearest: RailPort | null = null;
+  let minDistance = Number.POSITIVE_INFINITY;
+  for (const port of store.openPorts) {
+    const distance = Math.hypot(port.point[0] - x, port.point[2] - z);
+    if (distance < minDistance) {
+      minDistance = distance;
+      nearest = port;
+    }
+  }
+  return nearest;
+};
+
 // 進行端点の姿勢は共通型を使用
 const createRail = (
   x: number,
   z: number,
   type: "straight" | "curve" | "slope" | "curve-slope-up" | "curve-slope-down" | "station" | "crossing"
 ): Rail => {
-  // 前のレール終端姿勢（なければ原点+X）
+  // カーソルに最も近い未接続の端から外向きに延ばす（なければ原点+X）
   let pose: Pose = { point: [0, 0, 0], theta: 0 };
   if (rails.value.length > 0) {
-    pose = poseFromRailEnd(rails.value[rails.value.length - 1]);
+    const port = nearestOpenPort(x, z);
+    if (!port) throw new Error("線路をつなげられる端がありません");
+    pose = { point: port.point, theta: port.heading };
   } else {
     // 最初はクリック位置をグリッドスナップして開始点にする
     pose.point = [snapToGrid(x), 0, snapToGrid(z)];
@@ -571,7 +587,8 @@ const onRailClick = (rail: Rail) => {
   if (selectedTool.value === "delete") {
     const index = rails.value.findIndex((r) => r.id === rail.id);
     if (index > -1) {
-      if (index === 0 || index === rails.value.length - 1) {
+      // 列が2つに分かれないよう、端がつながっていないレール（周回完成時はどれでも）だけ削除できる
+      if (isRailsLocked.value || store.openPorts.some((p) => p.rail.id === rail.id)) {
         saveToHistory();
         rails.value.splice(index, 1);
         if (isRailsLocked.value) {
@@ -579,7 +596,7 @@ const onRailClick = (rail: Rail) => {
           gameMode.value = "build";
         }
       } else {
-        store.showNotification("線路の削除は先頭または最後のレールのみ可能です", "warning");
+        store.showNotification("線路の削除は、端がつながっていないレールのみ可能です", "warning");
       }
     }
   }
