@@ -39,21 +39,21 @@
 
 ## 動作要件
 
-- Node.js 18 以上を推奨（Vite 5 系の要件に準拠）
+- Node.js 20.19 以上 または 22.12 以上（Vite 8 系の要件に準拠）
 
 ## セットアップ
 
 1. 依存関係をインストール
-    - `npm install`
+    - `pnpm install`
 2. 開発サーバを起動
-    - `npm run dev`
+    - `pnpm dev`
 3. 型チェック + ビルド
-    - `npm run build`
+    - `pnpm build`
 4. ローカルプレビュー
-    - `npm run preview`
+    - `pnpm preview`
 5. Lint / Format
-    - `npm run lint`
-    - `npm run format`
+    - `pnpm lint`
+    - `pnpm format`
 
 ## 遊び方（かんたんガイド）
 

@@ -178,7 +178,7 @@
           間に挿入
         </v-btn>
       </v-btn-toggle>
-      <div v-if="store.straightPlacement === 'insert'" class="text-caption text-medium-emphasis mt-1">
+      <div v-if="store.straightPlacement === 'insert'" class="text-body-small text-medium-emphasis mt-1">
         カーソルに近いつなぎ目にレールを入れ、レールの少ない側をその長さだけずらします（輪の中には入れられません）
       </div>
     </div>
@@ -194,7 +194,7 @@
           合流する
         </v-btn>
       </v-btn-toggle>
-      <div class="text-caption text-medium-emphasis mt-1">左右はカーソルのある側で決まります</div>
+      <div class="text-body-small text-medium-emphasis mt-1">左右はカーソルのある側で決まります</div>
     </div>
 
     <!-- rotate ツール削除 -->
@@ -202,17 +202,17 @@
     <v-divider class="my-4" />
 
     <v-card-subtitle>履歴操作</v-card-subtitle>
-    <v-row dense class="pa-2">
+    <v-row density="compact" class="pa-2">
       <v-col cols="6">
         <v-btn color="info" @click="handleUndo" :disabled="!store.canUndo" block class="mb-2">
           <v-icon size="small">mdi-undo</v-icon>
-          <span class="text-caption">元に戻す (Ctrl+Z)</span>
+          <span class="text-body-small">元に戻す (Ctrl+Z)</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
         <v-btn color="info" @click="handleRedo" :disabled="!store.canRedo" block class="mb-2">
           <v-icon size="small">mdi-redo</v-icon>
-          <span class="text-caption">やり直す (Ctrl+Shift+Z)</span>
+          <span class="text-body-small">やり直す (Ctrl+Shift+Z)</span>
         </v-btn>
       </v-col>
     </v-row>
@@ -229,7 +229,7 @@
       clearable
       hide-details
     />
-    <div class="text-caption text-medium-emphasis mx-2 mb-2">※ タイトルは保存時に記録され、復元時に表示されます</div>
+    <div class="text-body-small text-medium-emphasis mx-2 mb-2">※ タイトルは保存時に記録され、復元時に表示されます</div>
 
     <v-alert v-if="store.isRailsLocked" type="success" class="mt-4"> 周回線路が完成！ </v-alert>
 
@@ -238,17 +238,17 @@
     <v-divider class="my-4" />
 
     <v-card-subtitle>プリセット線路</v-card-subtitle>
-    <v-row dense class="pa-2">
+    <v-row density="compact" class="pa-2">
       <v-col cols="6">
         <v-btn color="secondary" @click="createOvalPreset()" :disabled="store.rails.length > 0" block class="mb-2">
           <v-icon size="small">mdi-ellipse-outline</v-icon>
-          <span class="text-caption">オーバル</span>
+          <span class="text-body-small">オーバル</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
         <v-btn color="secondary" @click="createSCurvePreset()" :disabled="store.rails.length > 0" block class="mb-2">
           <v-icon size="small">mdi-axis-z-rotate-clockwise</v-icon>
-          <span class="text-caption">S字</span>
+          <span class="text-body-small">S字</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
@@ -260,13 +260,13 @@
           class="mb-2"
         >
           <v-icon size="small">mdi-trending-up</v-icon>
-          <span class="text-caption">スロープ</span>
+          <span class="text-body-small">スロープ</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
         <v-btn color="secondary" @click="loadCurveSlopePreset()" :disabled="store.rails.length > 0" block class="mb-2">
           <v-icon size="small">mdi-file-document-outline</v-icon>
-          <span class="text-caption">曲線スロープ</span>
+          <span class="text-body-small">曲線スロープ</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
@@ -278,7 +278,7 @@
           class="mb-2"
         >
           <v-icon size="small">mdi-source-branch</v-icon>
-          <span class="text-caption">分岐駅と高架</span>
+          <span class="text-body-small">分岐駅と高架</span>
         </v-btn>
       </v-col>
       <v-col cols="12">
@@ -297,20 +297,20 @@
     <v-divider class="my-4" />
 
     <v-card-subtitle>自動保存状況</v-card-subtitle>
-    <v-row dense class="pa-2">
+    <v-row density="compact" class="pa-2">
       <v-col cols="12">
-        <div v-if="store.saveDataInfo" class="text-caption text-medium-emphasis mx-2">
+        <div v-if="store.saveDataInfo" class="text-body-small text-medium-emphasis mx-2">
           最終自動保存: {{ new Date(store.saveDataInfo.timestamp).toLocaleString() }}<br />
           線路{{ store.saveDataInfo.railsCount }}本、木{{ store.saveDataInfo.treesCount }}本、ビル{{
             store.saveDataInfo.buildingsCount
           }}本、橋脚{{ store.saveDataInfo.piersCount }}本
         </div>
-        <div v-else class="text-caption text-medium-emphasis mx-2">まだ自動保存されていません</div>
+        <div v-else class="text-body-small text-medium-emphasis mx-2">まだ自動保存されていません</div>
       </v-col>
     </v-row>
 
     <v-card-subtitle>手動保存・復元</v-card-subtitle>
-    <v-row dense class="pa-2">
+    <v-row density="compact" class="pa-2">
       <v-col cols="6">
         <v-btn
           color="success"
@@ -320,7 +320,7 @@
           class="mb-2"
         >
           <v-icon size="small">mdi-content-save</v-icon>
-          <span class="text-caption">保存1</span>
+          <span class="text-body-small">保存1</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
@@ -332,28 +332,28 @@
           class="mb-2"
         >
           <v-icon size="small">mdi-content-save</v-icon>
-          <span class="text-caption">保存2</span>
+          <span class="text-body-small">保存2</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
         <v-btn color="orange" @click="handleLoadManual1()" :disabled="!storage.hasManual1()" block class="mb-2">
           <v-icon size="small">mdi-upload</v-icon>
-          <span class="text-caption">復元1</span>
+          <span class="text-body-small">復元1</span>
         </v-btn>
       </v-col>
       <v-col cols="6">
         <v-btn color="orange" @click="handleLoadManual2()" :disabled="!storage.hasManual2()" block class="mb-2">
           <v-icon size="small">mdi-upload</v-icon>
-          <span class="text-caption">復元2</span>
+          <span class="text-body-small">復元2</span>
         </v-btn>
       </v-col>
       <v-col cols="12">
-        <div v-if="manualSaveInfo1" class="text-caption text-medium-emphasis mx-2">
+        <div v-if="manualSaveInfo1" class="text-body-small text-medium-emphasis mx-2">
           保存1: {{ new Date(manualSaveInfo1.timestamp).toLocaleString() }}
           <span v-if="manualSaveInfo1.title">"{{ manualSaveInfo1.title }}"</span>
           (線路{{ manualSaveInfo1.railsCount }}本)
         </div>
-        <div v-if="manualSaveInfo2" class="text-caption text-medium-emphasis mx-2">
+        <div v-if="manualSaveInfo2" class="text-body-small text-medium-emphasis mx-2">
           保存2: {{ new Date(manualSaveInfo2.timestamp).toLocaleString() }}
           <span v-if="manualSaveInfo2.title">"{{ manualSaveInfo2.title }}"</span>
           (線路{{ manualSaveInfo2.railsCount }}本)

@@ -415,7 +415,9 @@ export function useTrainRunner() {
     lookAheadYaw?: number;
     frontCameraPosition?: [number, number, number];
   }) => {
-    trainPoseCallbacks.forEach((callback) => callback(pose));
+    trainPoseCallbacks.forEach((callback) => {
+      callback(pose);
+    });
   };
 
   /** 先頭車両から back だけ後ろ（負なら前）の線路上の姿勢 */

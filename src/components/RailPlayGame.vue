@@ -3,7 +3,6 @@
     <!-- 背面100%表示のRailPlayScene -->
     <div class="scene-background">
       <RailPlayScene
-        @canvas-click="onCanvasClick"
         @plane-click="onPlaneClick"
         @plane-pointer-move="onPlanePointerMove"
         @rail-click="onRailClick"
@@ -58,7 +57,7 @@
 
           <CustomizePanel v-else-if="gameMode === 'customize'" />
         </div>
-        <div class="sidebar-footer text-caption text-medium-emphasis">
+        <div class="sidebar-footer text-body-small text-medium-emphasis">
           ソースコードの参照・バグ報告:
           <a href="https://github.com/YuichiSemura/rail-play-tresjs" target="_blank" rel="noopener"
             >YuichiSemura/rail-play-tresjs</a
@@ -633,10 +632,6 @@ const onPlanePointerMove = (event: ClickEvent) => {
   const pointLike = intersect?.point ?? event.point;
   if (!pointLike) return;
   updatePointer(pointLike.x, pointLike.z);
-};
-
-const onCanvasClick = () => {
-  // Canvas level click handling if needed
 };
 
 const onRailClick = (rail: Rail) => {
