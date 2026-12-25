@@ -11,6 +11,7 @@ import type {
   HistoryState,
 } from "../types/gameObjects";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
+import { useRailsGeometry } from "../composables/useRailsGeometry";
 
 export type CameraMode = "orbit" | "front" | "follow";
 
@@ -35,6 +36,8 @@ const makeInitialCarPoses = (): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
+  const { closeLoop } = useRailsGeometry();
+
   // ============================
   // ゲームオブジェクト
   // ============================
@@ -243,17 +246,15 @@ export const useGameStore = defineStore("game", () => {
     cameraRotation.value = [...ORBIT_INITIAL_ROTATION];
   };
 
+  /** 結合部のあそびでループを閉じたレール列（閉じない場合は null）。保存データ自体は変えない */
+  const closedRails = computed(() => closeLoop(rails.value));
+
+  /** 描画・走行用のレール列（ループ完成時は補正後、それ以外は保存データそのもの） */
+  const correctedRails = computed(() => closedRails.value ?? rails.value);
+
   /** 周回判定 + 自動モード切替 */
   const isLoopComplete = (): boolean => {
-    if (rails.value.length < 3) return false;
-    const firstRail = rails.value[0];
-    const lastRail = rails.value[rails.value.length - 1];
-    const distance = Math.sqrt(
-      (firstRail.connections.start[0] - lastRail.connections.end[0]) ** 2 +
-        (firstRail.connections.start[1] - lastRail.connections.end[1]) ** 2 +
-        (firstRail.connections.start[2] - lastRail.connections.end[2]) ** 2,
-    );
-    const isConnected = distance < 0.5;
+    const isConnected = closedRails.value !== null;
     if (isConnected && !isRailsLocked.value) {
       isRailsLocked.value = true;
       gameMode.value = "run";
@@ -290,6 +291,6 @@ export const useGameStore = defineStore("game", () => {
     saveDataInfo,
     // アクション
     incrementTrainKey, resetGhosts, resetToOrbit,
-    isLoopComplete, canRunTrain,
+    correctedRails, isLoopComplete, canRunTrain,
   };
 });

@@ -76,6 +76,8 @@
 
 - Rails can only be deleted from the start or end of the chain
 - Loop detection (`isLoopComplete`) auto-locks rails and switches to run mode
+  - Requires matching height and heading; small position gaps are absorbed by joint play (≤ ±3° per joint, `closeLoop` in `useRailsGeometry`)
+  - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / train / piers use
 - Once locked, must clear all to place new rails
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 

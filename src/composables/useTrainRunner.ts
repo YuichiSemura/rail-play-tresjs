@@ -52,7 +52,7 @@ export function useTrainRunner() {
    * 全レール長の合計を計算
    * 電車の進行距離計算とループ処理で使用
    */
-  const totalRailLength = () => store.rails.reduce((acc, r) => acc + segmentLength(r), 0);
+  const totalRailLength = () => store.correctedRails.reduce((acc, r) => acc + segmentLength(r), 0);
 
   /**
    * 次の駅停車点までの距離（駅がなければ null）
@@ -63,7 +63,7 @@ export function useTrainRunner() {
     const trainHalf = ((CAR_COUNT - 1) * CAR_SPACING) / 2;
     let min: number | null = null;
     let acc = 0;
-    for (const r of store.rails) {
+    for (const r of store.correctedRails) {
       const seg = segmentLength(r);
       if (r.type === "station") {
         let d = wrap(acc + seg / 2 + trainHalf - progressDist, L);
@@ -79,7 +79,7 @@ export function useTrainRunner() {
    * 速度を更新して進行距離を進める（駅では減速・停車・発車）
    */
   const advance = (dt: number, L: number) => {
-    const avgSegLen = store.rails.length > 0 ? L / store.rails.length : 1;
+    const avgSegLen = store.correctedRails.length > 0 ? L / store.correctedRails.length : 1;
     const maxSpeed = store.trainSpeed * SPEED_PER_SEC * avgSegLen;
     const accel = Math.max(maxSpeed / BRAKE_TIME, (maxSpeed * maxSpeed) / (2 * BRAKE_DISTANCE));
 
@@ -280,14 +280,14 @@ export function useTrainRunner() {
     // 進行距離に対応する区間を走査
     let d = progressDist;
     let idx = 0;
-    for (; idx < store.rails.length; idx++) {
-      const seg = segmentLength(store.rails[idx]);
+    for (; idx < store.correctedRails.length; idx++) {
+      const seg = segmentLength(store.correctedRails[idx]);
       if (d <= seg) break;
       d -= seg;
     }
-    const segLen = segmentLength(store.rails[idx] || store.rails[0]);
+    const segLen = segmentLength(store.correctedRails[idx] || store.correctedRails[0]);
     const t = Math.max(0, Math.min(1, d / (segLen || 1)));
-    const lead = getPoseOnRail(store.rails[idx] || store.rails[0], t);
+    const lead = getPoseOnRail(store.correctedRails[idx] || store.correctedRails[0], t);
 
     // 後続車両の位置計算（先頭から順番に配置）
     const poses: CarPose[] = [];
@@ -297,15 +297,15 @@ export function useTrainRunner() {
 
       let dd = back;
       let j = 0;
-      for (; j < store.rails.length; j++) {
-        const seg = segmentLength(store.rails[j]);
+      for (; j < store.correctedRails.length; j++) {
+        const seg = segmentLength(store.correctedRails[j]);
         if (dd <= seg) break;
         dd -= seg;
       }
 
-      const sl = segmentLength(store.rails[j] || store.rails[0]);
+      const sl = segmentLength(store.correctedRails[j] || store.correctedRails[0]);
       const tt = Math.max(0, Math.min(1, dd / (sl || 1)));
-      const pose = getPoseOnRail(store.rails[j] || store.rails[0], tt);
+      const pose = getPoseOnRail(store.correctedRails[j] || store.correctedRails[0], tt);
 
       // ピッチ角度のスムージング（レール境界での急激な変化を防ぐ）
       const prev = store.carTransforms[i];
@@ -317,7 +317,7 @@ export function useTrainRunner() {
     store.carTransforms = poses;
 
     // カメラ追従用に先頭車両の位置・回転を配信
-    const currentRail = store.rails[idx] || store.rails[0];
+    const currentRail = store.correctedRails[idx] || store.correctedRails[0];
     const secondCarPosition = poses.length >= 2 ? poses[1].position : undefined;
 
     // 距離ベース先読み: 先頭車両から LOOK_AHEAD_DIST 先の接線方向を取得
@@ -327,12 +327,12 @@ export function useTrainRunner() {
       const laDist = wrap(progressDist + LOOK_AHEAD_DIST, L);
       let ld = laDist;
       let lidx = 0;
-      for (; lidx < store.rails.length; lidx++) {
-        const seg = segmentLength(store.rails[lidx]);
+      for (; lidx < store.correctedRails.length; lidx++) {
+        const seg = segmentLength(store.correctedRails[lidx]);
         if (ld <= seg) break;
         ld -= seg;
       }
-      const laRail = store.rails[lidx] || store.rails[0];
+      const laRail = store.correctedRails[lidx] || store.correctedRails[0];
       const lsl = segmentLength(laRail);
       const lt = Math.max(0, Math.min(1, ld / (lsl || 1)));
       const laPose = getPoseOnRail(laRail, lt);

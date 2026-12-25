@@ -361,7 +361,7 @@ const addBuildingAt = (x: number, z: number) => {
 };
 
 const addPierAt = (x: number, z: number) => {
-  const candidates = generatePierCandidates(rails.value);
+  const candidates = generatePierCandidates(store.correctedRails);
   const clickPos: [number, number, number] = [x, 0, z];
   const nearestCandidate = findNearestPierCandidate(clickPos, candidates);
 
