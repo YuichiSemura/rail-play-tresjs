@@ -30,6 +30,7 @@
 
 - `RailPlayGame.vue` — orchestrator, pointer / click handling
 - `RailPlayScene.vue` — 3D scene rendering (0 props, emits events)
+- `RailSegment.vue` — one rail. Shape and placement come from `makeRailShape` (`railShape.ts`); the component disposes the geometry itself, because Tres does not dispose what is passed as `:geometry`
 - `BuildPanel.vue` / `RunPanel.vue` / `CustomizePanel.vue` / `HelpDialog.vue` — all 0 props
 
 ### Geometry (`src/geometry/`)
