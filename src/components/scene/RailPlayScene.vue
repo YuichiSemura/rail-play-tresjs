@@ -30,7 +30,7 @@
         :minAzimuthAngle="-Infinity"
         :maxAzimuthAngle="Infinity"
         :minPolarAngle="0"
-        :enablePan="true"
+        :enablePan="cameraMode === 'orbit'"
         :enableRotate="!trainPlacement && !trainGrabbed"
         @change="restrictCameraTarget"
       />
@@ -316,13 +316,14 @@ watch(cameraRef, (camera) => {
 });
 
 const restrictCameraTarget = ({ target, object: camera }: { target: Vector3; object: Camera }) => {
+  // follow の注視点は列車の位置そのもの。ここで高さを 0 に戻すと、列車が止まったときに視線が下がったままになる
+  if (cameraMode.value !== "orbit") return;
   const before = target.clone();
   // Y方向の移動を禁止（Y=0に固定）、X/Z方向はエリア内に制限
   const limit = AREA_LIMIT * 0.8;
   target.set(Math.max(-limit, Math.min(limit, target.x)), 0, Math.max(-limit, Math.min(limit, target.z)));
   // 注視点を戻した分だけカメラも戻す（注視点だけ止めると、カメラが離れて向きも変わる）
-  // follow では注視点が毎フレーム列車の高さに戻るため、カメラも動かすと沈み続ける
-  if (cameraMode.value === "orbit") camera.position.add(target).sub(before);
+  camera.position.add(target).sub(before);
 };
 
 const onBuildingClick = (index: number) => {
