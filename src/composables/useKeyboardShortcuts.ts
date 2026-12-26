@@ -47,13 +47,18 @@ export function useKeyboardShortcuts(placement: {
     store.straightLength = next < RAIL_STRAIGHT_FULL_LENGTH / 4 ? RAIL_STRAIGHT_FULL_LENGTH : next;
   };
 
-  // C: カーブ。選択中なら半径を 通常 ⇔ 複線外側 と変える
+  // カーブの半径: 通常 ⇔ 複線外側
+  const toggleCurveRadius = () => {
+    store.curveRadius = store.curveRadius === RAIL_CURVE_RADIUS ? RAIL_DOUBLE_CURVE_RADIUS : RAIL_CURVE_RADIUS;
+  };
+
+  // C: カーブ。選択中なら半径を変える
   const selectCurve = () => {
     if (store.selectedTool !== "curve") {
       store.selectedTool = "curve";
       return;
     }
-    store.curveRadius = store.curveRadius === RAIL_CURVE_RADIUS ? RAIL_DOUBLE_CURVE_RADIUS : RAIL_CURVE_RADIUS;
+    toggleCurveRadius();
   };
 
   // Ctrl: 平らなレール ⇔ 坂
@@ -71,9 +76,11 @@ export function useKeyboardShortcuts(placement: {
     }
   };
 
-  // Shift: 曲線坂の上り ⇔ 下り
-  const toggleCurveSlopeDirection = () => {
-    if (store.selectedTool === "curve-slope-up") {
+  // Shift: カーブの 通常 ⇔ 複線外側、曲線坂の上り ⇔ 下り
+  const toggleCurveVariant = () => {
+    if (store.selectedTool === "curve") {
+      toggleCurveRadius();
+    } else if (store.selectedTool === "curve-slope-up") {
       store.selectedTool = "curve-slope-down";
     } else if (store.selectedTool === "curve-slope-down") {
       store.selectedTool = "curve-slope-up";
@@ -144,7 +151,7 @@ export function useKeyboardShortcuts(placement: {
     if (released === null || e.key !== released) return;
     if (isBlocked(e) || store.gameMode !== "build" || store.isRailsLocked) return;
     if (released === "Control") toggleSlope();
-    else toggleCurveSlopeDirection();
+    else toggleCurveVariant();
   };
 
   // ボタンを押さない移動は、場所を決めながらの切り替えなので数えない

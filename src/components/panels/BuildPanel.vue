@@ -46,9 +46,11 @@
             <kbd v-if="tool.shortcut" class="key">{{ tool.shortcut }}</kbd>
           </v-btn>
         </div>
-        <div v-if="group.shortcutHint" class="key-hint panel-note">
-          {{ group.shortcutHint }}
-        </div>
+        <template v-for="tool in group.tools" :key="tool.value">
+          <div v-if="tool.shortcutHint && tool.value === store.selectedTool" class="key-hint panel-note">
+            {{ tool.shortcutHint }}
+          </div>
+        </template>
 
         <!-- 選んだツールのオプションは、そのツールのグループのすぐ下に出す -->
         <template v-if="group.tools.some((tool) => tool.value === store.selectedTool)">
@@ -232,12 +234,18 @@ import { usePresets } from "../../composables/usePresets";
 import { useSaveLoad } from "../../composables/useSaveLoad";
 import { RAIL_CURVE_RADIUS, RAIL_DOUBLE_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../../constants/rail";
 
-type Tool = { value: ToolType; label: string; icon: string; shortcut?: string };
+type Tool = {
+  value: ToolType;
+  label: string;
+  icon: string;
+  shortcut?: string;
+  /** 選択中だけ出す、Ctrl / Shift の説明 */
+  shortcutHint?: string;
+};
 type ToolGroup = {
   title: string;
   /** 新しいレールを置くグループ（周回完成後は使えない） */
   placesRail: boolean;
-  shortcutHint?: string;
   tools: Tool[];
 };
 
@@ -250,13 +258,28 @@ const TOOL_GROUPS: ToolGroup[] = [
   {
     title: "線路",
     placesRail: true,
-    shortcutHint: "Ctrl: 平ら ⇔ スロープ / Shift: 曲線スロープの上り ⇔ 下り",
     tools: [
-      { value: "straight", label: "直線", icon: "mdi-minus", shortcut: "S" },
-      { value: "curve", label: "カーブ", icon: "mdi-rotate-right", shortcut: "C" },
-      { value: "slope", label: "スロープ", icon: "mdi-trending-up" },
-      { value: "curve-slope-up", label: "曲線スロープ（上り）", icon: "mdi-elevation-rise" },
-      { value: "curve-slope-down", label: "曲線スロープ（下り）", icon: "mdi-elevation-decline" },
+      { value: "straight", label: "直線", icon: "mdi-minus", shortcut: "S", shortcutHint: "Ctrl: 直線 ⇔ スロープ" },
+      {
+        value: "curve",
+        label: "カーブ",
+        icon: "mdi-rotate-right",
+        shortcut: "C",
+        shortcutHint: "Ctrl: カーブ ⇔ 曲線スロープ / Shift: 通常 ⇔ 複線外側",
+      },
+      { value: "slope", label: "スロープ", icon: "mdi-trending-up", shortcutHint: "Ctrl: 直線 ⇔ スロープ" },
+      {
+        value: "curve-slope-up",
+        label: "曲線スロープ（上り）",
+        icon: "mdi-elevation-rise",
+        shortcutHint: "Ctrl: カーブ ⇔ 曲線スロープ / Shift: 上り ⇔ 下り",
+      },
+      {
+        value: "curve-slope-down",
+        label: "曲線スロープ（下り）",
+        icon: "mdi-elevation-decline",
+        shortcutHint: "Ctrl: カーブ ⇔ 曲線スロープ / Shift: 上り ⇔ 下り",
+      },
     ],
   },
   {
