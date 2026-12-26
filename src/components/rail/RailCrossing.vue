@@ -29,12 +29,19 @@
         </TresMesh>
         <!-- ライト -->
         <TresMesh
-          v-for="lightX in [-lightSpan / 2, lightSpan / 2]"
+          v-for="(lightX, i) in [-lightSpan / 2, lightSpan / 2]"
           :key="`light-${lightX}`"
           :position="[lightX, 0, Math.sign(x) * bracketLen]"
         >
           <TresSphereGeometry :args="[lightRadius, 16, 16]" />
-          <TresMeshLambertMaterial v-bind="material('#ff3333', '#aa4444')" />
+          <TresMeshLambertMaterial
+            v-bind="material(flash === i ? '#ff3333' : LIGHT_OFF_COLOR, '#aa4444')"
+            emissive="#ff0000"
+            :emissive-intensity="flash === i ? 0.8 : 0"
+          />
+          <TresSprite v-if="flash === i" :scale="[GLOW_SIZE, GLOW_SIZE, 1]" pointer-events="none">
+            <TresSpriteMaterial :map="LAMP_GLOW" color="#ff2020" :transparent="true" :depth-write="false" />
+          </TresSprite>
         </TresMesh>
       </TresGroup>
 
@@ -56,35 +63,43 @@
         </TresGroup>
       </TresGroup>
 
-      <!-- 遮断桿: 閉=水平, 開=やや上げ。線路に沿って、向かいの柱の側へ延ばす -->
-      <TresGroup :position="[0, barrierHeightLocal, 0]" :rotation="[armAngle, -Math.PI / 2, 0]">
-        <!-- ベース（黄） -->
-        <TresMesh :position="[0, 0, (Math.sign(x) * gateLength) / 2]">
-          <TresBoxGeometry :args="[gateThickness, gateThickness, gateLength]" />
-          <TresMeshLambertMaterial v-bind="material(poleYellow, '#ffe08a')" />
-        </TresMesh>
-        <!-- ウェイトボックス -->
-        <TresMesh :position="[0, -0.1, Math.sign(x) * weightOffset]">
-          <TresBoxGeometry :args="[gateThickness * 0.2, gateThickness * 0.9, gateThickness * 2.8]" />
-          <TresMeshLambertMaterial v-bind="material(poleYellow, '#ffe08a')" />
-        </TresMesh>
-        <!-- 黒ストライプ -->
-        <TresMesh
-          v-for="distance in gateStripes"
-          :key="`gate-stripe-${distance}`"
-          :position="[0, 0, Math.sign(x) * distance]"
-        >
-          <TresBoxGeometry :args="[gateThickness * 1.02, gateThickness * 1.02, gateStripeLen]" />
-          <TresMeshLambertMaterial v-bind="material(poleBlack, '#6b6b6b')" />
-        </TresMesh>
+      <!-- 遮断桿: 線路に沿って、向かいの柱の側へ延ばす。外側の group で、付け根を中心に先を持ち上げる -->
+      <TresGroup
+        :position="[0, barrierHeightLocal, Math.sign(x) * GATE_OFFSET]"
+        :rotation="[0, 0, -Math.sign(x) * armAngle]"
+      >
+        <TresGroup :rotation="[0, -Math.PI / 2, 0]">
+          <!-- ベース（黄） -->
+          <TresMesh :position="[0, 0, (Math.sign(x) * gateLength) / 2]">
+            <TresBoxGeometry :args="[gateThickness, gateThickness, gateLength]" />
+            <TresMeshLambertMaterial v-bind="material(poleYellow, '#ffe08a')" />
+          </TresMesh>
+          <!-- ウェイトボックス -->
+          <TresMesh :position="[0, -0.1, Math.sign(x) * weightOffset]">
+            <TresBoxGeometry :args="[gateThickness * 0.2, gateThickness * 0.9, gateThickness * 2.8]" />
+            <TresMeshLambertMaterial v-bind="material(poleYellow, '#ffe08a')" />
+          </TresMesh>
+          <!-- 黒ストライプ -->
+          <TresMesh
+            v-for="distance in gateStripes"
+            :key="`gate-stripe-${distance}`"
+            :position="[0, 0, Math.sign(x) * distance]"
+          >
+            <TresBoxGeometry :args="[gateThickness * 1.02, gateThickness * 1.02, gateStripeLen]" />
+            <TresMeshLambertMaterial v-bind="material(poleBlack, '#6b6b6b')" />
+          </TresMesh>
+        </TresGroup>
       </TresGroup>
     </TresGroup>
   </TresGroup>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import { useLoop } from "@tresjs/core";
+import { MathUtils } from "three";
 import { CROSSING_POLE_OFFSET, RAIL_STRAIGHT_HALF_LENGTH } from "../../constants/rail";
+import { LAMP_GLOW } from "./lampGlow";
 import type { TracksideLayout } from "../../geometry";
 import type { Vec3 } from "../../types/common";
 
@@ -99,7 +114,8 @@ const props = withDefaults(
     poleRadius?: number;
     gateLength?: number;
     gateThickness?: number;
-    isClosed?: boolean;
+    /** 列車が近づいているとき、2つの赤色灯のうち光っているほう（省略すると両方消灯し、遮断機を上げる） */
+    flash?: 0 | 1;
     /**
      * コンポーネント全体のスケール。1で等倍。
      * 既定で約2/3（以前の表示の2倍）。
@@ -113,7 +129,6 @@ const props = withDefaults(
     poleRadius: 0.06,
     gateLength: 2.2,
     gateThickness: 0.1,
-    isClosed: true,
     scale: 2 / 3,
   },
 );
@@ -140,12 +155,24 @@ const sides = computed(() => {
 });
 const poleLightY = computed(() => props.poleHeight * 0.55);
 
-// 遮断桿の角度（X回転）: 閉=0, 開=やや上げ
-const armAngle = computed(() => (props.isClosed ? 0 : -Math.PI / 2 + 0.25));
+// 遮断桿: 点滅している間は下ろし、消えたら上げる
+const GATE_OPEN_ANGLE = Math.PI / 2 - 0.2;
+const GATE_MOVE_TIME = 1.2; // 上げ下げにかかる秒数
+const GATE_OFFSET = 0.13; // 上げたときに×印の板や赤色灯と重ならないよう、柱から線路の側へずらす
+const gateOpening = ref(props.flash === undefined ? 1 : 0); // 0: 下りている 〜 1: 上がっている
+const armAngle = computed(() => GATE_OPEN_ANGLE * MathUtils.smoothstep(gateOpening.value, 0, 1));
+useLoop().onBeforeRender(({ delta }) => {
+  const target = props.flash === undefined ? 1 : 0;
+  if (gateOpening.value === target) return;
+  const step = delta / GATE_MOVE_TIME;
+  gateOpening.value = target === 1 ? Math.min(1, gateOpening.value + step) : Math.max(0, gateOpening.value - step);
+});
 
 // ライトとブラケット
 const lightRadius = 0.08;
 const lightSpan = 0.36; // ライト間隔（X方向）
+const LIGHT_OFF_COLOR = "#8e2626"; // 点滅が分かるよう、消えているときは暗くする
+const GLOW_SIZE = 0.7;
 const bracketLen = 0.04; // ポールからの張り出し
 
 // 基礎・制御箱・クロスバック

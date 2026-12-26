@@ -29,7 +29,7 @@ export {
 } from "./railPath";
 export { analyzeTrack, railPorts } from "./trackGraph";
 export type { PortSide, RailPort, RouteStep } from "./trackGraph";
-export { crossingGroup, stationPlatforms, tracksideLayout } from "./trackside";
+export { crossingGroup, crossingUnits, stationPlatforms, tracksideLayout } from "./trackside";
 export type { StationPlatform, TracksideLayout } from "./trackside";
 export {
   conversionIds,

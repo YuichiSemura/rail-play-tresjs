@@ -403,3 +403,64 @@ describe("編成の形", () => {
     expect(cars(first)).toHaveLength(3);
   });
 });
+
+describe("踏切の赤色灯", () => {
+  const crossing = (pose: Pose) => g.makeCrossing(pose);
+  /** 踏切が x = 6 〜 8 にあるオーバル */
+  const crossingOval = () =>
+    chain([...repeat(3, straight), crossing, ...repeat(4, left), ...repeat(4, straight), ...repeat(4, left)]);
+
+  it("列車が近づくと点滅し、最後尾が抜けると消える", async () => {
+    const rails = crossingOval();
+    await setRails(rails);
+    const train = store.selectedTrain;
+    const id = rails[3].id;
+    placeAt(train, 1.5, 0);
+    store.setTrainRunning(train, true);
+    run(0.5);
+    expect(store.ringingCrossingIds.size).toBe(0);
+
+    const phases = new Set<number>();
+    let startedAt = Number.NaN;
+    let endedAt = Number.NaN;
+    run(15, () => {
+      const [lead] = cars(train);
+      const last = cars(train)[train.cars - 1];
+      const ringing = store.ringingCrossingIds.has(id);
+      if (ringing) phases.add(store.crossingPhase);
+      if (ringing && Number.isNaN(startedAt)) startedAt = lead[0];
+      if (!ringing && !Number.isNaN(startedAt) && Number.isNaN(endedAt)) endedAt = last[0];
+    });
+    expect(startedAt).toBeLessThan(6 - CAR_LENGTH_WORLD / 2 - 1.9);
+    expect(endedAt).toBeGreaterThan(8);
+    expect([...phases].sort()).toEqual([0, 1]);
+  });
+
+  it("手前で止まっている列車には反応せず、踏切の上で止まっていれば点滅し続ける。配置モードでは消える", async () => {
+    const rails = crossingOval();
+    await setRails(rails);
+    const train = store.selectedTrain;
+    placeAt(train, 4.5, 0);
+    run(1);
+    expect(store.ringingCrossingIds.size).toBe(0);
+    placeAt(train, 7, 0);
+    run(1);
+    expect([...store.ringingCrossingIds]).toEqual([rails[3].id]);
+    store.gameMode = "build";
+    await nextTick();
+    run(0.1);
+    expect(store.ringingCrossingIds.size).toBe(0);
+  });
+
+  it("複線の踏切は、片方の線路に列車が来れば全体が点滅する", async () => {
+    usePresets().createDoubleTrackPreset();
+    await nextTick();
+    runner.tick(0);
+    const crossings = store.rails.filter((r) => r.type === "crossing");
+    expect(crossings).toHaveLength(2);
+    store.removeTrain(store.trains[1].id);
+    placeAt(store.selectedTrain, crossings[0].position[0], crossings[0].position[2]);
+    run(0.1);
+    expect([...store.ringingCrossingIds].sort()).toEqual(crossings.map((r) => r.id).sort());
+  });
+});

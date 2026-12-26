@@ -17,6 +17,7 @@
       :position="rail.position"
       :rotation="rail.rotation"
       :ghost="ghost"
+      :flash="!ghost && store.ringingCrossingIds.has(rail.id) ? store.crossingPhase : undefined"
       :layout="store.tracksideLayouts.get(rail.id)"
     />
 
