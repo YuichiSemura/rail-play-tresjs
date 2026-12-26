@@ -34,6 +34,7 @@ export function useSaveLoad() {
     store.trees = [];
     store.buildings = [];
     store.piers = [];
+    store.currentTitle = "";
     store.isRailsLocked = false;
     store.gameMode = "build";
     store.resetTrains();

@@ -109,6 +109,24 @@ describe("自動保存", () => {
   });
 });
 
+describe("すべてクリア", () => {
+  it("タイトルも消す。開き直すと、クリア前の自動保存に戻る", async () => {
+    const { store, saveLoad } = openPage();
+    store.currentTitle = "山手線";
+    store.trees = [{ position: [3, 0, 3] }];
+    await waitAutoSave();
+
+    saveLoad.clearAllRails();
+    expect(store.trees).toEqual([]);
+    expect(store.currentTitle).toBe("");
+    await waitAutoSave();
+
+    const reopened = openPage().store;
+    expect(reopened.trees).toHaveLength(1);
+    expect(reopened.currentTitle).toBe("山手線");
+  });
+});
+
 describe.each([1, 2] as const)("手動保存 %i", (slot) => {
   const other = slot === 1 ? 2 : 1;
   const save = ({ saveLoad }: ReturnType<typeof openPage>) =>
