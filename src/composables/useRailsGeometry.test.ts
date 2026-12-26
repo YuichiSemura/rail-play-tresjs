@@ -3,6 +3,7 @@ import { useRailsGeometry } from "./useRailsGeometry";
 import { chain, repeat } from "../testing/helpers";
 import {
   MAX_RAIL_HEIGHT,
+  RAIL_CURVE_SLOPE_RISE,
   RAIL_DOUBLE_CURVE_RADIUS,
   RAIL_DOUBLE_TRACK_SPACING,
   RAIL_SLOPE_RISE,
@@ -174,6 +175,50 @@ describe("レールの生成", () => {
   });
 });
 
+describe("左右・種類だけが違うレール", () => {
+  const pose: Pose = { point: [3, 1.4, -2], theta: Math.PI / 4 };
+
+  it("右カーブは、左カーブを進行方向の軸で鏡に映した形になる", () => {
+    const l = g.makeLeftCurve(ORIGIN);
+    const r = g.makeRightCurve(ORIGIN);
+    expect(l).toMatchObject({ type: "curve", direction: "left" });
+    expect(r).toMatchObject({ type: "curve", direction: "right" });
+    expect(l.position[2]).toBeCloseTo(-2); // 左カーブの中心は進行方向（+X）の左（-Z）
+    for (const point of ["start", "end"] as const) {
+      const [x, y, z] = l.connections[point];
+      expect(distance(r.connections[point], [x, y, -z])).toBeLessThan(1e-9);
+    }
+    expect(g.makeLeftCurve(ORIGIN)).not.toHaveProperty("radius");
+    expect(g.makeRightCurve(ORIGIN, RAIL_DOUBLE_CURVE_RADIUS)).toHaveProperty("radius", RAIL_DOUBLE_CURVE_RADIUS);
+  });
+
+  it.each([
+    ["left", g.makeLeftCurveSlope, g.makeLeftCurve],
+    ["right", g.makeRightCurveSlope, g.makeRightCurve],
+  ] as const)("曲線スロープ %s は、カーブの終端だけを上げ下げした形になる", (direction, makeSlope, makeCurve) => {
+    const curve = makeCurve(pose);
+    for (const ascending of [true, false]) {
+      const slope = makeSlope(pose, ascending);
+      const [x, y, z] = curve.connections.end;
+      const rise = ascending ? RAIL_CURVE_SLOPE_RISE : -RAIL_CURVE_SLOPE_RISE;
+      expect(slope).toMatchObject({ type: "curve-slope", direction, rotation: curve.rotation });
+      expect(slope.position).toEqual(curve.position);
+      expect(slope.connections).toEqual({ start: pose.point, end: [x, y + rise, z] });
+    }
+  });
+
+  it("直線・駅・踏切は、種類のほかは同じ", () => {
+    const { id: _, ...straightRail } = g.makeStraight(pose);
+    for (const [type, make] of [
+      ["station", g.makeStation],
+      ["crossing", g.makeCrossing],
+    ] as const) {
+      const { id: _, ...rail } = make(pose);
+      expect(rail).toEqual({ ...straightRail, type });
+    }
+  });
+});
+
 describe("配置できる範囲", () => {
   it("エリアの外には置けない", () => {
     expect(g.canPlaceRail(g.makeStraight({ point: [23, 0, 0], theta: 0 }))).toBe(true);
@@ -199,6 +244,43 @@ describe("橋脚の候補", () => {
     const candidates = g.generatePierCandidates(rails);
     expect(candidates.map((c) => c.position[0])).toEqual([4, 6]);
     for (const c of candidates) expect(c.railHeight).toBeCloseTo(RAIL_SLOPE_RISE);
+  });
+
+  it("同じ場所で上下に重なるつなぎ目は、高い方の高さと向きを使う", () => {
+    const low = g.makeStraight({ point: [0, 1.4, 0], theta: 0 });
+    const high = g.makeStraight({ point: [0, 2.8, 0], theta: Math.PI / 2 });
+    // 終端が重なる場合（high と同じ場所で終わるレール）
+    const highEnd = g.makeStraight({ point: [0, 2.8, 2], theta: Math.PI / 2 });
+    for (const rails of [
+      [low, high],
+      [high, low],
+      [low, highEnd],
+      [highEnd, low],
+    ]) {
+      const at = g.generatePierCandidates(rails).filter((c) => Math.hypot(c.position[0], c.position[2]) < 1e-6);
+      expect(at).toHaveLength(1);
+      expect(at[0].railHeight).toBe(2.8);
+      expect(at[0].rotation).toBeCloseTo(Math.PI);
+    }
+  });
+
+  it("橋脚は、カーブと分岐のそれぞれの端で線路に垂直になる", () => {
+    const pose: Pose = { point: [0, 1.4, 0], theta: 0 };
+    const rotations = (rail: Rail) => g.generatePierCandidates([rail]).map((c) => c.rotation / (Math.PI / 4));
+    const expected: [Rail, number[]][] = [
+      [g.makeLeftCurve(pose), [2, 3]],
+      [g.makeRightCurve(pose), [2, 1]],
+      // 分岐は start（外向き π）・end・branch の順
+      [g.makeSwitch(pose, "y"), [6, 3, 1]],
+      [g.makeSwitch(pose, "left"), [6, 2, 3]],
+    ];
+    for (const [rail, values] of expected) {
+      const actual = rotations(rail);
+      expect(actual).toHaveLength(values.length);
+      values.forEach((v, i) => {
+        expect(actual[i]).toBeCloseTo(v);
+      });
+    }
   });
 });
 
