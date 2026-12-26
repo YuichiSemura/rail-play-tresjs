@@ -148,7 +148,7 @@ import * as THREE from "three";
 import RailStation from "./RailStation.vue";
 import RailCrossing from "./RailCrossing.vue";
 import { useGameStore } from "../../stores/game";
-import { switchPath, curveRadius, pathPose } from "../../geometry";
+import { switchPath, curveRadius, pathPose, slopeRise } from "../../geometry";
 import {
   RAIL_STRAIGHT_FULL_LENGTH,
   CURVE_SEGMENT_ANGLE,
@@ -211,28 +211,16 @@ const slopeGeometry = ref<THREE.BufferGeometry | null>(null);
 const curveSlopeGeometry = ref<THREE.BufferGeometry | null>(null);
 const pathGeometry = ref<THREE.ExtrudeGeometry | null>(null);
 
-// より直線的なease-in-out関数（緩やかな曲線）
-const easeInOutQuad = (t: number) => {
-  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-};
-// 線形寄りにするためのブレンド: 0 = 元の easeInOut, 1 = 完全線形
-const SLOPE_EASE_LINEAR_BLEND = 0.65; // 調整パラメータ（必要なら外部設定化）
-const blendedEase = (t: number) => {
-  const e = easeInOutQuad(t);
-  return e * (1 - SLOPE_EASE_LINEAR_BLEND) + t * SLOPE_EASE_LINEAR_BLEND;
-};
-
 const buildSlopeGeometry = () => {
   // 既存のジオメトリを破棄してから再生成
   if (slopeGeometry.value) {
     slopeGeometry.value.dispose();
     slopeGeometry.value = null;
   }
-  if (props.rail.type !== "slope") return;
+  const rail = props.rail;
+  if (rail.type !== "slope") return;
 
-  const startY = props.rail.connections.start[1];
-  const endY = props.rail.connections.end[1];
-  const totalRise = endY - startY;
+  const startY = rail.connections.start[1];
 
   // カスタムジオメトリを作成
   const segments = 32;
@@ -249,9 +237,7 @@ const buildSlopeGeometry = () => {
     const t = i / segments;
     const x = -RAIL_SLOPE_RUN / 2 + RAIL_SLOPE_RUN * t;
 
-    // ease-in-out カーブで高さを計算（より直線的）
-    const easedT = easeInOutQuad(t);
-    const y = startY + totalRise * easedT + RAIL_HEIGHT / 2;
+    const y = startY + slopeRise(rail, t) + RAIL_HEIGHT / 2;
 
     // レール断面の4つの頂点を追加
     vertices.push(
@@ -340,12 +326,10 @@ const buildCurveSlopeGeometry = () => {
     curveSlopeGeometry.value.dispose();
     curveSlopeGeometry.value = null;
   }
-  if (props.rail.type !== "curve-slope") return;
+  const rail = props.rail;
+  if (rail.type !== "curve-slope") return;
 
-  const isRight = props.rail.direction === "right";
-  const startY = props.rail.connections.start[1];
-  const endY = props.rail.connections.end[1];
-  const totalRise = endY - startY;
+  const isRight = rail.direction === "right";
 
   // 線路の断面形状（長方形）を定義
   const railCrossSection = new THREE.Shape();
@@ -374,9 +358,7 @@ const buildCurveSlopeGeometry = () => {
     const z = Math.cos(angle) * radius;
     const x = Math.sin(angle) * radius * (isRight ? -1 : 1); // 右カーブはX座標を反転
 
-    // 高さをease-in-outで補間
-    const easedT = blendedEase(t);
-    const y = totalRise * easedT;
+    const y = slopeRise(rail, t);
 
     spiralPoints.push(new THREE.Vector3(x, y, z));
   }

@@ -6,7 +6,8 @@ import * as g from "../geometry";
 import { useTrainRunner } from "./useTrainRunner";
 import { useGameStore } from "../stores/game";
 import { chain, repeat, withSetup } from "../testing/helpers";
-import { CAR_LENGTH_WORLD, CAR_SPACING, TRAIN_GAP } from "../constants/train";
+import { RAIL_CURVE_SLOPE_RISE, RAIL_HEIGHT, RAIL_SLOPE_RISE } from "../constants/rail";
+import { CAR_LENGTH_WORLD, CAR_SPACING, HEIGHT_OFFSET, TRAIN_GAP, WHEEL_BASE, trainLength } from "../constants/train";
 import type { Pose, Vec3 } from "../types/common";
 import type { Train } from "../types/train";
 import type { Rail, SwitchRail } from "../types/rail";
@@ -16,6 +17,8 @@ const station = (pose: Pose) => g.makeStation(pose);
 const left = (pose: Pose) => g.makeLeftCurve(pose);
 
 const DT = 1 / 60;
+/** 曲線スロープの、進行度 0, 1/4, 1/2, 3/4, 1 での上り下りの割合（スロープより直線に近い） */
+const CURVE_SLOPE_EASE = [0, 0.20625, 0.5, 0.79375, 1];
 
 let store: ReturnType<typeof useGameStore>;
 let runner: ReturnType<typeof useTrainRunner>;
@@ -105,6 +108,59 @@ describe("走る・止まる", () => {
     const position = cars(train)[0];
     run(1);
     expect(cars(train)[0]).toEqual(position);
+  });
+});
+
+describe("坂の途中の高さ", () => {
+  /** 平らな線路にはさまれた坂。entry / exit は坂の上り口・下り口のポート */
+  const onSlope = async (make: (pose: Pose) => Rail) => {
+    const rails = chain([straight, straight, make, straight, straight], { point: [0, 1.4, 0], theta: 0 });
+    await setRails(rails);
+    const { ports } = store.trackGraph;
+    const port = (side: string) => ports.findIndex((p) => p.rail.id === rails[2].id && p.side === side);
+    return { rail: rails[2], length: g.segmentLength(rails[2]), entry: port("start"), exit: port("end") };
+  };
+  const pose = { position: [0, 0, 0] as Vec3, rotation: [0, 0, 0] as Vec3 };
+
+  // 進行度 0, 1/4, 1/2, 3/4, 1 での、上り下りの割合
+  it.each([
+    ["スロープ（上り）", (p: Pose) => g.makeSlope(p, true), RAIL_SLOPE_RISE, [0, 0.125, 0.5, 0.875, 1]],
+    ["スロープ（下り）", (p: Pose) => g.makeSlope(p, false), -RAIL_SLOPE_RISE, [0, 0.125, 0.5, 0.875, 1]],
+    ["曲線スロープ（左・上り）", (p: Pose) => g.makeLeftCurveSlope(p, true), RAIL_CURVE_SLOPE_RISE, CURVE_SLOPE_EASE],
+    [
+      "曲線スロープ（右・下り）",
+      (p: Pose) => g.makeRightCurveSlope(p, false),
+      -RAIL_CURVE_SLOPE_RISE,
+      CURVE_SLOPE_EASE,
+    ],
+  ])("%s は、出入口でゆるやかに高さが変わる", async (_, make, rise, eases) => {
+    const { length, entry, exit } = await onSlope(make);
+    eases.forEach((ease, i) => {
+      const t = i / 4;
+      for (const flipped of [false, true]) {
+        const route = runner.track.makeRouteAt({ entry, exit, dist: t * length, pose }, flipped, 3);
+        const middle = runner.track.poseAt(route, -trainLength(3) / 2);
+        expect(middle.position[1]).toBeCloseTo(1.4 + rise * ease + HEIGHT_OFFSET, 6);
+      }
+    });
+  });
+
+  it("スロープの途中で、車輪が線路の上に乗る", async () => {
+    const { rail, length, entry, exit } = await onSlope((p) => g.makeSlope(p, true));
+    // 2両編成の全体が、坂の前半（高さ = 上昇 × 2t²）に収まる位置
+    const route = runner.track.makeRouteAt({ entry, exit, dist: length / 4, pose }, false, 2);
+    for (const { position, rotation } of runner.track.carPoses(route)) {
+      const pitch = -rotation[0];
+      expect(pitch).toBeGreaterThan(0.05);
+      for (const side of [1, -1]) {
+        const along = (side * WHEEL_BASE) / 2;
+        const down = HEIGHT_OFFSET - RAIL_HEIGHT;
+        const x = position[0] + along * Math.cos(pitch) + down * Math.sin(pitch);
+        const y = position[1] + along * Math.sin(pitch) - down * Math.cos(pitch);
+        const t = (x - rail.connections.start[0]) / length;
+        expect(Math.abs(y - (1.4 + RAIL_SLOPE_RISE * 2 * t * t + RAIL_HEIGHT))).toBeLessThan(0.01);
+      }
+    }
   });
 });
 
