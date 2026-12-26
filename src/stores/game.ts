@@ -12,7 +12,7 @@ import type {
 import type { GhostTrain, Train, TrainPlacement } from "../types/train";
 import {
   CAR_SPACING,
-  CAR_COUNT,
+  DEFAULT_CAR_COUNT,
   HEIGHT_OFFSET,
   MAX_TRAINS,
   TRACK_LENGTH_PER_TRAIN,
@@ -33,8 +33,8 @@ const MAX_HISTORY_SIZE = 50;
 const CONVERT_REACH = 0.6;
 
 /** 線路がまだないときの、最初の列車の姿勢 */
-const makeInitialCarPoses = (): CarPose[] =>
-  Array.from({ length: CAR_COUNT }, (_, i) => ({
+const makeInitialCarPoses = (cars: number): CarPose[] =>
+  Array.from({ length: cars }, (_, i) => ({
     position: [-(i * CAR_SPACING), HEIGHT_OFFSET, 0] as [number, number, number],
     rotation: [0, Math.PI / 2, 0] as [number, number, number],
   }));
@@ -68,10 +68,11 @@ export const useGameStore = defineStore("game", () => {
   // ============================
   // 列車
   // ============================
-  const makeTrain = (number: number, customization: Train["customization"]): Train => ({
+  const makeTrain = (number: number, customization: Train["customization"], cars = DEFAULT_CAR_COUNT): Train => ({
     id: uid("train"),
     number,
     customization: { ...customization },
+    cars,
     speed: 1,
     running: false,
     reversing: false,
@@ -82,7 +83,7 @@ export const useGameStore = defineStore("game", () => {
   const selectedTrainId = ref(trains.value[0].id);
   const selectedTrain = computed(() => trains.value.find((t) => t.id === selectedTrainId.value) ?? trains.value[0]);
   /** 列車ごとの全車両の姿勢（先頭から順）。毎フレーム丸ごと差し替える。線路に置かれていない列車は入らない */
-  const trainPoses = shallowRef<Record<string, CarPose[]>>({ [trains.value[0].id]: makeInitialCarPoses() });
+  const trainPoses = shallowRef<Record<string, CarPose[]>>({ [trains.value[0].id]: makeInitialCarPoses(trains.value[0].cars) });
   const stopAtStations = ref(true);
   /** 増やすと、すべての列車を置き直す */
   const trainKey = ref(0);
@@ -294,7 +295,7 @@ export const useGameStore = defineStore("game", () => {
     }
     selectedTrainId.value = train.id;
     ghostTrain.value = null;
-    trainPlacement.value = { trainId: train.id, customization: train.customization };
+    trainPlacement.value = { trainId: train.id, customization: train.customization, cars: train.cars };
     return true;
   };
 
@@ -306,14 +307,14 @@ export const useGameStore = defineStore("game", () => {
       TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ??
       TRAIN_COLOR_PRESETS[trains.value.length % TRAIN_COLOR_PRESETS.length];
     ghostTrain.value = null;
-    trainPlacement.value = { trainId: null, customization: { ...preset.colors } };
+    trainPlacement.value = { trainId: null, customization: { ...preset.colors }, cars: DEFAULT_CAR_COUNT };
   };
 
   /** 停止中の列車を1編成足して選ぶ */
-  const addTrain = (customization: Train["customization"]): Train => {
+  const addTrain = (customization: Train["customization"], cars: number): Train => {
     let number = 1;
     while (trains.value.some((t) => t.number === number)) number++;
-    const train = makeTrain(number, customization);
+    const train = makeTrain(number, customization, cars);
     trains.value.push(train);
     selectedTrainId.value = train.id;
     return train;
@@ -337,7 +338,7 @@ export const useGameStore = defineStore("game", () => {
 
   /** 線路に置かれていないときの表示に戻す */
   const resetTrainPoses = () => {
-    trainPoses.value = { [trains.value[0].id]: makeInitialCarPoses() };
+    trainPoses.value = { [trains.value[0].id]: makeInitialCarPoses(trains.value[0].cars) };
   };
 
   const resetGhosts = () => {
