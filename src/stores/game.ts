@@ -10,7 +10,7 @@ import {
   HEIGHT_OFFSET,
   MAX_TRAINS,
   TRACK_LENGTH_PER_TRAIN,
-  TRAIN_COLOR_PRESETS,
+  nextTrainCustomization,
 } from "../constants/train";
 import { uid } from "../utils/id";
 import {
@@ -80,7 +80,7 @@ export const useGameStore = defineStore("game", () => {
     reversing: false,
     status: "stopped",
   });
-  const trains = ref<Train[]>([makeTrain(1, { model: "commuter", ...TRAIN_COLOR_PRESETS[0].colors })]);
+  const trains = ref<Train[]>([makeTrain(1, nextTrainCustomization([]))]);
   /** 操作とカメラの対象の列車 */
   const selectedTrainId = ref(trains.value[0].id);
   const selectedTrain = computed(() => trains.value.find((t) => t.id === selectedTrainId.value) ?? trains.value[0]);
@@ -294,14 +294,10 @@ export const useGameStore = defineStore("game", () => {
   /** 列車を足す操作を始める（線路に置くまでは足さない） */
   const startAddTrain = () => {
     if (trains.value.length >= maxTrains.value) return;
-    const used = trains.value.map((t) => t.customization.bodyColor);
-    const preset =
-      TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ??
-      TRAIN_COLOR_PRESETS[trains.value.length % TRAIN_COLOR_PRESETS.length];
     ghostTrain.value = null;
     trainPlacement.value = {
       trainId: null,
-      customization: { model: "commuter", ...preset.colors },
+      customization: nextTrainCustomization(trains.value.map((t) => t.customization)),
       cars: DEFAULT_CAR_COUNT,
     };
   };

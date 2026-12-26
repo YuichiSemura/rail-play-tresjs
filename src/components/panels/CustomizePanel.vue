@@ -37,7 +37,7 @@
           :color="preset.button"
           @click="applyPreset(preset)"
         >
-          <v-icon>{{ preset.key === "default" ? "mdi-restore" : "mdi-palette" }}</v-icon>
+          <v-icon>{{ preset === COLOR_PRESETS[customization.model][0] ? "mdi-restore" : "mdi-palette" }}</v-icon>
           {{ preset.label }}
         </v-btn>
       </div>
@@ -64,10 +64,12 @@ const MODELS: { value: TrainModel; label: string; icon: string }[] = [
 // 同じ色でも、車両のかたちによって塗る場所が違う
 const COLOR_FIELDS: Record<TrainModel, { key: Exclude<keyof TrainCustomization, "model">; label: string }[]> = {
   commuter: [
+    { key: "stripeColor", label: "ラインカラー" },
     { key: "bodyColor", label: "車体" },
+    { key: "faceColor", label: "前面" },
     { key: "roofColor", label: "屋根" },
     { key: "windowColor", label: "窓" },
-    { key: "frontWindowColor", label: "運転席の窓" },
+    { key: "frontWindowColor", label: "ライト" },
     { key: "wheelColor", label: "車輪" },
   ],
   shinkansen: [
