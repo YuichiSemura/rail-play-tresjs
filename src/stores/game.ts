@@ -12,6 +12,7 @@ import {
   TRACK_LENGTH_PER_TRAIN,
   nextTrainCustomization,
 } from "../constants/train";
+import type { FollowPose } from "../utils/followCamera";
 import { uid } from "../utils/id";
 import {
   analyzeTrack,
@@ -106,7 +107,8 @@ export const useGameStore = defineStore("game", () => {
   const cameraMode = ref<CameraMode>("orbit");
   const cameraPosition = ref<Vec3>([...ORBIT_INITIAL_POSITION]);
   const cameraRotation = ref<Vec3>([...ORBIT_INITIAL_ROTATION]);
-  const followTarget = ref<Vec3>([0, 0, 0]);
+  /** 車両注視カメラが追う点と向き（毎フレーム入れ替える。車両注視でなければ null） */
+  const followPose = shallowRef<FollowPose | null>(null);
 
   // ============================
   // ゴーストプレビュー
@@ -509,7 +511,7 @@ export const useGameStore = defineStore("game", () => {
     cameraMode,
     cameraPosition,
     cameraRotation,
-    followTarget,
+    followPose,
     // ゴーストプレビュー
     lastPointer,
     placementYaw,

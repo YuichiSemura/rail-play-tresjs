@@ -12,11 +12,13 @@ type Motion = { route: Route; speed: number; occupancy: Occupancy[] };
 /** 先頭のカメラに渡す、選んでいる列車の姿勢 */
 export type TrainPosePayload = {
   rotation: Vec3;
-  secondCarPosition?: Vec3;
+  leadCarPosition: Vec3;
   lookAheadYaw?: number;
   frontCameraPosition?: Vec3;
   /** 前のフレームから続いていない（向きを変えた・別の列車を選んだ・置き直した） */
-  cut?: boolean;
+  cut: boolean;
+  /** 前のフレームからの秒数 */
+  dt: number;
 };
 
 /**
@@ -292,7 +294,7 @@ export function useTrainRunner() {
   };
 
   /** カメラ追従用に、選んでいる列車の先頭車両の位置・回転を配信 */
-  const emitTrainPose = () => {
+  const emitTrainPose = (dt: number) => {
     const id = store.selectedTrain.id;
     const motion = motions.get(id);
     const poses: CarPose[] | undefined = store.trainPoses[id];
@@ -308,10 +310,11 @@ export function useTrainRunner() {
 
     const pose: TrainPosePayload = {
       rotation: [lead.rotation[0], lead.rotation[1] - Math.PI, lead.rotation[2]],
-      secondCarPosition: poses[1]?.position,
+      leadCarPosition: poses[0].position,
       lookAheadYaw: track.poseAt(route, LOOK_AHEAD_DIST).rotation[1] - Math.PI,
       frontCameraPosition: track.poseAt(route, FRONT_CAMERA_AHEAD).position,
       cut: cameraCut || id !== lastEmittedId,
+      dt,
     };
     cameraCut = false;
     lastEmittedId = id;
@@ -330,7 +333,7 @@ export function useTrainRunner() {
       if (motion && advance(train, motion, dt)) updated[train.id] = track.carPoses(motion.route);
     }
     if (Object.keys(updated).length > 0) store.trainPoses = { ...store.trainPoses, ...updated };
-    emitTrainPose();
+    emitTrainPose(dt);
   };
 
   // Animation loop
