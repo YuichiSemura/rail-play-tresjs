@@ -86,3 +86,6 @@ export const FERRIS_WHEEL_LIGHTS: Record<TimeOfDay, { frame: number; window: num
   evening: { frame: 0.5, window: 0.6, pool: 0.12 },
   night: { frame: 0.9, window: 1, pool: 0.35 },
 };
+
+/** 夜の光のにじみ。明るさ（0〜1）が threshold を超えた所からにじみ始め、softness だけ上で最大になる */
+export const BLOOM = { strength: 0.4, radius: 0.5, threshold: 0.66, softness: 0.25 };

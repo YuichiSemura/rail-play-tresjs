@@ -28,6 +28,14 @@
         <v-icon>{{ t.icon }}</v-icon>{{ t.label }}
       </v-btn>
     </v-btn-toggle>
+    <v-switch
+      v-if="store.timeOfDay === 'night'"
+      v-model="store.bloomEnabled"
+      label="光のにじみ（動きが重いときはオフに）"
+      color="primary"
+      density="compact"
+      hide-details
+    />
 
     <section class="panel-section">
       <div class="d-flex align-center">

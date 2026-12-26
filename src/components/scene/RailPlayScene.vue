@@ -11,6 +11,7 @@
   >
     <TresCanvas :alpha="true">
       <SceneSky />
+      <NightBloom v-if="store.sceneTime === 'night' && store.bloomEnabled" />
       <!-- Main Camera (orbit / front 共用) -->
       <TresPerspectiveCamera
         ref="cameraRef"
@@ -226,6 +227,7 @@ import { type Camera, Color, type PerspectiveCamera, Raycaster, Vector2, type Ve
 import { computed, shallowRef, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { OrbitControls } from "@tresjs/cientos";
+import NightBloom from "./NightBloom.vue";
 import SceneSky from "./SceneSky.vue";
 import RailSegment from "../rail/RailSegment.vue";
 import RailStation from "../rail/RailStation.vue";
