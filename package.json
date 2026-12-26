@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vue-tsc && vite build",
     "preview": "vite preview",
-    "lint": "biome lint src/",
+    "lint": "biome lint .",
     "format": "biome format . --write"
   },
   "dependencies": {
