@@ -12,7 +12,7 @@ import type {
   ToolType,
   HistoryState,
 } from "../types/gameObjects";
-import type { GhostTrain, Train, TrainPlacement } from "../types/train";
+import type { GhostTrain, SavedRoute, SavedTrain, Train, TrainPlacement } from "../types/train";
 import {
   CAR_SPACING,
   DEFAULT_CAR_COUNT,
@@ -109,6 +109,13 @@ export const useGameStore = defineStore("game", () => {
   const trainPoses = shallowRef<Record<string, CarPose[]>>({
     [trains.value[0].id]: makeInitialCarPoses(trains.value[0].cars),
   });
+  /** 保存データから復元した列車の、まだ線路に置いていない場所（置いたら空にする） */
+  const savedTrainRoutes = shallowRef<Record<string, SavedRoute>>({});
+  /** 列車の今の場所を返す関数。場所は useTrainRunner が持つので、そこから登録する */
+  let trainRouteSource: (id: string) => SavedRoute | undefined = () => undefined;
+  const setTrainRouteSource = (source: typeof trainRouteSource) => {
+    trainRouteSource = source;
+  };
   /** 増やすと、すべての列車を置き直す */
   const trainKey = ref(0);
   /** 分岐レールごとに、start から入ったときに進む側（未設定は end）。保存しない */
@@ -358,8 +365,32 @@ export const useGameStore = defineStore("game", () => {
   const resetTrains = () => {
     cancelTrainPlacement();
     trains.value = [trains.value[0]];
+    savedTrainRoutes.value = {};
     selectedTrainId.value = trains.value[0].id;
     setAllTrainsRunning(false);
+  };
+
+  /** 保存する列車の一覧（場所はリアクティブではない） */
+  const captureTrains = (): SavedTrain[] =>
+    trains.value.map(({ id, number, customization, cars, speed }) => ({
+      number,
+      customization,
+      cars,
+      speed,
+      route: trainRouteSource(id) ?? savedTrainRoutes.value[id],
+    }));
+
+  /** 保存した列車に入れ替える（止まった状態にする）。線路に置くのは useTrainRunner */
+  const restoreTrains = (saved: SavedTrain[]) => {
+    cancelTrainPlacement();
+    const routes: Record<string, SavedRoute> = {};
+    trains.value = saved.map(({ number, customization, cars, speed, route }) => {
+      const train = { ...makeTrain(number, customization, cars), speed };
+      if (route) routes[train.id] = route;
+      return train;
+    });
+    savedTrainRoutes.value = routes;
+    selectedTrainId.value = trains.value[0].id;
   };
 
   /** 線路に置かれていないときの表示に戻す */
@@ -566,6 +597,7 @@ export const useGameStore = defineStore("game", () => {
     selectedTrain,
     trainPoses,
     trainKey,
+    savedTrainRoutes,
     switchStates,
     ringingCrossingIds,
     crossingPhase,
@@ -638,6 +670,9 @@ export const useGameStore = defineStore("game", () => {
     addTrain,
     removeTrain,
     resetTrains,
+    setTrainRouteSource,
+    captureTrains,
+    restoreTrains,
     resetTrainPoses,
     incrementTrainKey,
     resetGhosts,

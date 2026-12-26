@@ -214,7 +214,9 @@
                   storage.infos.auto.buildingsCount
                 }}本、街灯{{ storage.infos.auto.lampsCount }}本、観覧車{{
                   storage.infos.auto.ferrisWheelsCount
-                }}基、橋脚{{ storage.infos.auto.piersCount }}本
+                }}基、橋脚{{ storage.infos.auto.piersCount }}本<template v-if="storage.infos.auto.trainsCount > 0"
+                  >、列車{{ storage.infos.auto.trainsCount }}編成</template
+                >
               </div>
               <div v-else class="panel-note">まだ自動保存されていません</div>
             </section>

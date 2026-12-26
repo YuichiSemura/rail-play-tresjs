@@ -247,6 +247,15 @@ export function useTrainRunner() {
     }
     if (motions.size === store.trains.length) return;
 
+    // 保存データの列車は、保存したときの場所に置く
+    for (const train of store.trains) {
+      const saved = store.savedTrainRoutes[train.id];
+      if (!saved || motions.has(train.id)) continue;
+      const route = track.restoreRoute(saved, train.cars);
+      if (route) placeTrain(train.id, route);
+    }
+    store.savedTrainRoutes = {};
+
     const failed: Train[] = [];
     for (const train of store.trains) {
       if (motions.has(train.id)) continue;
@@ -405,6 +414,11 @@ export function useTrainRunner() {
     store.resetTrainPoses();
   };
 
+  store.setTrainRouteSource((id) => {
+    const motion = motions.get(id);
+    return motion && track.saveRoute(motion.route);
+  });
+
   // Watch trainKey for reset (replaces resetTrain callback)
   watch(() => store.trainKey, reset);
 
@@ -415,7 +429,7 @@ export function useTrainRunner() {
       store.cancelTrainPlacement();
       reservations.clear();
       for (const [id, motion] of motions) {
-        const route = track.remapRoute(motion.route);
+        const route = track.restoreRoute(track.saveRoute(motion.route), motion.route.cars);
         if (route) {
           motion.route = route;
           motion.occupancy = track.occupiedRails(route);

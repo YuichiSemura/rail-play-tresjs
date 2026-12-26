@@ -12,6 +12,7 @@ import {
 import { CAR_SPACING, HEIGHT_OFFSET, TRAIN_OVERHANG, WHEEL_BASE, trainLength } from "../constants/train";
 import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS, RAIL_HEIGHT } from "../constants/rail";
 import type { CarPose } from "../types/common";
+import type { SavedRoute } from "../types/train";
 import type { CurveSlopeRail, Rail, SlopeRail } from "../types/rail";
 
 /** 走行中の区間。entry / exit は store.trackGraph のポートの添字 */
@@ -236,22 +237,29 @@ export function useTrackRoute() {
     return resized;
   };
 
+  /** 経路を、ポートの添字によらない形にする（線路のデータが変わった後や、保存データから作り直すため） */
+  const saveRoute = ({ steps, index, dist }: Route): SavedRoute => ({
+    steps: steps.map(({ rail, entrySide, exitSide }) => ({ railId: rail.id, entrySide, exitSide })),
+    index,
+    dist,
+  });
+
   /**
-   * 線路のデータが変わった後、同じレールの同じ場所に経路を作り直す（ポートの添字が変わるため）
+   * 今の線路の、同じレールの同じ場所に経路を作り直す
    * 編成がまたがっているレールがなくなったか、つながりが変わっていれば null
    */
-  const remapRoute = (route: Route): Route | null => {
+  const restoreRoute = (route: SavedRoute, cars: number): Route | null => {
     const { ports, partner } = store.trackGraph;
     const find = (railId: string, side: PortSide) => ports.findIndex((p) => p.rail.id === railId && p.side === side);
     const steps: RunStep[] = [];
     for (const old of route.steps) {
-      const entry = find(old.rail.id, old.entrySide);
-      const exit = find(old.rail.id, old.exitSide);
+      const entry = find(old.railId, old.entrySide);
+      const exit = find(old.railId, old.exitSide);
       if (entry === -1 || exit === -1) return null;
       if (steps.length > 0 && partner[steps[steps.length - 1].exit] !== entry) return null;
       steps.push(makeStep(entry, exit));
     }
-    return { steps, index: route.index, dist: Math.min(route.dist, steps[route.index].length), cars: route.cars };
+    return { steps, index: route.index, dist: Math.min(route.dist, steps[route.index].length), cars };
   };
 
   /** 編成が使っているレールの範囲（両端を margin だけ延ばして求める） */
@@ -431,7 +439,8 @@ export function useTrackRoute() {
     makeInitialRoute,
     makeRouteAt,
     resizeRoute,
-    remapRoute,
+    saveRoute,
+    restoreRoute,
     occupiedRails,
     poseAt,
     carPoses,
