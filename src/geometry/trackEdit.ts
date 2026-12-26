@@ -1,4 +1,4 @@
-// 置いてある線路を変える計算（削除できるかの判定・直線の挿入・駅や踏切への変換）。線路を受け取って結果を返し、元の線路は変えない
+// 置いてある線路を変える計算（削除できるかの判定・直線の挿入・間を詰める削除・駅や踏切への変換）。線路を受け取って結果を返し、元の線路は変えない
 import type { Vec3 } from "../types/common";
 import type { PierData } from "../types/gameObjects";
 import type { Rail } from "../types/rail";
@@ -41,6 +41,18 @@ export const staysConnectedWithout = (graph: TrackGraph, id: string): boolean =>
   return reachableRails(graph, first, (i) => ports[partner[i]].rail.id === id).size === rest.size;
 };
 
+const isNear = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.1;
+
+/** 平行移動する線路（moved）の端の真下にある橋脚を一緒に動かす。keep（動かさない側の端）の橋脚は残す */
+const movePiers = (piers: PierData[], moved: Rail[], keep: Vec3, dx: number, dz: number): PierData[] => {
+  const points = moved.flatMap(railPorts).map((p) => p.point);
+  return piers.map((pier) =>
+    !isNear(pier.position, keep) && points.some((q) => isNear(pier.position, q))
+      ? { ...pier, position: [pier.position[0] + dx, pier.position[1], pier.position[2] + dz] as Vec3 }
+      : pier,
+  );
+};
+
 /**
  * (x, z) に最も近いつなぎ目に、長さ length の直線レールを挿入したときの線路
  * つなぎ目で線路を2つに切り、レールの少ない側を、挿入するレールの長さだけ平行移動する
@@ -79,16 +91,39 @@ export const planInsertion = (
   if (![inserted, ...moved].every(canPlaceRail)) return { error: "線路がエリア外に出るため挿入できません" };
 
   // 動く側のレールの端の真下にある橋脚も一緒に動かす（切ったつなぎ目の橋脚は残す）
-  const near = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.1;
-  const movedPoints = movedSource.flatMap(railPorts).map((p) => p.point);
   const dx = to[0] - fixed.point[0];
   const dz = to[2] - fixed.point[2];
-  const movedPiers = piers.map((pier) =>
-    !near(pier.position, fixed.point) && movedPoints.some((q) => near(pier.position, q))
-      ? { ...pier, position: [pier.position[0] + dx, pier.position[1], pier.position[2] + dz] as Vec3 }
-      : pier,
-  );
-  return { inserted, moved, piers: movedPiers };
+  return { inserted, moved, piers: movePiers(piers, movedSource, fixed.point, dx, dz) };
+};
+
+/**
+ * 取り除くと線路が2つに分かれる直線レール（駅・踏切を含む）を取り除き、間を詰めたときの線路
+ * レールの少ない側を、取り除くレールの長さだけ平行移動してつなぐ
+ */
+export const planClosing = (
+  { rails, graph, piers }: { rails: Rail[]; graph: TrackGraph; piers: PierData[] },
+  id: string,
+): { moved: Rail[]; piers: PierData[] } | { error: string } => {
+  const removed = rails.find((r) => r.id === id);
+  if (removed?.type !== "straight" && removed?.type !== "station" && removed?.type !== "crossing") {
+    return { error: "線路が2つに分かれてしまうため、削除できません（間を詰められるのは直線レールだけです）" };
+  }
+  const { ports, partner } = graph;
+  const endPort = ports.findIndex((p) => p.rail.id === id && p.side === "end");
+  if (partner[endPort] === -1) return { error: "間を詰める相手のレールがありません" };
+
+  // 取り除くレールの end 側につながっているレール
+  const endSide = reachableRails(graph, ports[partner[endPort]].rail.id, (i) => ports[partner[i]].rail.id === id);
+  const moveEndSide = endSide.size * 2 <= rails.length - 1;
+  const { start, end } = removed.connections;
+  const [from, to] = moveEndSide ? [end, start] : [start, end];
+  const movedSource = rails.filter((r) => r.id !== id && endSide.has(r.id) === moveEndSide);
+  const moved = movedSource.map((r) => transformRail(r, from, to, 0));
+  if (!moved.every(canPlaceRail)) return { error: "線路がエリア外に出るため、間を詰められません" };
+
+  // 詰めたつなぎ目の両側に橋脚があれば、重ならないように片方だけ残す
+  const rest = piers.some((p) => isNear(p.position, to)) ? piers.filter((p) => !isNear(p.position, from)) : piers;
+  return { moved, piers: movePiers(rest, movedSource, to, to[0] - from[0], to[2] - from[2]) };
 };
 
 /** 床の上の点に最も近いレール（直線とみなす）。reach 以内になければ null */

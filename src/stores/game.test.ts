@@ -101,6 +101,82 @@ describe("レールの削除", () => {
   });
 });
 
+describe("間を詰める削除", () => {
+  const removal = (id: string) => {
+    const plan = store.planRemoval(id);
+    if ("error" in plan) throw new Error(plan.error);
+    return plan;
+  };
+
+  it("レールの少ない側と、その下の橋脚をずらしてつなぐ", () => {
+    store.rails = chain(repeat(5, straight)); // つなぎ目は x = 2, 4, 6, 8
+    store.piers = [{ position: [2, 0, 0] }, { position: [10, 0, 0] }];
+    const plan = removal(store.rails[3].id);
+    expect(plan.moved.map((r) => r.id)).toEqual([store.rails[4].id]);
+    expect(plan.rails.map((r) => r.connections.end[0])).toEqual([2, 4, 6, 8]);
+    expect(plan.piers.map((p) => p.position[0])).toEqual([2, 8]);
+    expect(g.analyzeTrack(plan.rails).openPorts).toHaveLength(2);
+  });
+
+  it("start 側のレールが少なければ、start 側をずらす", () => {
+    store.rails = chain(repeat(5, straight));
+    const plan = removal(store.rails[1].id);
+    expect(plan.moved.map((r) => r.id)).toEqual([store.rails[0].id]);
+    expect(plan.moved[0].connections.start[0]).toBeCloseTo(2);
+  });
+
+  it("詰めたつなぎ目に橋脚が重ならない", () => {
+    store.rails = chain(repeat(5, straight));
+    store.piers = [{ position: [6, 0, 0] }, { position: [8, 0, 0] }];
+    expect(removal(store.rails[3].id).piers.map((p) => p.position[0])).toEqual([6]);
+  });
+
+  it("駅も、短い直線も詰められる", () => {
+    const half = (pose: Pose) => g.makeStraight(pose, 1);
+    store.rails = chain([left, g.makeStation, half, left]);
+    for (const rail of store.rails.slice(1, 3)) {
+      expect(g.analyzeTrack(removal(rail.id).rails).openPorts).toHaveLength(2);
+    }
+  });
+
+  it("線路の途中のカーブは消せない", () => {
+    store.rails = chain([straight, left, straight]);
+    expect(store.planRemoval(store.rails[1].id)).toHaveProperty("error");
+  });
+
+  it("端と輪の中のレールは、ほかのレールを動かさずに消す", () => {
+    store.rails = chain(repeat(3, straight));
+    expect(removal(store.rails[0].id).moved).toEqual([]);
+    store.rails = oval();
+    const plan = removal(store.rails[0].id);
+    expect(plan.moved).toEqual([]);
+    expect(plan.rails).toHaveLength(9);
+  });
+
+  it("両端で折り返す周回は、間の直線を詰めても周回のまま", () => {
+    const loopAt = (pose: Pose) => chain([(p) => g.makeSwitch(p, "double-left"), (p) => g.makeUTurn(p, "left")], pose);
+    const middle = chain(repeat(3, straight));
+    store.rails = [
+      ...middle,
+      ...loopAt({ point: [6, 0, 0], theta: 0 }),
+      ...loopAt({ point: [0, 0, 0], theta: Math.PI }),
+    ];
+    expect(store.canRunTrain).toBe(true);
+    const plan = removal(middle[1].id);
+    expect(plan.moved).toHaveLength(3);
+    expect(g.analyzeTrack(plan.rails).complete).toBe(true);
+  });
+
+  it("プレビューは、削除ツールで指しているときだけ出す", () => {
+    store.rails = chain(repeat(3, straight));
+    store.hoveredRailId = store.rails[1].id;
+    expect(store.ghostClosedRails).toEqual([]);
+    store.selectedTool = "delete";
+    expect(store.ghostClosedRails).toHaveLength(1);
+    expect(store.removalPreview.id).toBe(store.rails[1].id);
+  });
+});
+
 describe("分岐を含む線路", () => {
   it("分岐の根元は消せず、枝の先は消せる", () => {
     const y = g.makeSwitch({ point: [0, 0, 0], theta: 0 }, "y");

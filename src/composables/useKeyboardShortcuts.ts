@@ -123,6 +123,8 @@ export function useKeyboardShortcuts(placement: {
       placement.resetPlacementRotation();
     } else if (key === "escape") {
       store.selectedTool = "none";
+    } else if (key === "d") {
+      store.selectedTool = "delete";
     }
 
     // 周回完成後はレールを置けない（ボタンも無効になっている）
