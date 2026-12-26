@@ -326,7 +326,7 @@ const TOOL_GROUPS: ToolGroup[] = [
     ],
   },
   {
-    title: "飾り",
+    title: "風景",
     placesRail: false,
     tools: [
       { value: "tree", label: "木", icon: "mdi-pine-tree" },
