@@ -18,7 +18,7 @@ import { BUILDING_KINDS } from "../constants/scenery";
 import { DEFAULT_CAR_COUNT, nextTrainCustomization } from "../constants/train";
 import type { Rail, Pose } from "../types/rail";
 import type { Vec3 } from "../types/common";
-import type { TreeData, BuildingData, BuildingKind, LampData, PierData } from "../types/gameObjects";
+import type { TreeData, BuildingData, BuildingKind, FerrisWheelData, LampData, PierData } from "../types/gameObjects";
 
 type RailMaker = (pose: Pose) => Rail;
 
@@ -78,12 +78,13 @@ const presetBuilding = (kind: BuildingKind, i: number) => {
 export function usePresets() {
   const store = useGameStore();
 
-  /** 今の線路・木・ビル・街灯・橋脚をプリセットのものに置き換え、運転モードにする（「元に戻す」で戻せる） */
+  /** 今の線路・木・ビル・街灯・観覧車・橋脚をプリセットのものに置き換え、運転モードにする（「元に戻す」で戻せる） */
   const applyPreset = (preset: {
     rails: Rail[];
     trees?: TreeData[];
     buildings?: BuildingData[];
     lamps?: LampData[];
+    ferrisWheels?: FerrisWheelData[];
     piers?: PierData[];
   }) => {
     store.saveToHistory();
@@ -91,6 +92,7 @@ export function usePresets() {
     store.trees = preset.trees ?? [];
     store.buildings = preset.buildings ?? [];
     store.lamps = preset.lamps ?? [];
+    store.ferrisWheels = preset.ferrisWheels ?? [];
     store.piers = preset.piers ?? [];
     store.isRailsLocked = true;
     store.gameMode = "run";
@@ -202,6 +204,7 @@ export function usePresets() {
         ...presetBuilding(kind, i),
       })),
       lamps: lampSpecs.map(([x, z, yaw]) => ({ position: [x, 0, z], rotation: [0, yaw, 0] })),
+      ferrisWheels: [{ position: [0, 0, -2] }],
       piers: generatePierCandidates(rails).map((c) => ({
         position: c.position,
         height: c.railHeight,

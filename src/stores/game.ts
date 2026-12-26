@@ -6,6 +6,7 @@ import type {
   TreeData,
   BuildingData,
   BuildingKind,
+  FerrisWheelData,
   LampData,
   PierData,
   ToolType,
@@ -69,6 +70,7 @@ export const useGameStore = defineStore("game", () => {
   const trees = ref<TreeData[]>([]);
   const buildings = ref<BuildingData[]>([]);
   const lamps = ref<LampData[]>([]);
+  const ferrisWheels = ref<FerrisWheelData[]>([]);
   const piers = ref<PierData[]>([]);
 
   // ============================
@@ -158,6 +160,7 @@ export const useGameStore = defineStore("game", () => {
     nextBuilding.value = pickBuilding(buildingChoice.value);
   };
   const ghostLamp = ref<LampData | null>(null);
+  const ghostFerrisWheel = ref<FerrisWheelData | null>(null);
   const ghostPier = ref<{
     position: Vec3;
     height?: number;
@@ -251,6 +254,7 @@ export const useGameStore = defineStore("game", () => {
     trees: trees.value,
     buildings: buildings.value,
     lamps: lamps.value,
+    ferrisWheels: ferrisWheels.value,
     piers: piers.value,
     gameMode: gameMode.value,
     isRailsLocked: isRailsLocked.value,
@@ -268,6 +272,7 @@ export const useGameStore = defineStore("game", () => {
     trees.value = historyState.trees;
     buildings.value = historyState.buildings;
     lamps.value = historyState.lamps;
+    ferrisWheels.value = historyState.ferrisWheels;
     piers.value = historyState.piers;
     gameMode.value = historyState.gameMode;
     isRailsLocked.value = historyState.isRailsLocked;
@@ -367,6 +372,7 @@ export const useGameStore = defineStore("game", () => {
     ghostTree.value = null;
     ghostBuilding.value = null;
     ghostLamp.value = null;
+    ghostFerrisWheel.value = null;
     ghostPier.value = null;
     pierCandidates.value = [];
     lastPointer.value = null;
@@ -541,6 +547,7 @@ export const useGameStore = defineStore("game", () => {
     trees,
     buildings,
     lamps,
+    ferrisWheels,
     piers,
     // ゲーム制御
     gameMode,
@@ -591,6 +598,7 @@ export const useGameStore = defineStore("game", () => {
     ghostTree,
     ghostBuilding,
     ghostLamp,
+    ghostFerrisWheel,
     buildingChoice,
     nextBuilding,
     rollNextBuilding,

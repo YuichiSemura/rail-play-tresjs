@@ -79,3 +79,10 @@ export const STREET_LIGHTS: Record<TimeOfDay, { bulb: number; pool: number }> = 
   evening: { bulb: 1.2, pool: 0.25 },
   night: { bulb: 2, pool: 0.6 },
 };
+
+/** 時間帯ごとの、観覧車の明かりの強さ（0 なら消灯）。frame は輪とスポーク、pool は足元の明かり */
+export const FERRIS_WHEEL_LIGHTS: Record<TimeOfDay, { frame: number; window: number; pool: number }> = {
+  day: { frame: 0, window: 0, pool: 0 },
+  evening: { frame: 0.5, window: 0.6, pool: 0.12 },
+  night: { frame: 0.9, window: 1, pool: 0.35 },
+};
