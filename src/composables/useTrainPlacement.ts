@@ -83,7 +83,7 @@ export function useTrainPlacement({ track, canPlace, placeTrain }: ReturnType<ty
     const sampleYaw = sample.pose.rotation[1];
     const flipped = yaw !== null && Math.cos(sampleYaw - yaw) < 0;
     yaw = flipped ? sampleYaw + Math.PI : sampleYaw;
-    const route = track.makeRouteAt(sample, flipped);
+    const route = track.makeRouteAt(sample, flipped, placement.cars);
     const valid = canPlace(route, placement.trainId);
     store.ghostTrain = { cars: track.carPoses(route), valid };
     return { route, valid };
@@ -101,7 +101,7 @@ export function useTrainPlacement({ track, canPlace, placeTrain }: ReturnType<ty
     const target = updateGhost(ray);
     if (!placement) return;
     if (target?.valid) {
-      const id = placement.trainId ?? store.addTrain(placement.customization).id;
+      const id = placement.trainId ?? store.addTrain(placement.customization, placement.cars).id;
       placeTrain(id, target.route);
       store.cancelTrainPlacement();
       return;

@@ -118,7 +118,8 @@
 - Double-track spacing ≈ 0.556 (60mm in Plarail)
 - Slope: run 4, rise 0.7; curve-slope rise 0.175
 - Max height: 4.2; area limit: ±25 units
-- Train: 3 cars, scale 0.3, speed range 0.1–8.0×; up to 6 trains, one per 5 units of track
+- Train: 2–8 cars per train (`Train.cars`, default 3; `Route.cars` carries it, use `trainLength(cars)`), scale 0.3, speed range 0.1–8.0×; up to 6 trains, one per 5 units of track
+  - Changing `cars` on a placed train keeps the lead car and grows / shrinks the rear; growing into another train is refused and reverted (`resizeTrains` in `useTrainRunner`)
 
 ## Known Issues
 
