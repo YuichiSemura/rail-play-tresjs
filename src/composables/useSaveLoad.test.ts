@@ -66,17 +66,18 @@ describe("自動保存", () => {
     const reopened = openPage().store;
     expect(reopened.getCurrentState()).toEqual(saved);
     expect(reopened.currentTitle).toBe("山手線");
+    expect(reopened.snackbarText).toBe("ゲームデータを復元しました（5個のオブジェクト）");
   });
 
   it("保存すると、画面に出す情報も更新される", async () => {
     const { store, storage } = openPage();
-    expect(storage.info).toBeNull();
+    expect(storage.infos.auto).toBeNull();
     store.trees = [{ position: [3, 0, 3] }];
     await waitAutoSave();
-    expect(storage.info).toMatchObject({ treesCount: 1, railsCount: 0 });
+    expect(storage.infos.auto).toMatchObject({ treesCount: 1, railsCount: 0 });
     store.trees.push({ position: [4, 0, 4] });
     await waitAutoSave();
-    expect(storage.info).toMatchObject({ treesCount: 2 });
+    expect(storage.infos.auto).toMatchObject({ treesCount: 2 });
   });
 
   it("続けて変更しても、落ち着いてから1回だけ保存する", async () => {
@@ -97,6 +98,7 @@ describe("自動保存", () => {
     const { store } = openPage();
     expect(store.rails).toEqual([]);
     expect(store.snackbarColor).toBe("warning");
+    expect(store.snackbarText).toBe("保存データの読み込みに失敗しました");
     expect(error).toHaveBeenCalled();
   });
 
@@ -111,10 +113,8 @@ describe("自動保存", () => {
 
 describe.each([1, 2] as const)("手動保存 %i", (slot) => {
   const other = slot === 1 ? 2 : 1;
-  const save = ({ saveLoad }: ReturnType<typeof openPage>) =>
-    slot === 1 ? saveLoad.handleSaveManual1() : saveLoad.handleSaveManual2();
-  const load = ({ saveLoad }: ReturnType<typeof openPage>) =>
-    slot === 1 ? saveLoad.handleLoadManual1() : saveLoad.handleLoadManual2();
+  const save = ({ saveLoad }: ReturnType<typeof openPage>) => saveLoad.handleSaveManual(slot);
+  const load = ({ saveLoad }: ReturnType<typeof openPage>) => saveLoad.handleLoadManual(slot);
 
   it("確認してから保存し、復元できる。もう片方には影響しない", () => {
     const page = openPage();
@@ -144,6 +144,60 @@ describe.each([1, 2] as const)("手動保存 %i", (slot) => {
     load(page);
     expect(page.store.confirmDialog).toBe(false);
     expect(page.store.snackbarColor).toBe("warning");
+  });
+
+  it("確認画面と通知の文言", () => {
+    const page = openPage();
+    const { store } = page;
+    const savedAt = new Date().toLocaleString();
+    store.currentTitle = "中央線";
+    store.rails = chain([straight, left]);
+    store.trees = [{ position: [3, 0, 3] }];
+
+    save(page);
+    expect(store.confirmTitle).toBe(`保存${slot}への保存確認`);
+    const saving =
+      `現在のデータを保存${slot}に保存しますか？<br><br><strong>保存予定のデータ:</strong><br>` +
+      '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・橋脚: 0本<br>';
+    expect(store.confirmMessage).toBe(saving);
+    store.executeConfirmAction();
+    expect(store.snackbarText).toBe(`ゲームデータを保存${slot}に保存しました`);
+
+    save(page);
+    expect(store.confirmMessage).toBe(
+      `${saving}<br><strong>既存の保存${slot}データ（上書きされます）:</strong><br>` +
+        `・保存日時: ${savedAt}<br>・タイトル: "中央線"<br>・線路: 2本、木: 1本、ビル: 0本、橋脚: 0本`,
+    );
+
+    load(page);
+    expect(store.confirmTitle).toBe(`保存${slot}データの復元確認`);
+    expect(store.confirmMessage).toBe(
+      `保存${slot}データを復元しますか？<br><br><strong>復元予定のデータ:</strong><br>・保存日時: ${savedAt}<br>` +
+        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・橋脚: 0本<br>' +
+        "<br><strong>現在のデータ（破棄されます）:</strong><br>" +
+        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・橋脚: 0本',
+    );
+    store.executeConfirmAction();
+    expect(store.snackbarText).toBe(`保存${slot}データを復元しました（3個のオブジェクト）`);
+  });
+
+  it("データがない、または壊れているときの通知", () => {
+    const page = openPage();
+    const { store } = page;
+    save(page);
+    expect(store.snackbarText).toBe("保存するデータがありません");
+    load(page);
+    expect(store.snackbarText).toBe(`保存${slot}データが見つかりません`);
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    store.trees = [{ position: [3, 0, 3] }];
+    save(page);
+    store.executeConfirmAction();
+    load(page);
+    data.set(manualKey(slot), "{"); // 確認画面を出している間に壊れた場合
+    store.executeConfirmAction();
+    expect(store.snackbarText).toBe(`保存${slot}データの読み込みに失敗しました`);
+    expect(store.trees).toHaveLength(1);
   });
 
   it("確認画面では、タイトルを HTML として扱わない", () => {

@@ -175,11 +175,11 @@
 
             <section class="panel-section">
               <h4 class="panel-heading">自動保存状況</h4>
-              <div v-if="storageStore.info" class="panel-note">
-                最終自動保存: {{ new Date(storageStore.info.timestamp).toLocaleString() }}<br>
-                線路{{ storageStore.info.railsCount }}本、木{{ storageStore.info.treesCount }}本、ビル{{
-                  storageStore.info.buildingsCount
-                }}本、橋脚{{ storageStore.info.piersCount }}本
+              <div v-if="storage.infos.auto" class="panel-note">
+                最終自動保存: {{ new Date(storage.infos.auto.timestamp).toLocaleString() }}<br>
+                線路{{ storage.infos.auto.railsCount }}本、木{{ storage.infos.auto.treesCount }}本、ビル{{
+                  storage.infos.auto.buildingsCount
+                }}本、橋脚{{ storage.infos.auto.piersCount }}本
               </div>
               <div v-else class="panel-note">まだ自動保存されていません</div>
             </section>
@@ -187,19 +187,19 @@
             <section class="panel-section">
               <h4 class="panel-heading">手動保存・復元</h4>
               <div class="panel-grid">
-                <v-btn color="success" @click="handleSaveManual1()" :disabled="isEmpty">
+                <v-btn color="success" @click="handleSaveManual(1)" :disabled="isEmpty">
                   <v-icon>mdi-content-save</v-icon>
                   保存1
                 </v-btn>
-                <v-btn color="success" @click="handleSaveManual2()" :disabled="isEmpty">
+                <v-btn color="success" @click="handleSaveManual(2)" :disabled="isEmpty">
                   <v-icon>mdi-content-save</v-icon>
                   保存2
                 </v-btn>
-                <v-btn color="warning" @click="handleLoadManual1()" :disabled="!storage.hasManual1()">
+                <v-btn color="warning" @click="handleLoadManual(1)" :disabled="!storage.has(1)">
                   <v-icon>mdi-upload</v-icon>
                   復元1
                 </v-btn>
-                <v-btn color="warning" @click="handleLoadManual2()" :disabled="!storage.hasManual2()">
+                <v-btn color="warning" @click="handleLoadManual(2)" :disabled="!storage.has(2)">
                   <v-icon>mdi-upload</v-icon>
                   復元2
                 </v-btn>
@@ -226,7 +226,7 @@
 import { computed, watch } from "vue";
 import { useGameStore } from "../../stores/game";
 import type { ToolType } from "../../types/gameObjects";
-import { useStorageStore } from "../../stores/storage";
+import { countObjects } from "../../stores/storage";
 import { useUndoRedo } from "../../composables/useUndoRedo";
 import { usePresets } from "../../composables/usePresets";
 import { useSaveLoad } from "../../composables/useSaveLoad";
@@ -289,7 +289,6 @@ const TOOL_GROUPS: ToolGroup[] = [
 ];
 
 const store = useGameStore();
-const storageStore = useStorageStore();
 
 const { handleUndo, handleRedo } = useUndoRedo();
 const {
@@ -300,15 +299,11 @@ const {
   createDoubleTrackPreset,
   loadCurveSlopePreset,
 } = usePresets();
-const { storage, clearAllRails, handleSaveManual1, handleSaveManual2, handleLoadManual1, handleLoadManual2 } =
-  useSaveLoad();
+const { storage, clearAllRails, handleSaveManual, handleLoadManual } = useSaveLoad();
 
-const isEmpty = computed(
-  () =>
-    store.rails.length === 0 && store.trees.length === 0 && store.buildings.length === 0 && store.piers.length === 0,
-);
-const manualSaveInfo1 = computed(() => storageStore.getManualInfo1());
-const manualSaveInfo2 = computed(() => storageStore.getManualInfo2());
+const isEmpty = computed(() => countObjects(store) === 0);
+const manualSaveInfo1 = computed(() => storage.getInfo(1));
+const manualSaveInfo2 = computed(() => storage.getInfo(2));
 
 // 周回状態になった時に線路配置ツールが選択されていたら自動的に木に切り替える
 watch(
