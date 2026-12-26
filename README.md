@@ -57,6 +57,8 @@
 5. Lint / Format
     - `pnpm lint`
     - `pnpm format`
+6. テスト
+    - `pnpm test`
 
 ## 遊び方（かんたんガイド）
 
