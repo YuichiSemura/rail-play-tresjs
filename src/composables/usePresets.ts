@@ -166,7 +166,7 @@ export function usePresets() {
       [7, -1],
     ];
     // 初期カメラから駅が隠れないよう、街並みは高架の奥に置く
-    const buildingSpecs: [number, number, number][] = [
+    const buildingSpecs: Vec3[] = [
       [-6, -8, 1.5],
       [-4, -7, 2.1],
       [-2, -8, 2.7],

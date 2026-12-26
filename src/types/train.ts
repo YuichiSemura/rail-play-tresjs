@@ -1,4 +1,4 @@
-import type { CarPose } from "./common";
+import type { CarPose, Vec3 } from "./common";
 import type { TrainCustomization } from "./gameObjects";
 
 /**
@@ -34,7 +34,7 @@ export type TrainPlacement = { trainId: string | null; customization: TrainCusto
 export type GhostTrain = { cars: CarPose[]; valid: boolean };
 
 /** カーソルから画面の奥へ延びる直線（ワールド座標。direction は長さ1） */
-export type PointerRay = { origin: [number, number, number]; direction: [number, number, number] };
+export type PointerRay = { origin: Vec3; direction: Vec3 };
 
 /** 運転モードで、3D シーンの上のポインタの動き */
 export type ScenePointer = {

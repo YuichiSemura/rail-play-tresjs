@@ -35,10 +35,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RAIL_HEIGHT, RAIL_SLOPE_PITCH, RAIL_SLOPE_RISE } from "../../constants/rail";
+import type { Vec3 } from "../../types/common";
 const props = defineProps<{
-  position: [number, number, number];
+  position: Vec3;
   height?: number;
-  rotation?: [number, number, number];
+  rotation?: Vec3;
   ghost?: boolean;
   candidate?: boolean;
 }>();
@@ -57,5 +58,5 @@ const TOP_THICK = 0.08;
 const LEG_THICK = 0.12;
 const H = computed(() => props.height ?? RAIL_SLOPE_RISE - (RAIL_HEIGHT / 2) * Math.cos(RAIL_SLOPE_PITCH));
 const LEG_HEIGHT = computed(() => Math.max(0.1, H.value - TOP_THICK));
-const rotation = computed<[number, number, number]>(() => (props.rotation ?? [0, 0, 0]) as [number, number, number]);
+const rotation = computed<Vec3>(() => props.rotation ?? [0, 0, 0]);
 </script>

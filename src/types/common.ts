@@ -1,4 +1,4 @@
-// 共通型（当面は追加のみ。既存コードの import 差し替えは後続タスクで実施）
+// 共通型
 
 export type Vec3 = [number, number, number];
 

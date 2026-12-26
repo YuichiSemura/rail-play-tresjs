@@ -1,6 +1,7 @@
 // レールのつながりと、結合部のあそび
 import type { Vec3 } from "../types/common";
 import type { Rail, SwitchRail } from "../types/rail";
+import { wrapAngle } from "../utils/math";
 import { transformRail } from "./makeRail";
 import { poseFromRailEnd, switchPath } from "./railPath";
 
@@ -37,8 +38,6 @@ const JOINT_PLAY_MAX = (3 * Math.PI) / 180; // 結合部1か所あたりのあ�
 const MAX_ITER = 30; // あそびの計算のくり返し回数の上限
 // ポートどうしがつながっているとみなす水平距離（置いたレールの端は既存の端と完全に一致する）
 const JOINT_SNAP_DISTANCE = 1e-2;
-
-const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * レールの出入口（start / end の2つ。分岐レールは branch を加えた3つ）

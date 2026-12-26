@@ -173,7 +173,7 @@
 
 <script setup lang="ts">
 import { TresCanvas } from "@tresjs/core";
-import { Raycaster, Vector2 } from "three";
+import { type PerspectiveCamera, Raycaster, Vector2, type Vector3 } from "three";
 import { shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { OrbitControls, Sky } from "@tresjs/cientos";
@@ -219,7 +219,7 @@ const {
   pierCandidates,
 } = storeToRefs(store);
 
-const cameraRef = shallowRef<any>(null);
+const cameraRef = shallowRef<PerspectiveCamera | null>(null);
 const wrapperRef = shallowRef<HTMLElement | null>(null);
 
 // Emits
@@ -239,7 +239,7 @@ const emit = defineEmits<{
 const raycaster = new Raycaster();
 const emitScenePointer = (type: ScenePointer["type"], e: PointerEvent) => {
   if (store.gameMode !== "run" || cameraMode.value === "front") return;
-  const camera = cameraRef.value?.instance || cameraRef.value;
+  const camera = cameraRef.value;
   const rect = wrapperRef.value?.getBoundingClientRect();
   if (!camera || !rect) return;
   const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -311,15 +311,11 @@ const onPointerLeave = (e: PointerEvent) => {
 
 // three.js の Euler 回転順を YXZ に設定（前後のピッチが進行方向に対して自然になる）
 // TresCanvas の中身はこのコンポーネントの onMounted より後にマウントされるため、ref が入った時点で設定する
-watch(cameraRef, (camRef) => {
-  // Tres のカメラは内部 three の Camera を保持している
-  const cam = camRef?.instance || camRef;
-  if (cam && cam.rotation) {
-    cam.rotation.order = "YXZ";
-  }
+watch(cameraRef, (camera) => {
+  if (camera) camera.rotation.order = "YXZ";
 });
 
-const restrictCameraTarget = (controls: any) => {
+const restrictCameraTarget = (controls: { target: Vector3 }) => {
   // Y方向の移動を禁止（Y=0に固定）
   if (controls.target.y !== 0) {
     controls.target.y = 0;

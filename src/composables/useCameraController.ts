@@ -2,6 +2,7 @@ import { ref, watch } from "vue";
 import { useGameStore } from "../stores/game";
 import { angleLerp, lerp, lerp3 } from "../utils/math";
 import type { TrainPosePayload } from "./useTrainRunner";
+import type { Vec3 } from "../types/common";
 
 /**
  * カメラ制御composable
@@ -31,17 +32,6 @@ export function useCameraController() {
     frontLookPitch.value = clamp(frontLookPitch.value + dy * LOOK_SENSITIVITY_Y, -MAX_LOOK, MAX_LOOK);
   };
 
-  // Public methods
-  const toggleCameraMode = () => {
-    if (store.cameraMode === "orbit") {
-      store.cameraMode = "front";
-    } else if (store.cameraMode === "front") {
-      store.cameraMode = "follow";
-    } else {
-      store.cameraMode = "orbit";
-    }
-  };
-
   // 距離ベース先読み方式: 現在位置から一定距離先の接線方向をサンプリングしてカメラ方向に利用
 
   //　フロントカメラとフォローカメラの処理
@@ -61,7 +51,7 @@ export function useCameraController() {
     const [pitch, yaw] = payload.rotation;
 
     // 線路上の点の少し上にカメラを置く
-    const targetPos: [number, number, number] = [px, py + FRONT_HEIGHT, pz];
+    const targetPos: Vec3 = [px, py + FRONT_HEIGHT, pz];
 
     // 距離ベース先読み方式
     const LOOK_AHEAD_BLEND = 0.8;
@@ -69,10 +59,7 @@ export function useCameraController() {
 
     let blendedYaw = yaw;
     if (payload.lookAheadYaw !== undefined) {
-      let dy = payload.lookAheadYaw - yaw;
-      while (dy > Math.PI) dy -= Math.PI * 2;
-      while (dy < -Math.PI) dy += Math.PI * 2;
-      blendedYaw = yaw + dy * LOOK_AHEAD_BLEND;
+      blendedYaw = angleLerp(yaw, payload.lookAheadYaw, LOOK_AHEAD_BLEND);
     }
 
     // スムージング（急激な方向変化を抑制）
@@ -109,7 +96,6 @@ export function useCameraController() {
   );
 
   return {
-    toggleCameraMode,
     handleTrainPose,
     updateFrontLook,
   };

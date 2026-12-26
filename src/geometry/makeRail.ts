@@ -9,6 +9,7 @@ import {
 } from "../constants/rail";
 import type { Euler, Pose, Vec3 } from "../types/common";
 import type { Rail, SCurveRail, SwitchRail, UTurnRail } from "../types/rail";
+import { uid } from "../utils/id";
 import { sCurvePose, uTurnPose } from "./curveShapes";
 
 /** 直線・駅・踏切（種類のほかは同じ形） */
@@ -16,7 +17,7 @@ const makeStraightLike = (type: "straight" | "station" | "crossing", pose: Pose,
   const start = pose.point;
   const end: Vec3 = [start[0] + Math.cos(pose.theta) * length, start[1], start[2] - Math.sin(pose.theta) * length];
   return {
-    id: `${type}-${Date.now()}-${Math.random()}`,
+    id: uid(type),
     type,
     // 中点（3Dオブジェクトの配置座標）
     position: [(start[0] + end[0]) / 2, start[1], (start[2] + end[2]) / 2],
@@ -45,8 +46,7 @@ export const makeCrossing = (pose: Pose, length = RAIL_STRAIGHT_FULL_LENGTH): Ra
  * 【計算ロジック】
  * 1. 水平距離 RAIL_SLOPE_RUN で指定方向に進む
  * 2. 同時に垂直方向に RAIL_SLOPE_RISE 分だけ上昇/下降
- * 3. 実際の電車移動では、この高度変化はease-in-outカーブで滑らかに補間される
- *    （useTrainRunner の getPoseOnRail で実装）
+ * 3. 途中の高さは直線ではなく、ease-in-out でなめらかに変わる（railPath.ts の slopeRise）
  */
 export const makeSlope = (pose: Pose, ascending = true): Rail => {
   const start = pose.point;
@@ -56,7 +56,7 @@ export const makeSlope = (pose: Pose, ascending = true): Rail => {
   const end: Vec3 = [start[0] + dirx * RAIL_SLOPE_RUN, start[1] + rise, start[2] - dirz * RAIL_SLOPE_RUN];
   const mid: Vec3 = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2, (start[2] + end[2]) / 2];
   return {
-    id: `slope-${Date.now()}-${Math.random()}`,
+    id: uid("slope"),
     type: "slope",
     position: mid,
     rotation: [0, pose.theta, 0],
@@ -81,7 +81,7 @@ const curvePoints = (pose: Pose, direction: "left" | "right", radius: number): {
 const makeCurve = (pose: Pose, direction: "left" | "right", radius: number): Rail => {
   const { center, end } = curvePoints(pose, direction, radius);
   return {
-    id: `curve-${direction}-${Date.now()}-${Math.random()}`,
+    id: uid(`curve-${direction}`),
     type: "curve",
     position: center,
     rotation: [0, pose.theta, 0],
@@ -101,7 +101,7 @@ const makeCurveSlope = (pose: Pose, direction: "left" | "right", ascending: bool
   const { center, end } = curvePoints(pose, direction, RAIL_CURVE_RADIUS);
   const rise = ascending ? RAIL_CURVE_SLOPE_RISE : -RAIL_CURVE_SLOPE_RISE;
   return {
-    id: `curve-slope-${direction}-${Date.now()}-${Math.random()}`,
+    id: uid(`curve-slope-${direction}`),
     type: "curve-slope",
     position: center,
     rotation: [0, pose.theta, 0],
@@ -119,7 +119,7 @@ export const makeSCurve = (pose: Pose, direction: SCurveRail["direction"]): Rail
   const start = pose.point;
   const end = sCurvePose(pose, direction, 1).point;
   return {
-    id: `s-curve-${direction}-${Date.now()}-${Math.random()}`,
+    id: uid(`s-curve-${direction}`),
     type: "s-curve",
     position: [(start[0] + end[0]) / 2, start[1], (start[2] + end[2]) / 2],
     rotation: [0, pose.theta, 0],
@@ -138,7 +138,7 @@ export const makeUTurn = (pose: Pose, direction: UTurnRail["direction"]): Rail =
   const start = pose.point;
   const end = uTurnPose(pose, direction, 1).point;
   return {
-    id: `u-turn-${direction}-${Date.now()}-${Math.random()}`,
+    id: uid(`u-turn-${direction}`),
     type: "u-turn",
     position: [(start[0] + end[0]) / 2, start[1], (start[2] + end[2]) / 2],
     rotation: [0, pose.theta, 0],

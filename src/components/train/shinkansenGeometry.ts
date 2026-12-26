@@ -1,6 +1,7 @@
 // 新幹線風の車体のジオメトリ（TRAIN_SCALE をかける前の、車両モデルの座標。+z が前）
 // 全列車・全車両で共有するので、モジュールで一度だけ作る
 import * as THREE from "three";
+import type { Vec3 } from "../../types/common";
 
 /** 断面: 中心 (0, cy)、半幅 a、半高 b の超楕円（n が大きいほど四角に近い） */
 type Section = { z: number; a: number; cy: number; b: number; n: number };
@@ -39,7 +40,7 @@ const noseSection = (t: number): Section => {
 };
 
 /** 断面上の角度 theta（+x から反時計回り）の点。offset だけ外へずらす */
-const sectionPoint = (sec: Section, theta: number, offset = 0): [number, number, number] => {
+const sectionPoint = (sec: Section, theta: number, offset = 0): Vec3 => {
   const c = Math.cos(theta);
   const s = Math.sin(theta);
   const e = 2 / sec.n;

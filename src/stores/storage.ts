@@ -3,9 +3,6 @@ import { watch } from "vue";
 import type { Rail } from "../types/rail";
 import type { Vec3, GameMode } from "../types/common";
 
-// 後続の段階的移行で、既存の保存/復元ロジックをここへ集約していきます。
-// まずは最小の状態とアクションのみ用意します。
-
 export type SaveData = {
   version: string;
   timestamp: number;

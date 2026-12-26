@@ -1,7 +1,7 @@
 import { ref, computed, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import type { Rail } from "../types/rail";
-import type { CarPose, GameMode } from "../types/common";
+import type { CarPose, GameMode, Vec3 } from "../types/common";
 import type { TreeData, BuildingData, PierData, ToolType, HistoryState } from "../types/gameObjects";
 import type { GhostTrain, Train, TrainPlacement } from "../types/train";
 import {
@@ -28,8 +28,8 @@ import { RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail"
 
 export type CameraMode = "orbit" | "front" | "follow";
 
-const ORBIT_INITIAL_POSITION: [number, number, number] = [15, 8, 15];
-const ORBIT_INITIAL_ROTATION: [number, number, number] = [0, 0, 0];
+const ORBIT_INITIAL_POSITION: Vec3 = [15, 8, 15];
+const ORBIT_INITIAL_ROTATION: Vec3 = [0, 0, 0];
 
 const MAX_HISTORY_SIZE = 50;
 
@@ -39,8 +39,8 @@ const CONVERT_REACH = 0.6;
 /** 線路がまだないときの、最初の列車の姿勢 */
 const makeInitialCarPoses = (cars: number): CarPose[] =>
   Array.from({ length: cars }, (_, i) => ({
-    position: [-(i * CAR_SPACING), HEIGHT_OFFSET, 0] as [number, number, number],
-    rotation: [0, Math.PI / 2, 0] as [number, number, number],
+    position: [-(i * CAR_SPACING), HEIGHT_OFFSET, 0] as Vec3,
+    rotation: [0, Math.PI / 2, 0] as Vec3,
   }));
 
 /**
@@ -63,7 +63,6 @@ export const useGameStore = defineStore("game", () => {
   const selectedTool = ref<ToolType>("none");
   const isRailsLocked = ref(false);
   const currentTitle = ref("");
-  const isRestoring = ref(false);
   const helpDialog = ref(false);
 
   // ============================
@@ -102,9 +101,9 @@ export const useGameStore = defineStore("game", () => {
   // カメラ
   // ============================
   const cameraMode = ref<CameraMode>("orbit");
-  const cameraPosition = ref<[number, number, number]>([...ORBIT_INITIAL_POSITION]);
-  const cameraRotation = ref<[number, number, number]>([...ORBIT_INITIAL_ROTATION]);
-  const followTarget = ref<[number, number, number]>([0, 0, 0]);
+  const cameraPosition = ref<Vec3>([...ORBIT_INITIAL_POSITION]);
+  const cameraRotation = ref<Vec3>([...ORBIT_INITIAL_ROTATION]);
+  const followTarget = ref<Vec3>([0, 0, 0]);
 
   // ============================
   // ゴーストプレビュー
@@ -124,23 +123,23 @@ export const useGameStore = defineStore("game", () => {
   const ghostRail = ref<Rail | null>(null);
   /** 挿入でずれる側のレール（移動後の位置） */
   const ghostMovedRails = ref<Rail[]>([]);
-  const ghostTree = ref<{ position: [number, number, number]; rotation?: [number, number, number] } | null>(null);
+  const ghostTree = ref<{ position: Vec3; rotation?: Vec3 } | null>(null);
   const ghostBuilding = ref<{
-    position: [number, number, number];
+    position: Vec3;
     height?: number;
     color?: string;
-    rotation?: [number, number, number];
+    rotation?: Vec3;
   } | null>(null);
   const ghostPier = ref<{
-    position: [number, number, number];
+    position: Vec3;
     height?: number;
-    rotation?: [number, number, number];
+    rotation?: Vec3;
   } | null>(null);
   const pierCandidates = ref<
     Array<{
-      position: [number, number, number];
+      position: Vec3;
       height: number;
-      rotation: [number, number, number];
+      rotation: Vec3;
     }>
   >([]);
 
@@ -346,6 +345,12 @@ export const useGameStore = defineStore("game", () => {
     lastPointer.value = null;
   };
 
+  /** 自由視点 → 先頭カメラ → 追いかけるカメラ の順に切り替える */
+  const toggleCameraMode = () => {
+    const next = { orbit: "front", front: "follow", follow: "orbit" } as const;
+    cameraMode.value = next[cameraMode.value];
+  };
+
   const resetToOrbit = () => {
     cameraMode.value = "orbit";
     cameraPosition.value = [...ORBIT_INITIAL_POSITION];
@@ -470,7 +475,6 @@ export const useGameStore = defineStore("game", () => {
     selectedTool,
     isRailsLocked,
     currentTitle,
-    isRestoring,
     helpDialog,
     // 列車
     trains,
@@ -540,6 +544,7 @@ export const useGameStore = defineStore("game", () => {
     resetTrainPoses,
     incrementTrainKey,
     resetGhosts,
+    toggleCameraMode,
     resetToOrbit,
     correctedRails,
     trackGraph,

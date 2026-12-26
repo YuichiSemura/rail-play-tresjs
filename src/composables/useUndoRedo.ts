@@ -20,9 +20,7 @@ export function useUndoRedo() {
     const previousState = store.undo();
 
     if (previousState) {
-      store.isRestoring = true;
       store.restoreState(previousState);
-      store.isRestoring = false;
       store.resetGhosts();
       store.resetToOrbit();
       store.incrementTrainKey();
@@ -39,9 +37,7 @@ export function useUndoRedo() {
     const nextState = store.redo();
 
     if (nextState) {
-      store.isRestoring = true;
       store.restoreState(nextState);
-      store.isRestoring = false;
       store.resetGhosts();
       store.resetToOrbit();
       store.incrementTrainKey();
