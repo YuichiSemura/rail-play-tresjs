@@ -35,6 +35,7 @@ export {
   conversionIds,
   layoutTrackside,
   nearestGroundRail,
+  planClosing,
   planInsertion,
   staysConnectedWithout,
   withType,

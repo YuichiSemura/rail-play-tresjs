@@ -43,7 +43,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 - `trackGraph.ts` — `railPorts`, `analyzeTrack` (connections and joint play)
 - `makeSwitch.ts` — `makeSwitch` (separate because it needs `railPorts`)
 - `trackside.ts` — `tracksideLayout`, `crossingGroup`; `placement.ts` — `canPlaceRail`, `canPlaceSlope`; `piers.ts` — pier candidates
-- `trackEdit.ts` — changes to existing track, as functions from rails to a result: removable check, straight insertion, station / crossing conversion. The store only calls them with its state
+- `trackEdit.ts` — changes to existing track, as functions from rails to a result: removable check, straight insertion, gap-closing removal, station / crossing conversion. The store only calls them with its state
 
 ### Composables
 
@@ -99,7 +99,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 - Connections are not stored: each rail has ports (`railPorts`: point + outward heading; 2 ports, switches have a 3rd `branch`), and ports that touch (< 0.01, same height, opposite heading) are treated as connected on every evaluation
   - Array order of `store.rails` is NOT the connection order; rails can be placed from any open port (`store.openPorts`), so a rail may be traversed end → start (`RouteStep.reversed`)
   - New rails are created with `start` at the chosen port (the port nearest the cursor), heading outward — except a merging switch (`store.switchFacing === "merge"`), which puts its `end` / `branch` there
-- Rails can only be deleted if the rest stays in one piece (`store.canRemoveRail`)
+- Deleting (`store.planRemoval`) must leave the track in one piece. If the rest stays connected (`store.canRemoveRail`: dead ends, rails on a loop) the rail is just removed; otherwise a straight / station / crossing is removed and the side with fewer rails (plus piers under its ports) is translated to close the gap (`planClosing`), and any other type is refused. `store.removalPreview` drives the preview: removed rail red, moving rails orange, ghosts at their new place
 - Completion (`isLoopComplete`) = every port is connected (no dead ends in any switch setting); it auto-locks rails and switches to run mode
   - `analyzeTrack` in `geometry/trackGraph.ts`: open ports that are near each other (< 0.5) with matching height and heading are joined by joint play (≤ ±3° per joint); the correction is solved over a DFS spanning tree, with one closure constraint per non-tree joint (handles multiple loops)
   - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / piers use (same order as `rails`); `store.trackGraph` = ports of corrected rails + `partner` (incl. joint-play joints), used by the train

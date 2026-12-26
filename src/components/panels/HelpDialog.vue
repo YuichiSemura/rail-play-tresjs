@@ -93,7 +93,10 @@
                 <li>2本目以降はカーソルに近い、つながっていない端に自動接続（両端どちらからでも延ばせます）</li>
                 <li>床下や制限高度を超える場所には配置不可</li>
                 <li>すべての端がつながる（行き止まりがなくなる）と、周回完成として自動で運転モードに切り替わり</li>
-                <li>削除できるのは、取り除いても線路が2つに分かれないレールだけ</li>
+                <li>
+                  線路の途中の直線レール（駅・踏切も）を削除すると、レールの少ない側がずれて間が詰まります（輪の中では隙間が空きます）
+                </li>
+                <li>直線以外は、取り除いても線路が2つに分かれないときだけ削除できます</li>
               </ul>
             </v-expansion-panel-text>
           </v-expansion-panel>
@@ -110,7 +113,7 @@
                 <li><strong>S:</strong> 直線。選択中にもう一度押すと、長さが 1 → 1/2 → 1/4 と変わります</li>
                 <li><strong>C:</strong> カーブ。選択中にもう一度押すと、通常 ⇔ 複線外側 が切り替わります</li>
                 <li><strong>Ctrl（単独で押して離す）:</strong> 直線 ⇔ スロープ、カーブ ⇔ 曲線スロープ</li>
-                <li><strong>Shift（単独で押して離す）:</strong> 曲線スロープの上り ⇔ 下り</li>
+                <li><strong>Shift（単独で押して離す）:</strong> カーブの通常 ⇔ 複線外側、曲線スロープの上り ⇔ 下り</li>
                 <li><strong>I:</strong> 直線の「端につなぐ」⇔「間に挿入」</li>
               </ul>
               <h4 class="mb-2">元に戻す・やり直す</h4>
@@ -119,8 +122,9 @@
                 <li><strong>Ctrl + Shift + Z / Ctrl + Y:</strong> やり直す</li>
                 <li class="text-medium-emphasis">※ Mac では Ctrl の代わりに Cmd も使えます</li>
               </ul>
-              <h4 class="mb-2">向き・選択解除</h4>
+              <h4 class="mb-2">向き・削除・選択解除</h4>
               <ul>
+                <li><strong>D:</strong> 削除ツールを選択</li>
                 <li><strong>R:</strong> 配置方向を45°（時計回り）回転</li>
                 <li><strong>Shift + R:</strong> 配置方向を90°（反時計回り）回転</li>
                 <li><strong>E:</strong> 配置方向を45°（反時計回り）回転</li>

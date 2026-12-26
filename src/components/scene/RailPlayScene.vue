@@ -144,6 +144,9 @@
       <!-- 挿入でずれる側の線路 -->
       <RailSegment v-for="rail in ghostMovedRails" :key="`ghost-moved-${rail.id}`" :rail="rail" :ghost="true" />
 
+      <!-- 削除で間を詰めたときに、ずれる側の線路 -->
+      <RailSegment v-for="rail in ghostClosedRails" :key="`ghost-closed-${rail.id}`" :rail="rail" :ghost="true" />
+
       <!-- 駅・踏切に変えたときのプレビュー（クリックとポインタ移動は下のレールに通す） -->
       <TresGroup v-for="{ rail, layout } in ghostConversion" :key="`ghost-conversion-${rail.id}`" pointer-events="none">
         <RailStation
@@ -234,6 +237,7 @@ const {
   trainGrabbed,
   ghostRail,
   ghostMovedRails,
+  ghostClosedRails,
   ghostConversion,
   ghostTree,
   ghostBuilding,

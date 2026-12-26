@@ -62,6 +62,9 @@ const store = useGameStore();
 
 const railColor = computed(() => {
   if (props.ghost) return "#6AA0FF";
+  // 削除ツールの選択中は、クリックで消えるレールを赤、間を詰めるためにずれるレールをオレンジにする
+  if (store.removalPreview.id === props.rail.id) return "#E53935";
+  if (store.closedRailIds.has(props.rail.id)) return "#FFB300";
   if (props.inactive) return "#9AA4B8";
   // 駅・踏切ツールの選択中は、変えられるレールを明るくし、クリックで変わるレールを目立たせる
   if (store.convertibleRailIds.has(props.rail.id)) {
