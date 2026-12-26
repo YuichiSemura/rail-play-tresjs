@@ -23,9 +23,9 @@
       <TresMesh v-for="(light, k) in HEADLIGHTS" :key="`light-${k}`" :geometry="light">
         <TresMeshLambertMaterial
           v-bind="material"
-          :color="colors.frontWindowColor"
-          :emissive="colors.frontWindowColor"
-          :emissive-intensity="0.6"
+          :color="lamp.color"
+          :emissive="lamp.color"
+          :emissive-intensity="lamp.intensity"
         />
       </TresMesh>
     </template>
@@ -37,7 +37,12 @@
       </TresMesh>
       <TresMesh v-for="z in windowZs" :key="z" :position="[side * 0.41, 0.16, z]">
         <TresBoxGeometry :args="[0.02, 0.12, 0.18]" />
-        <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
+        <TresMeshLambertMaterial
+          v-bind="material"
+          :color="colors.windowColor"
+          :emissive="WINDOW_LIGHT_COLOR"
+          :emissive-intensity="lights.window"
+        />
       </TresMesh>
     </template>
   </TresGroup>
@@ -57,18 +62,27 @@ import {
   NOSE_START,
   WINDSHIELD,
 } from "./shinkansenGeometry";
+import { TAIL_LIGHT_COLOR, WINDOW_LIGHT_COLOR, type TrainLights } from "../../constants/timeOfDay";
 import type { TrainCustomization } from "../../types/gameObjects";
 
-const { nose } = defineProps<{
+const { nose, colors, lights } = defineProps<{
   /** 鼻を付ける端（中間車は null） */
   nose: "front" | "back" | null;
   colors: TrainCustomization;
   material: { transparent: boolean; opacity: number };
+  lights: TrainLights;
 }>();
 
 /** 運転席の窓と、窓まわりの色（どの配色でも黒っぽくして引き締める） */
 const GLASS_COLOR = "#1B222C";
 const SKIRT_COLOR = "#6B747E";
+
+/** 最後尾の灯りは、尾灯にする */
+const lamp = computed(() =>
+  lights.tail > 0 && nose === "back"
+    ? { color: TAIL_LIGHT_COLOR, intensity: lights.tail }
+    : { color: colors.frontWindowColor, intensity: lights.lamp },
+);
 
 const body = computed(() => (nose ? END_BODY : MIDDLE_BODY));
 

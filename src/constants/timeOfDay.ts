@@ -1,0 +1,60 @@
+import type { TimeOfDay } from "../types/common";
+
+export const TIMES_OF_DAY: { value: TimeOfDay; label: string; icon: string }[] = [
+  { value: "day", label: "昼", icon: "mdi-white-balance-sunny" },
+  { value: "evening", label: "夕方", icon: "mdi-weather-sunset" },
+  { value: "night", label: "夜", icon: "mdi-weather-night" },
+];
+
+/** 時間帯ごとの、シーン全体の明るさと床の色 */
+export const SCENE_LIGHTING: Record<
+  TimeOfDay,
+  {
+    ambient: { color: string; intensity: number };
+    /** 太陽（夜は月） */
+    sun: { color: string; intensity: number };
+    floor: string;
+    /** グリッドの線の色に掛ける色（白なら元の色のまま） */
+    gridTint: string;
+  }
+> = {
+  day: {
+    ambient: { color: "#ffffff", intensity: 0.5 },
+    sun: { color: "#ffffff", intensity: 1 },
+    floor: "#90EE90",
+    gridTint: "#ffffff",
+  },
+  evening: {
+    ambient: { color: "#d8c0d8", intensity: 0.8 },
+    sun: { color: "#ffb27a", intensity: 1 },
+    floor: "#90dc90",
+    gridTint: "#8a7f8c",
+  },
+  night: {
+    ambient: { color: "#93a6e0", intensity: 0.75 },
+    sun: { color: "#b4c8ff", intensity: 0.45 },
+    floor: "#6fb088",
+    gridTint: "#20283c",
+  },
+};
+
+export type TrainLights = {
+  /** 窓明かり（0 なら消灯） */
+  window: number;
+  /** 前照灯・行先表示 */
+  lamp: number;
+  /** 最後尾の赤い尾灯（0 なら、前照灯と同じ色のまま）。強くするとオレンジに見える */
+  tail: number;
+  /** 前方を照らす光（0 なら出さない） */
+  beam: number;
+};
+
+/** 時間帯ごとの、列車の明かりの強さ */
+export const TRAIN_LIGHTS: Record<TimeOfDay, TrainLights> = {
+  day: { window: 0, lamp: 0.6, tail: 0, beam: 0 },
+  evening: { window: 0.7, lamp: 1.5, tail: 0.6, beam: 0.5 },
+  night: { window: 1.1, lamp: 2, tail: 0.6, beam: 1 },
+};
+
+export const WINDOW_LIGHT_COLOR = "#FFD58A";
+export const TAIL_LIGHT_COLOR = "#FF0000";

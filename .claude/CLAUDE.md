@@ -66,7 +66,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 - `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing | Switch | SCurve | UTurn (SCurve is never saved; only `switchPath` makes it)
 - `types/gameObjects.ts` — `ToolType` (16 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
 - `types/train.ts` — `Train` (per-train state), `TrainStatus`, `TrainPlacement`, `ScenePointer`
-- `types/common.ts` — `Vec3`, `GameMode`, `Pose`, `CarPose`
+- `types/common.ts` — `Vec3`, `GameMode`, `TimeOfDay`, `Pose`, `CarPose`
 
 ### Coordinate System
 
@@ -127,8 +127,10 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
   - Shinkansen livery has 3 layers: `roofColor` (upper body and nose) / `stripeColor` / `bodyColor` (lower body), split along one line in `livery()`. Windshield and window band are always dark. Presets are separate (`SHINKANSEN_COLOR_PRESETS`)
   - Buttons only set `running` / `reversing`; the runner brakes and then acts. Car 0 is always the lead: reversing swaps the car order, so a train must look the same from both ends (cab windows only at the two ends)
   - Spacing: each train walks its own path ahead and keeps `TRAIN_GAP`; it is by track connection, so parallel tracks don't interact (rails that merely overlap without being connected aren't detected). A switch is used by one train at a time via `reservations` (first within braking distance wins)
+  - Lights: `TRAIN_LIGHTS` (`constants/timeOfDay.ts`) per `store.sceneTime`; ghosts use the day values. The lamps of the last car are red tail lights in the evening / at night. Only the selected train has a real `SpotLight` (`TrainHeadlight.vue`); keep real lights few, use emissive materials instead
   - When rails change, routes are remapped by rail id + port side; trains that can't stay are re-placed at a free spot
   - Build mode stops all trains
+- Time of day: `store.timeOfDay` is what the user chose (run mode; not saved, not in history); drawing must use `store.sceneTime`, which is always `day` outside run mode. Scene colors are in `SCENE_LIGHTING`, the sky in `SceneSky.vue`
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 
 ## Constants Reference

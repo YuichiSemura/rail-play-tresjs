@@ -8,6 +8,8 @@
       :colors="train.customization"
       :ghost="isLifted(train)"
       :arrow-color="showsArrow(train) ? '#FF9800' : undefined"
+      :spotlight="train.id === store.selectedTrain.id"
+      :cab-view="train.id === store.selectedTrain.id && store.cameraMode === 'front'"
     />
   </template>
   <!-- 置いた後の姿のプレビュー。置けない場所では赤くする -->
