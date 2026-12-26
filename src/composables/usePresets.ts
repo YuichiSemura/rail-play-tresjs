@@ -62,7 +62,7 @@ export function usePresets() {
     store.gameMode = "run";
   };
 
-  // 左→右の S 字（ループしない）
+  // 左→右の S 字を往復につないだループ
   const createSCurvePreset = () => {
     store.saveToHistory();
     store.rails = [];
@@ -155,6 +155,9 @@ export function usePresets() {
       height: 1.5 + (idx % 3) * 0.6,
       color: colors[idx % colors.length],
     }));
+
+    store.isRailsLocked = true;
+    store.gameMode = "run";
   };
 
   // 坂上り→坂下り→カーブx4→坂上り→坂下り→カーブx4（ループ）

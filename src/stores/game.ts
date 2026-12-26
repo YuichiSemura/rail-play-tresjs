@@ -248,18 +248,6 @@ export const useGameStore = defineStore("game", () => {
   };
 
   // ============================
-  // セーブ情報
-  // ============================
-  const saveDataInfo = ref<{
-    timestamp: number;
-    title?: string;
-    railsCount: number;
-    treesCount: number;
-    buildingsCount: number;
-    piersCount: number;
-  } | null>(null);
-
-  // ============================
   // アクション
   // ============================
   const incrementTrainKey = () => {
@@ -409,7 +397,7 @@ export const useGameStore = defineStore("game", () => {
     return isConnected;
   };
 
-  const canRunTrain = computed(() => isLoopComplete());
+  const canRunTrain = computed(() => trackAnalysis.value.complete);
 
   /** レールを取り除いても、残りが1つにつながったままか（線路が2つに分かれないようにする） */
   const canRemoveRail = (id: string): boolean => {
@@ -651,8 +639,6 @@ export const useGameStore = defineStore("game", () => {
     getCurrentState,
     saveToHistory,
     restoreState,
-    // セーブ情報
-    saveDataInfo,
     // アクション
     cancelTrainPlacement,
     setTrainRunning,
