@@ -1,4 +1,5 @@
 import { useGameStore } from "../stores/game";
+import { countObjects } from "../stores/storage";
 import {
   makeStraight,
   makeSlope,
@@ -242,22 +243,25 @@ export function usePresets() {
     }
   };
 
-  // JSONファイルからプリセットデータをロード
-  const loadCurveSlopePreset = async () => {
+  /** JSONファイル（保存データと同じ形）のプリセットを読み込む */
+  const loadJsonPreset = async (name: string, load: () => Promise<{ default: unknown }>) => {
     try {
-      const { default: data } = await import("../data/curve_slope_preset.json");
+      const { default: data } = await load();
       // 読み込んだデータは使い回されるので、編集で書き換わらないように複製する
-      const { rails, trees, buildings, piers } = structuredClone(data) as unknown as Required<
-        Parameters<typeof applyPreset>[0]
-      >;
-      applyPreset({ rails, trees, buildings, piers });
-      const count = rails.length + trees.length + buildings.length + piers.length;
-      store.showNotification(`曲線スローププリセットを読み込みました（${count}個のオブジェクト）`, "success");
+      const preset = structuredClone(data) as Parameters<typeof applyPreset>[0];
+      applyPreset(preset);
+      store.showNotification(`${name}プリセットを読み込みました（${countObjects(store)}個のオブジェクト）`, "success");
     } catch (error) {
       console.error("プリセット読み込みエラー:", error);
       store.showNotification("プリセットの読み込みに失敗しました", "error");
     }
   };
+
+  const loadCurveSlopePreset = () => loadJsonPreset("曲線スロープ", () => import("../data/curve_slope_preset.json"));
+
+  // 曲線スロープを広げた線路と、夜に光る街並み
+  const loadNightCityPreset = () =>
+    loadJsonPreset("夜景の街", () => import("../data/curve_slope_extended_preset.json"));
 
   return {
     createOvalPreset,
@@ -266,5 +270,6 @@ export function usePresets() {
     createJunctionStationPreset,
     createDoubleTrackPreset,
     loadCurveSlopePreset,
+    loadNightCityPreset,
   };
 }

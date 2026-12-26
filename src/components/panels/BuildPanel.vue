@@ -187,6 +187,10 @@
                 <v-icon>mdi-arrow-u-down-left</v-icon>
                 複線とUターン
               </v-btn>
+              <v-btn color="secondary" @click="loadNightCityPreset()" :disabled="store.rails.length > 0">
+                <v-icon>mdi-city-variant</v-icon>
+                夜景の街
+              </v-btn>
             </div>
           </v-expansion-panel-text>
         </v-expansion-panel>
@@ -358,6 +362,7 @@ const {
   createJunctionStationPreset,
   createDoubleTrackPreset,
   loadCurveSlopePreset,
+  loadNightCityPreset,
 } = usePresets();
 const { storage, clearAllRails, handleSaveManual, handleLoadManual } = useSaveLoad();
 

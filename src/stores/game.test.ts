@@ -53,6 +53,7 @@ describe("プリセット", () => {
     "createJunctionStationPreset",
     "createDoubleTrackPreset",
     "loadCurveSlopePreset",
+    "loadNightCityPreset",
   ] as const;
 
   it.each(names)("%s は、運転できてエリアに収まる", async (name) => {
