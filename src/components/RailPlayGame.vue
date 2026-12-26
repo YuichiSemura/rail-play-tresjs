@@ -94,6 +94,7 @@ import { watch, onUnmounted, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useGameStore } from "../stores/game";
 import { useRailsGeometry } from "../composables/useRailsGeometry";
+import { createRail } from "../composables/createRail";
 import { useGhostPreview } from "../composables/useGhostPreview";
 import { useTrainRunner } from "../composables/useTrainRunner";
 import { useTrainPlacement } from "../composables/useTrainPlacement";
@@ -105,13 +106,10 @@ import RailPlayScene from "./scene/RailPlayScene.vue";
 import BuildPanel from "./panels/BuildPanel.vue";
 import RunPanel from "./panels/RunPanel.vue";
 import CustomizePanel from "./panels/CustomizePanel.vue";
-import type { Rail, Pose } from "../types/rail";
-import type { RailPort } from "../composables/useRailsGeometry";
+import type { Rail } from "../types/rail";
+import { isRailTool } from "../types/gameObjects";
 import type { GameMode } from "../types/common";
 import HelpDialog from "./panels/HelpDialog.vue";
-// 共通定数
-import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_SLOPE_RUN } from "../constants/rail";
-import { wrapAngle } from "../utils/math";
 
 // Props
 const { sidebarOpen } = defineProps<{ sidebarOpen: boolean }>();
@@ -132,7 +130,6 @@ const {
   isRestoring,
   helpDialog,
   cameraMode,
-  cameraPosition,
   snackbar,
   snackbarText,
   snackbarColor,
@@ -150,221 +147,11 @@ const CLICK_DEBOUNCE_MS = 100;
 const { handleTrainPose, updateFrontLook } = useCameraController();
 
 // 幾何ロジック（切り出し）
-const {
-  makeStraight,
-  makeSlope,
-  makeLeftCurve,
-  makeRightCurve,
-  makeLeftCurveSlope,
-  makeRightCurveSlope,
-  makeSwitch,
-  makeUTurn,
-  isFullStraight,
-  railPorts,
-  canPlaceSlope,
-  canPlaceRail,
-  generatePierCandidates,
-  findNearestPierCandidate,
-} = useRailsGeometry();
-
-const snapToGrid = (position: number): number => {
-  return Math.round(position / 1) * 1; // 1uグリッドに変更
-};
+const { isFullStraight, canPlaceRail, generatePierCandidates, findNearestPierCandidate } = useRailsGeometry();
 
 // 任意のグリッドサイズでスナップ（木/ビル用に 1u を使用）
 const snapToGridSize = (position: number, size: number): number => {
   return Math.round(position / size) * size;
-};
-
-// カーソルに最も近い未接続の端
-const nearestOpenPort = (x: number, z: number): RailPort | null => {
-  let nearest: RailPort | null = null;
-  let minDistance = Number.POSITIVE_INFINITY;
-  for (const port of store.openPorts) {
-    const distance = Math.hypot(port.point[0] - x, port.point[2] - z);
-    if (distance < minDistance) {
-      minDistance = distance;
-      nearest = port;
-    }
-  }
-  return nearest;
-};
-
-// 最初の1本のカーブは、曲がった先の向きが placementYaw に近い側へ曲げる（ゴーストと同じ決め方）
-const firstCurveTurnsLeft = (theta: number): boolean => {
-  const diff = (yaw: number) => Math.abs(wrapAngle(getPlacementRotation() - yaw));
-  return diff(theta + CURVE_ANGLE) <= diff(theta - CURVE_ANGLE);
-};
-
-// 進行端点の姿勢は共通型を使用
-const createRail = (
-  x: number,
-  z: number,
-  type:
-    | "straight"
-    | "curve"
-    | "slope"
-    | "curve-slope-up"
-    | "curve-slope-down"
-    | "switch"
-    | "switch-y"
-    | "switch-double"
-    | "u-turn",
-): Rail => {
-  // カーソルに最も近い未接続の端から外向きに延ばす（なければ原点+X）
-  let pose: Pose = { point: [0, 0, 0], theta: 0 };
-  if (rails.value.length > 0) {
-    const port = nearestOpenPort(x, z);
-    if (!port) throw new Error("線路をつなげられる端がありません");
-    pose = { point: port.point, theta: port.heading };
-  } else {
-    // 最初はクリック位置をグリッドスナップして開始点にする
-    pose.point = [snapToGrid(x), 0, snapToGrid(z)];
-  }
-
-  if (type === "straight") {
-    if (rails.value.length === 0) {
-      const dx = snapToGrid(x) - pose.point[0];
-      const dz = snapToGrid(z) - pose.point[2];
-      if (Math.hypot(dx, dz) > 1e-3) {
-        pose.theta = Math.atan2(dz, dx);
-      }
-      return makeStraight(pose, store.straightLength);
-    }
-    return makeStraight(pose, store.straightLength);
-  } else if (type === "curve") {
-    if (rails.value.length === 0) {
-      return firstCurveTurnsLeft(pose.theta)
-        ? makeLeftCurve(pose, store.curveRadius)
-        : makeRightCurve(pose, store.curveRadius);
-    }
-
-    const leftSide = (() => {
-      const dir = { x: Math.cos(pose.theta), z: -Math.sin(pose.theta) };
-      const vx = snapToGrid(x) - pose.point[0];
-      const vz = snapToGrid(z) - pose.point[2];
-      const cross = dir.x * vz - dir.z * vx;
-      return cross <= 0;
-    })();
-    return leftSide ? makeLeftCurve(pose, store.curveRadius) : makeRightCurve(pose, store.curveRadius);
-  } else if (type === "slope") {
-    const sx = pose.point[0];
-    const sz = pose.point[2];
-    const tx = snapToGrid(x);
-    const tz = snapToGrid(z);
-
-    let ascending = true;
-
-    if (rails.value.length === 0) {
-      const dx0 = tx - sx;
-      const dz0 = tz - sz;
-      if (Math.hypot(dx0, dz0) > 1e-3) {
-        pose.theta = Math.atan2(dz0, dx0);
-      }
-      ascending = true;
-    } else {
-      const cameraX = cameraPosition.value[0];
-      const cameraZ = cameraPosition.value[2];
-
-      const cameraToRailX = sx - cameraX;
-      const cameraToRailZ = sz - cameraZ;
-
-      const cameraToClickX = tx - cameraX;
-      const cameraToClickZ = tz - cameraZ;
-
-      const railDistance = Math.hypot(cameraToRailX, cameraToRailZ);
-      const clickDistance = Math.hypot(cameraToClickX, cameraToClickZ);
-      ascending = clickDistance > railDistance;
-    }
-
-    if (!canPlaceSlope(pose, ascending)) {
-      throw new Error("スロープが地面より下がるか、高さ制限を超えるため配置できません");
-    }
-    return makeSlope(pose, ascending);
-  } else if (type === "curve-slope-up") {
-    const tx = snapToGrid(x);
-    const tz = snapToGrid(z);
-
-    const leftSide = (() => {
-      if (rails.value.length === 0) return firstCurveTurnsLeft(pose.theta);
-      const dir = { x: Math.cos(pose.theta), z: -Math.sin(pose.theta) };
-      const vx = tx - pose.point[0];
-      const vz = tz - pose.point[2];
-      const cross = dir.x * vz - dir.z * vx;
-      return cross <= 0;
-    })();
-
-    const ascending = true;
-    return leftSide ? makeLeftCurveSlope(pose, ascending) : makeRightCurveSlope(pose, ascending);
-  } else if (type === "curve-slope-down") {
-    const tx = snapToGrid(x);
-    const tz = snapToGrid(z);
-
-    const leftSide = (() => {
-      if (rails.value.length === 0) return firstCurveTurnsLeft(pose.theta);
-      const dir = { x: Math.cos(pose.theta), z: -Math.sin(pose.theta) };
-      const vx = tx - pose.point[0];
-      const vz = tz - pose.point[2];
-      const cross = dir.x * vz - dir.z * vx;
-      return cross <= 0;
-    })();
-
-    const ascending = false;
-    return leftSide ? makeLeftCurveSlope(pose, ascending) : makeRightCurveSlope(pose, ascending);
-  } else if (type === "switch" || type === "switch-y" || type === "switch-double" || type === "u-turn") {
-    if (rails.value.length === 0) {
-      pose.theta = getPlacementRotation();
-    }
-    // 端以外のポート
-    const freePorts = (r: Rail) =>
-      railPorts(r).filter((p) => Math.hypot(p.point[0] - pose.point[0], p.point[2] - pose.point[2]) > 1e-6);
-    // カーソルと同じ側に、端以外のポートの重心がくるか（カーブと同じく、左右はカーソル側）
-    // 複線の間隔はグリッドより狭いので、カーソル位置はスナップしない
-    const dir = { x: Math.cos(pose.theta), z: -Math.sin(pose.theta) };
-    const sideOf = (px: number, pz: number) => dir.x * (pz - pose.point[2]) - dir.z * (px - pose.point[0]) <= 0;
-    const cursorLeft = sideOf(x, z);
-    const onCursorSide = (r: Rail) => {
-      const free = freePorts(r);
-      const cx = free.reduce((acc, p) => acc + p.point[0], 0) / free.length;
-      const cz = free.reduce((acc, p) => acc + p.point[2], 0) / free.length;
-      return sideOf(cx, cz) === cursorLeft;
-    };
-    // ほかの空いている端にもぴったりつながるか（並んだ2本の両方につながる）
-    const joinsOpenPort = (r: Rail) =>
-      freePorts(r).some((p) =>
-        store.openPorts.some(
-          (o) =>
-            Math.hypot(o.point[0] - p.point[0], o.point[2] - p.point[2]) < 1e-2 &&
-            Math.abs(o.point[1] - p.point[1]) < 1e-3 &&
-            Math.cos(o.heading - p.heading) + 1 < 1e-6,
-        ),
-      );
-    // Uターン: 並んだ2本の端が空いていれば両方につなぎ、なければもう片方の出入口をカーソル側に置く
-    if (type === "u-turn") {
-      const turns = (["left", "right"] as const).map((direction) => makeUTurn(pose, direction));
-      const joining = turns.filter(joinsOpenPort);
-      return joining.find(onCursorSide) ?? joining[0] ?? turns.find(onCursorSide) ?? turns[0];
-    }
-    // 置き方の候補（分かれる: start を端に置く / 合流する: end か branch を端に置く）
-    const variants =
-      type === "switch"
-        ? (["left", "right"] as const)
-        : type === "switch-double"
-          ? (["double-left", "double-right"] as const)
-          : (["y"] as const);
-    const vias = type === "switch-y" ? (["end", "branch"] as const) : (["end"] as const);
-    const diverging = variants.map((variant) => makeSwitch(pose, variant));
-    const merging = variants.flatMap((variant) => vias.map((via) => makeSwitch(pose, variant, via)));
-    // 合流する候補のうち、並んだ2本を1本にまとめるもの
-    const closing = merging.filter(joinsOpenPort);
-    // 合流する: つながる候補を優先する / 分かれる: カーソルが並んだ2本の間にあれば、つながる候補で合流する
-    if (store.switchFacing === "merge") {
-      return closing.find(onCursorSide) ?? closing[0] ?? merging.find(onCursorSide) ?? merging[0];
-    }
-    return closing.find(onCursorSide) ?? diverging.find(onCursorSide) ?? diverging[0];
-  }
-
-  throw new Error(`Unknown rail type: ${type}`);
 };
 
 interface ClickEvent {
@@ -382,7 +169,7 @@ const {
   updatePierCandidates,
   updatePointer,
   getPlacementRotation,
-} = useGhostPreview(createRail);
+} = useGhostPreview();
 
 // 列車走行ロジック（composable）
 const trainRunner = useTrainRunner();
@@ -495,17 +282,8 @@ const onPlaneClick = (event: ClickEvent) => {
   const point = pointLike;
   updatePointer(point.x, point.z);
 
-  if (
-    selectedTool.value === "straight" ||
-    selectedTool.value === "curve" ||
-    selectedTool.value === "slope" ||
-    selectedTool.value === "curve-slope-up" ||
-    selectedTool.value === "curve-slope-down" ||
-    selectedTool.value === "switch" ||
-    selectedTool.value === "switch-y" ||
-    selectedTool.value === "switch-double" ||
-    selectedTool.value === "u-turn"
-  ) {
+  const tool = selectedTool.value;
+  if (isRailTool(tool)) {
     if (isRailsLocked.value) {
       store.showNotification(
         "周回線路が完成しています。新しい線路を配置するには「すべてクリア」を実行してください。",
@@ -514,20 +292,14 @@ const onPlaneClick = (event: ClickEvent) => {
       return;
     }
 
-    if (selectedTool.value === "straight" && store.straightPlacement === "insert") {
+    if (tool === "straight" && store.straightPlacement === "insert") {
       insertStraightAt(point.x, point.z);
       return;
     }
 
-    let newRail: Rail;
-    try {
-      newRail = createRail(point.x, point.z, selectedTool.value);
-    } catch (error) {
-      if (error instanceof Error) {
-        store.showNotification(error.message, "warning");
-      } else {
-        store.showNotification("レールを配置できませんでした", "warning");
-      }
+    const newRail = createRail(store, tool, point.x, point.z);
+    if ("error" in newRail) {
+      store.showNotification(newRail.error, "warning");
       return;
     }
 
@@ -536,55 +308,6 @@ const onPlaneClick = (event: ClickEvent) => {
       return;
     }
 
-    // 最初の一本は向き調整（R/Eの事前回転）を尊重
-    if (rails.value.length === 0) {
-      if (newRail.type === "straight" || newRail.type === "slope") {
-        newRail.rotation = [newRail.rotation[0], getPlacementRotation(), newRail.rotation[2]];
-        const [ix, iy, iz] = newRail.position;
-        const len = newRail.type === "straight" ? store.straightLength / 2 : RAIL_SLOPE_RUN / 2;
-        const dirX = Math.cos(-newRail.rotation[1]);
-        const dirZ = Math.sin(-newRail.rotation[1]);
-        const startY = newRail.connections.start[1];
-        const endY = newRail.connections.end[1];
-        if (newRail.type === "straight") {
-          newRail.connections = {
-            start: [ix - dirX * len, iy, iz - dirZ * len],
-            end: [ix + dirX * len, iy, iz + dirZ * len],
-          };
-        } else {
-          newRail.connections = {
-            start: [ix - dirX * len, startY, iz - dirZ * len],
-            end: [ix + dirX * len, endY, iz + dirZ * len],
-          };
-        }
-      } else if (newRail.type === "curve") {
-        const desired = getPlacementRotation();
-        const base = newRail.rotation[1];
-        const leftYaw = base + CURVE_ANGLE;
-        const rightYaw = base - CURVE_ANGLE;
-        const norm = (a: number) => {
-          let d = a;
-          while (d > Math.PI) d -= 2 * Math.PI;
-          while (d < -Math.PI) d += 2 * Math.PI;
-          return d;
-        };
-        const dL = Math.abs(norm(desired - leftYaw));
-        const dR = Math.abs(norm(desired - rightYaw));
-        if ((newRail.direction || "left") === "left") {
-          if (dR < dL) {
-            const pose = { point: newRail.connections.start, theta: base } as Pose;
-            const rerail = makeRightCurve(pose, store.curveRadius);
-            newRail = rerail;
-          }
-        } else {
-          if (dL < dR) {
-            const pose = { point: newRail.connections.start, theta: base } as Pose;
-            const rerail = makeLeftCurve(pose, store.curveRadius);
-            newRail = rerail;
-          }
-        }
-      }
-    }
     saveToHistory();
     rails.value.push(newRail);
     store.isLoopComplete();

@@ -28,14 +28,15 @@
 
 ### Key Components
 
-- `RailPlayGame.vue` — orchestrator, holds `createRail` function
+- `RailPlayGame.vue` — orchestrator, pointer / click handling
 - `RailPlayScene.vue` — 3D scene rendering (0 props, emits events)
 - `BuildPanel.vue` / `RunPanel.vue` / `CustomizePanel.vue` / `HelpDialog.vue` — all 0 props
 
 ### Composables
 
 - `useRailsGeometry()` — pure geometry/placement utilities
-- `useGhostPreview(createRail)` — ghost preview + smart snap (1 param)
+- `createRail(state, tool, x, z)` (`createRail.ts`) — plain function that decides the next rail from the cursor and the state (pass the store as is); returns `{ error }` if it can't be placed. Used by both placement and preview
+- `useGhostPreview()` — ghost preview
 - `useTrackRoute()` — a train's `Route` on the track graph (`store.trackGraph`): move, reverse, place at a point, car poses, occupied rails. No speed or timing
 - `useTrainRunner()` — runs all trains (speed, station stops, spacing between trains), watches `store.trainKey` for reset. `tick(dt)` advances one frame without `requestAnimationFrame` (usable in headless checks)
   - Station stop: consecutive station rails count as one station; the train stops once with its middle at the center of the whole group
@@ -61,10 +62,12 @@
 
 ## Gotchas
 
-### createRail location
+### createRail
 
-- `createRail` lives in `RailPlayGame.vue`, not in a composable
-- Cannot be moved due to circular dependency with `useGhostPreview`
+- Placement (`onPlaneClick`) and preview (`updateGhost`) must use the result of `createRail` as is. Don't adjust the rail afterwards, or the two drift apart
+- It doesn't check the area; `onPlaneClick` does that with `canPlaceRail`
+- First rail: straight / slope are made at yaw 0 and turned around their **center** to `placementYaw`; curves turn to the side closer to `placementYaw`; switches / U-turn start at the cursor heading `placementYaw`
+- Tools that place rails are listed once, in `RAIL_TOOLS` (`types/gameObjects.ts`, `isRailTool`)
 
 ### Undo/Redo constraints
 

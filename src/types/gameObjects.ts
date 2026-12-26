@@ -31,23 +31,24 @@ export type TrainCustomization = {
   wheelColor: string;
 };
 
-export type ToolType =
-  | "none"
-  | "straight"
-  | "curve"
-  | "slope"
-  | "curve-slope-up"
-  | "curve-slope-down"
-  | "tree"
-  | "building"
-  | "pier"
-  | "station"
-  | "crossing"
-  | "switch"
-  | "switch-y"
-  | "switch-double"
-  | "u-turn"
-  | "delete";
+/** レールを置くツール（駅・踏切は、置いてある直線を変えるツールなので含まない） */
+export const RAIL_TOOLS = [
+  "straight",
+  "curve",
+  "slope",
+  "curve-slope-up",
+  "curve-slope-down",
+  "switch",
+  "switch-y",
+  "switch-double",
+  "u-turn",
+] as const;
+
+export type RailTool = (typeof RAIL_TOOLS)[number];
+
+export type ToolType = "none" | RailTool | "tree" | "building" | "pier" | "station" | "crossing" | "delete";
+
+export const isRailTool = (tool: ToolType): tool is RailTool => (RAIL_TOOLS as readonly ToolType[]).includes(tool);
 
 /** Undo/Redo 用スナップショット */
 export interface HistoryState {
