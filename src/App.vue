@@ -1,12 +1,12 @@
 <template>
   <v-app>
     <v-main>
-      <!-- サイドバー表示切替ボタン -->
+      <!-- サイドバー表示切替ボタン（スマホでは、画面の下のつまみで開閉する） -->
       <v-btn class="sidebar-toggle-btn" icon color="primary" @click="sidebarOpen = !sidebarOpen">
         <v-icon>{{ sidebarOpen ? "mdi-close" : "mdi-menu" }}</v-icon>
       </v-btn>
 
-      <RailPlayGame :sidebar-open="sidebarOpen" @closeSidebar="sidebarOpen = false" />
+      <RailPlayGame v-model:sidebar-open="sidebarOpen" />
     </v-main>
   </v-app>
 </template>
@@ -37,5 +37,11 @@ const sidebarOpen = ref(true);
   background: rgba(25, 118, 210, 0.9) !important;
   backdrop-filter: blur(4px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 767.98px) {
+  .sidebar-toggle-btn {
+    display: none;
+  }
 }
 </style>

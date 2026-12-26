@@ -15,9 +15,26 @@
       />
     </div>
 
-    <!-- 前面オーバーレイのサイドバー -->
-    <div v-if="sidebarOpen" class="sidebar-overlay">
-      <v-card class="sidebar-card">
+    <!-- 前面オーバーレイのサイドバー。スマホでは画面の下から引き出すシートになり、閉じてもつまみが残る -->
+    <div
+      v-if="sidebarOpen || isPhone"
+      ref="sidebar"
+      class="sidebar-overlay"
+      :class="{ 'is-closed': !sidebarOpen }"
+      :style="sheetStyle"
+    >
+      <button
+        v-if="isPhone"
+        type="button"
+        class="sheet-handle"
+        :aria-expanded="sidebarOpen"
+        :aria-label="sidebarOpen ? 'メニューを閉じる' : 'メニューを開く'"
+        v-on="handleListeners"
+      >
+        <span class="sheet-grip" />
+        <span v-if="!sidebarOpen" class="sheet-label">メニュー</span>
+      </button>
+      <v-card class="sidebar-card" :inert="isPhone && !sidebarOpen">
         <div class="sidebar-header">
           <div class="panel-row">
             <v-btn
@@ -38,7 +55,7 @@
               ヘルプ
             </v-btn>
             <v-spacer />
-            <v-btn icon variant="text" @click="onRequestClose" :aria-label="'サイドバーを閉じる'">
+            <v-btn v-if="!isPhone" icon variant="text" @click="sidebarOpen = false" :aria-label="'サイドバーを閉じる'">
               <v-icon>mdi-close</v-icon>
             </v-btn>
           </div>
@@ -90,7 +107,8 @@
 </template>
 
 <script setup lang="ts">
-import { watch, onUnmounted, onMounted } from "vue";
+import { computed, watch, onUnmounted, onMounted, useTemplateRef } from "vue";
+import { useDisplay } from "vuetify";
 import { storeToRefs } from "pinia";
 import { useGameStore } from "../stores/game";
 import { isFullStraight, canPlaceRail, generatePierCandidates, findNearestPierCandidate } from "../geometry";
@@ -102,6 +120,7 @@ import { useCameraController } from "../composables/useCameraController";
 import { useUndoRedo } from "../composables/useUndoRedo";
 import { useKeyboardShortcuts } from "../composables/useKeyboardShortcuts";
 import { useSaveLoad } from "../composables/useSaveLoad";
+import { useSheetDrag } from "../composables/useSheetDrag";
 import { BUILDING_COLORS } from "../constants/scenery";
 import { snapToGrid } from "../utils/math";
 import RailPlayScene from "./scene/RailPlayScene.vue";
@@ -113,11 +132,12 @@ import { isRailTool } from "../types/gameObjects";
 import type { GameMode, Vec3 } from "../types/common";
 import HelpDialog from "./panels/HelpDialog.vue";
 
-// Props
-const { sidebarOpen } = defineProps<{ sidebarOpen: boolean }>();
-const emit = defineEmits<{ (e: "closeSidebar"): void }>();
+const sidebarOpen = defineModel<boolean>("sidebarOpen", { required: true });
 
-const onRequestClose = () => emit("closeSidebar");
+// スマホ（下の CSS の max-width: 767.98px と同じ幅）では、つまみで開閉する
+const { width } = useDisplay();
+const isPhone = computed(() => width.value < 768);
+const { sheetStyle, handleListeners } = useSheetDrag(sidebarOpen, useTemplateRef<HTMLElement>("sidebar"));
 
 // ストア
 const store = useGameStore();
@@ -549,22 +569,75 @@ onMounted(() => {
 /* スマホ: 上半分で線路を見ながら置けるよう、画面の下に出す。見出しごとスクロールさせて表示を広く使う */
 @media (max-width: 767.98px) {
   .sidebar-overlay {
+    --sheet-handle-height: 40px;
+    display: flex;
+    flex-direction: column;
     top: auto;
     bottom: 0;
     width: 100%;
-    height: 45dvh;
+    height: calc(45dvh + var(--sheet-handle-height));
+    transition: transform 0.25s ease-out;
+  }
+
+  .sidebar-overlay.is-closed {
+    transform: translateY(calc(100% - var(--sheet-handle-height)));
+  }
+
+  .sheet-handle {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: var(--sheet-handle-height);
+    border: none;
+    border-radius: 16px 16px 0 0;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.15);
+    pointer-events: all;
+    touch-action: none; /* 縦に引いたとき、ページのスクロールや再読み込みにしない */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .sheet-grip {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .sheet-label {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 16px;
   }
 
   .sidebar-card {
     display: block;
-    height: 100%;
-    max-height: 100%;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
     overflow-y: auto;
     background: rgba(255, 255, 255, 0.95);
   }
 
   .sidebar-content {
     overflow: visible;
+  }
+
+  .sidebar-header {
+    padding-top: 4px;
+  }
+}
+
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+  .sidebar-overlay {
+    transition: none;
   }
 }
 
