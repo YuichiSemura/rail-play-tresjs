@@ -24,6 +24,10 @@ export const RAIL_DOUBLE_TRACK_SPACING = RAIL_STRAIGHT_FULL_LENGTH * (60 / 216);
 // 複線外側曲線の半径（通常のカーブと並べると、線路間隔のまま曲がる）
 export const RAIL_DOUBLE_CURVE_RADIUS = RAIL_CURVE_RADIUS + RAIL_DOUBLE_TRACK_SPACING; // ≈ 2.556
 
+// Uターンレールの外形（プラレール R-10 の実測値: 全長 422mm・幅 306mm。複線と同じく直線 216mm = 2 として換算）
+export const RAIL_U_TURN_LENGTH = RAIL_STRAIGHT_FULL_LENGTH * (422 / 216); // ≈ 3.907
+export const RAIL_U_TURN_WIDTH = RAIL_STRAIGHT_FULL_LENGTH * (306 / 216); // ≈ 2.833
+
 // カーブレールの垂直方向の厚み（Extrude depth）
 export const RAIL_HEIGHT = 0.1;
 

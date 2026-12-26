@@ -31,6 +31,12 @@ export type SwitchRail = RailBase & {
  */
 export type SCurveRail = RailBase & { type: "s-curve"; direction: "left" | "right" };
 
+/**
+ * Uターンレール（プラレールの R-10）。複線の片方（start）から入り、しずく形のループを回って、もう片方（end）へ戻る
+ * rotation は start から入る向き、direction はその向きから見て end のある側。position は start と end の中点
+ */
+export type UTurnRail = RailBase & { type: "u-turn"; direction: "left" | "right" };
+
 export type Rail =
   | StraightRail
   | SlopeRail
@@ -39,6 +45,7 @@ export type Rail =
   | StationRail
   | CrossingRail
   | SwitchRail
-  | SCurveRail;
+  | SCurveRail
+  | UTurnRail;
 
 export type { Pose };

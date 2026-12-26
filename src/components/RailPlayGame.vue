@@ -158,6 +158,7 @@ const {
   makeLeftCurveSlope,
   makeRightCurveSlope,
   makeSwitch,
+  makeUTurn,
   isFullStraight,
   railPorts,
   canPlaceSlope,
@@ -202,6 +203,7 @@ const createRail = (
     | "switch"
     | "switch-y"
     | "switch-double"
+    | "u-turn"
 ): Rail => {
   // カーソルに最も近い未接続の端から外向きに延ばす（なければ原点+X）
   let pose: Pose = { point: [0, 0, 0], theta: 0 };
@@ -311,20 +313,10 @@ const createRail = (
 
     const ascending = false;
     return leftSide ? makeLeftCurveSlope(pose, ascending) : makeRightCurveSlope(pose, ascending);
-  } else if (type === "switch" || type === "switch-y" || type === "switch-double") {
+  } else if (type === "switch" || type === "switch-y" || type === "switch-double" || type === "u-turn") {
     if (rails.value.length === 0) {
       pose.theta = getPlacementRotation();
     }
-    // 置き方の候補（分かれる: start を端に置く / 合流する: end か branch を端に置く）
-    const variants =
-      type === "switch"
-        ? (["left", "right"] as const)
-        : type === "switch-double"
-          ? (["double-left", "double-right"] as const)
-          : (["y"] as const);
-    const vias = type === "switch-y" ? (["end", "branch"] as const) : (["end"] as const);
-    const diverging = variants.map((variant) => makeSwitch(pose, variant));
-    const merging = variants.flatMap((variant) => vias.map((via) => makeSwitch(pose, variant, via)));
     // 端以外のポート
     const freePorts = (r: Rail) =>
       railPorts(r).filter((p) => Math.hypot(p.point[0] - pose.point[0], p.point[2] - pose.point[2]) > 1e-6);
@@ -339,8 +331,8 @@ const createRail = (
       const cz = free.reduce((acc, p) => acc + p.point[2], 0) / free.length;
       return sideOf(cx, cz) === cursorLeft;
     };
-    // 合流する候補のうち、ほかの空いている端にもぴったりつながるもの（並んだ2本を1本にまとめる）
-    const closing = merging.filter((r) =>
+    // ほかの空いている端にもぴったりつながるか（並んだ2本の両方につながる）
+    const joinsOpenPort = (r: Rail) =>
       freePorts(r).some((p) =>
         store.openPorts.some(
           (o) =>
@@ -348,8 +340,25 @@ const createRail = (
             Math.abs(o.point[1] - p.point[1]) < 1e-3 &&
             Math.cos(o.heading - p.heading) + 1 < 1e-6
         )
-      )
-    );
+      );
+    // Uターン: 並んだ2本の端が空いていれば両方につなぎ、なければもう片方の出入口をカーソル側に置く
+    if (type === "u-turn") {
+      const turns = (["left", "right"] as const).map((direction) => makeUTurn(pose, direction));
+      const joining = turns.filter(joinsOpenPort);
+      return joining.find(onCursorSide) ?? joining[0] ?? turns.find(onCursorSide) ?? turns[0];
+    }
+    // 置き方の候補（分かれる: start を端に置く / 合流する: end か branch を端に置く）
+    const variants =
+      type === "switch"
+        ? (["left", "right"] as const)
+        : type === "switch-double"
+          ? (["double-left", "double-right"] as const)
+          : (["y"] as const);
+    const vias = type === "switch-y" ? (["end", "branch"] as const) : (["end"] as const);
+    const diverging = variants.map((variant) => makeSwitch(pose, variant));
+    const merging = variants.flatMap((variant) => vias.map((via) => makeSwitch(pose, variant, via)));
+    // 合流する候補のうち、並んだ2本を1本にまとめるもの
+    const closing = merging.filter(joinsOpenPort);
     // 合流する: つながる候補を優先する / 分かれる: カーソルが並んだ2本の間にあれば、つながる候補で合流する
     if (store.switchFacing === "merge") {
       return closing.find(onCursorSide) ?? closing[0] ?? merging.find(onCursorSide) ?? merging[0];
@@ -490,7 +499,8 @@ const onPlaneClick = (event: ClickEvent) => {
     selectedTool.value === "curve-slope-down" ||
     selectedTool.value === "switch" ||
     selectedTool.value === "switch-y" ||
-    selectedTool.value === "switch-double"
+    selectedTool.value === "switch-double" ||
+    selectedTool.value === "u-turn"
   ) {
     if (isRailsLocked.value) {
       store.showNotification(

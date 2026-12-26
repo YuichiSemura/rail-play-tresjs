@@ -42,6 +42,7 @@ export type ToolType =
   | "switch"
   | "switch-y"
   | "switch-double"
+  | "u-turn"
   | "delete";
 
 /** ゲームオブジェクトのRefをまとめた型 */

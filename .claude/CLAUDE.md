@@ -44,8 +44,8 @@
 
 ### Types
 
-- `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing | Switch | SCurve (SCurve is never saved; only `switchPath` makes it)
-- `types/gameObjects.ts` — `ToolType` (15 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
+- `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing | Switch | SCurve | UTurn (SCurve is never saved; only `switchPath` makes it)
+- `types/gameObjects.ts` — `ToolType` (16 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
 - `types/common.ts` — `Vec3`, `GameMode`, `Pose`, `CarPose`
 
 ### Coordinate System
@@ -89,6 +89,9 @@
 - Double track (複線): spacing `RAIL_DOUBLE_TRACK_SPACING` ≈ 0.556 (Plarail's 60mm, with 216mm straight = 2). It is off the 1-unit grid on purpose, so double track is built only from its own parts:
   - 単線・複線 switch (`double-left/right`): one straight long; `branch` ends beside `end`, offset by the spacing, same heading. Its S-curve is two opposite arcs (r ≈ 1.94, ≈ 31° each)
   - 複線外側曲線: a curve with `radius: RAIL_DOUBLE_CURVE_RADIUS` (≈ 2.556); `radius` is omitted for normal curves. The inner track uses a normal curve. Use `curveRadius(rail)` instead of `RAIL_CURVE_RADIUS` for curves
+- Uターンレール (`type: "u-turn"`, Plarail R-10): one flat piece with 2 ports, `RAIL_DOUBLE_TRACK_SPACING` apart and facing the same way; `direction` = side of `end` seen from `start`
+  - Teardrop of three tangent arcs, derived in `useRailsGeometry` from the measured outer size of the real part (422 × 306 mm, `RAIL_U_TURN_LENGTH` / `RAIL_U_TURN_WIDTH`): loop r ≈ 1.22, flares r ≈ 2.56 × 41°, path length ≈ 9.26
+  - Rendering and train share `pathPose(rail, t)` with the S-curve; `canPlaceRail` also samples the bulge
 - Once locked, must clear all to place new rails
 - Stations / crossings are not placed as new rails: the tools convert a full-length straight in place (`store.convertRail`, only `type` changes; same tool again turns it back into a straight). Works after lock too. Targets: `store.convertibleRailIds` (highlighted), `store.hoveredRailId` / `store.ghostConversion` (preview). A floor click picks the nearest ground-level target within 0.6; elevated rails must be hit directly
 - Straight insertion (`store.straightPlacement === "insert"`): `store.planStraightInsertion` cuts the joint nearest the cursor, puts a straight (`store.straightLength`) there and translates the side with fewer rails (plus piers under its ports). Refused if the joint is on a loop (cutting doesn't split the track)

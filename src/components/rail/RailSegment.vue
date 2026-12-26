@@ -135,11 +135,11 @@
       <RailCrossing :position="rail.position" :rotation="rail.rotation" :ghost="ghost" />
     </TresGroup>
 
-    <!-- S-curve（単線・複線ポイントの分岐側。輪郭はワールド座標で作る） -->
-    <TresGroup v-else-if="rail.type === 's-curve'" :key="`s-curve-${rail.id}`">
+    <!-- S-curve（単線・複線ポイントの分岐側）・Uターンレール（輪郭はワールド座標で作る） -->
+    <TresGroup v-else-if="rail.type === 's-curve' || rail.type === 'u-turn'" :key="`path-${rail.id}`">
       <TresMesh
-        v-if="sCurveGeometry"
-        :geometry="sCurveGeometry"
+        v-if="pathGeometry"
+        :geometry="pathGeometry"
         :position="[0, rail.connections.start[1], 0]"
         :rotation="[Math.PI / 2, 0, 0]"
       >
@@ -201,7 +201,7 @@ const onPointerMove = () => {
 };
 
 const store = useGameStore();
-const { switchPath, curveRadius, sCurvePose } = useRailsGeometry();
+const { switchPath, curveRadius, pathPose } = useRailsGeometry();
 
 // 直線レールの長さ（1 / ½ / ¼ 本分）
 const straightLength = computed(() => {
@@ -230,7 +230,7 @@ const switchPaths = computed(() => {
 const curveGeometry = ref<THREE.ExtrudeGeometry | null>(null);
 const slopeGeometry = ref<THREE.BufferGeometry | null>(null);
 const curveSlopeGeometry = ref<THREE.BufferGeometry | null>(null);
-const sCurveGeometry = ref<THREE.ExtrudeGeometry | null>(null);
+const pathGeometry = ref<THREE.ExtrudeGeometry | null>(null);
 
 // より直線的なease-in-out関数（緩やかな曲線）
 const easeInOutQuad = (t: number) => {
@@ -476,19 +476,18 @@ const buildCurveSlopeGeometry = () => {
   curveSlopeGeometry.value = geom;
 };
 
-// S 字: 中心線の左右にレール幅の半分ずつ離した輪郭を、カーブと同じく押し出す（Shape の x, y = ワールドの x, z）
-const buildSCurveGeometry = () => {
-  if (sCurveGeometry.value) {
-    sCurveGeometry.value.dispose();
-    sCurveGeometry.value = null;
+// S 字・Uターン: 中心線の左右にレール幅の半分ずつ離した輪郭を、カーブと同じく押し出す（Shape の x, y = ワールドの x, z）
+const buildPathGeometry = () => {
+  if (pathGeometry.value) {
+    pathGeometry.value.dispose();
+    pathGeometry.value = null;
   }
-  if (props.rail.type !== "s-curve") return;
-  const segments = 32;
-  const pose = { point: props.rail.connections.start, theta: props.rail.rotation[1] };
+  if (props.rail.type !== "s-curve" && props.rail.type !== "u-turn") return;
+  const segments = props.rail.type === "u-turn" ? 96 : 32;
   const left: THREE.Vector2[] = [];
   const right: THREE.Vector2[] = [];
   for (let i = 0; i <= segments; i++) {
-    const { point, theta } = sCurvePose(pose, props.rail.direction, i / segments);
+    const { point, theta } = pathPose(props.rail, i / segments);
     // 左向きの単位ベクトルは (-sin θ, -cos θ)
     const lx = -Math.sin(theta) * (RAIL_THICKNESS / 2);
     const lz = -Math.cos(theta) * (RAIL_THICKNESS / 2);
@@ -498,14 +497,14 @@ const buildSCurveGeometry = () => {
   const shape = new THREE.Shape([...left, ...right.reverse()]);
   const geom = new THREE.ExtrudeGeometry(shape, { depth: RAIL_HEIGHT, bevelEnabled: false });
   geom.translate(0, 0, -RAIL_HEIGHT);
-  sCurveGeometry.value = geom;
+  pathGeometry.value = geom;
 };
 
 onMounted(() => {
   buildCurveGeometry();
   buildSlopeGeometry();
   buildCurveSlopeGeometry();
-  buildSCurveGeometry();
+  buildPathGeometry();
 });
 
 watch(
@@ -514,7 +513,7 @@ watch(
     buildCurveGeometry();
     buildSlopeGeometry();
     buildCurveSlopeGeometry();
-    buildSCurveGeometry();
+    buildPathGeometry();
   },
   { deep: true }
 );

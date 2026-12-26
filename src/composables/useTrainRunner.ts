@@ -37,7 +37,7 @@ type RunStep = RouteStep & { length: number; entry: number; exit: number };
  */
 export function useTrainRunner() {
   const store = useGameStore();
-  const { segmentLength, switchPath, curveRadius, sCurvePose } = useRailsGeometry();
+  const { segmentLength, switchPath, curveRadius, pathPose } = useRailsGeometry();
 
   // Internal state
   const initialPose: CarPose[] = Array.from({ length: CAR_COUNT }, (_, i) => ({
@@ -348,8 +348,8 @@ export function useTrainRunner() {
     }
     // 分岐レールは区間を作るときに直線・カーブ・S 字へ置き換えるので、ここには来ない
     if (r.type === "switch") return getPoseOnRail(switchPath(r, "end"), t);
-    if (r.type === "s-curve") {
-      const { point, theta } = sCurvePose({ point: r.connections.start, theta: r.rotation[1] }, r.direction, t);
+    if (r.type === "s-curve" || r.type === "u-turn") {
+      const { point, theta } = pathPose(r, t);
       // 直線と同じく、進行方向 (cos θ, -sin θ) から yaw を求める
       const yaw = Math.atan2(Math.cos(theta), -Math.sin(theta));
       return { position: [point[0], point[1] + HEIGHT_OFFSET, point[2]], rotation: [0, yaw, 0] };
