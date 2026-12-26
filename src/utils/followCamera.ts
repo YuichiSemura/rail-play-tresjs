@@ -12,8 +12,8 @@ export type FollowState = FollowPose & {
   slip: Vec3;
 };
 
-/** 注視を始めたときのカメラの位置（先頭車両から見て、右・上・後ろ） */
-const INITIAL_OFFSET = { right: 1.9, up: 1.6, back: 1.7 };
+/** 注視を始めたときのカメラの位置（先頭車両から見て、右・上・前。顔が見えるように前から） */
+const INITIAL_OFFSET = { right: 1.5, up: 1.3, front: 2.2 };
 
 // 向きは少し遅れて追う。距離でも追うので、速い列車のカーブでも遅れすぎない
 const TURN_DISTANCE = 1;
@@ -48,7 +48,7 @@ export const nextFollowState = (
 };
 
 export const initialFollowCamera = ({ target, yaw }: FollowPose): Vec3 =>
-  add(target, rotateY([INITIAL_OFFSET.right, INITIAL_OFFSET.up, INITIAL_OFFSET.back], yaw));
+  add(target, rotateY([INITIAL_OFFSET.right, INITIAL_OFFSET.up, -INITIAL_OFFSET.front], yaw));
 
 /** 列車から見たカメラの位置（ユーザーが動かした分も含む）を保ったまま、from から to へ移す */
 export const moveFollowCamera = (camera: Vec3, from: FollowPose, to: FollowPose): Vec3 =>

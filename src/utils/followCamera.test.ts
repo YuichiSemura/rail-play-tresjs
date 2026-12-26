@@ -9,13 +9,13 @@ const start = (lead: Vec3 = [0, 0, 0], yaw = 0) => nextFollowState(null, { lead,
 const expectClose = (a: Vec3, b: Vec3) => expect(distance(a, b)).toBeLessThan(0.01);
 
 describe("車両注視カメラ", () => {
-  it("先頭車両の斜め後ろの上から始まる", () => {
+  it("先頭車両の斜め前の上から始まる", () => {
     // yaw = 0 の列車は -Z へ、yaw = 90° の列車は -X へ進む
     const north = initialFollowCamera(start());
     expect(north[1]).toBeGreaterThan(1);
-    expect(north[2]).toBeGreaterThan(1);
+    expect(north[2]).toBeLessThan(-1);
     const west = initialFollowCamera(start([5, 0, 5], Math.PI / 2));
-    expect(west[0] - 5).toBeGreaterThan(1);
+    expect(west[0] - 5).toBeLessThan(-1);
   });
 
   it.each([0.5, 8])("速さ %f でカーブを走っても、動かした位置との距離を保ち、向きが遅れすぎない", (speed) => {
@@ -35,7 +35,7 @@ describe("車両注視カメラ", () => {
     }
   });
 
-  it("向きを変えたときは、飛ばずに新しい先頭車両の後ろへ回り込む", () => {
+  it("向きを変えたときは、飛ばずに新しい先頭車両の前へ回り込む", () => {
     let state = start();
     let camera = initialFollowCamera(state);
     const lead: Vec3 = [0, 0, 2];
