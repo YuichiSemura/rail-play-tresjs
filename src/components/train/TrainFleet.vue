@@ -34,6 +34,7 @@ const store = useGameStore();
 const INVALID_COLORS = {
   bodyColor: "#FF1744",
   roofColor: "#D50000",
+  stripeColor: "#FF8A80",
   windowColor: "#FF8A80",
   frontWindowColor: "#FF8A80",
   wheelColor: "#D50000",

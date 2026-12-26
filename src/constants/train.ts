@@ -1,4 +1,5 @@
 // 列車描画・移動用の共有定数
+import type { TrainCustomization } from "../types/gameObjects";
 
 export const TRAIN_SCALE = 0.3; // モデルのスケール
 const BASE_HEIGHT_OFFSET = 1.03; // 元モデルの床から中心までの高さ
@@ -19,7 +20,7 @@ export const TRAIN_GAP = 0.3; // 列車どうし（待つ列車と分岐レー�
 export const MAX_TRAINS = 6; // 編成数の上限（描画の重さから）
 export const TRACK_LENGTH_PER_TRAIN = 5; // 1編成あたりに必要な線路の長さ
 
-/** 車両の色のプリセット。列車を足すときは、使っていない色を上から順に使う */
+/** 通勤電車の色のプリセット。列車を足すときは、使っていない色を上から順に使う */
 export const TRAIN_COLOR_PRESETS = [
   {
     key: "default",
@@ -94,3 +95,89 @@ export const TRAIN_COLOR_PRESETS = [
     },
   },
 ] as const;
+
+/** 新幹線の配色のプリセット（上部・帯・下部の3層）。1つ目は、かたちを新幹線に変えたときの色 */
+export const SHINKANSEN_COLOR_PRESETS = [
+  {
+    key: "green-pink",
+    label: "緑×ピンク",
+    button: "#00796B",
+    colors: {
+      bodyColor: "#F4F6F5",
+      roofColor: "#0E9670",
+      stripeColor: "#E5398D",
+      windowColor: "#8FB4CC",
+      frontWindowColor: "#FFF4C2",
+      wheelColor: "#2C2C2C",
+    },
+  },
+  {
+    key: "red-silver",
+    label: "赤×銀",
+    button: "#C62828",
+    colors: {
+      bodyColor: "#F4F6F5",
+      roofColor: "#C4161C",
+      stripeColor: "#AEB6BF",
+      windowColor: "#8FB4CC",
+      frontWindowColor: "#FFF4C2",
+      wheelColor: "#2C2C2C",
+    },
+  },
+  {
+    key: "blue-copper",
+    label: "青×銅",
+    button: "#1565C0",
+    colors: {
+      bodyColor: "#F7F3E8",
+      roofColor: "#2270C4",
+      stripeColor: "#D08A45",
+      windowColor: "#8FB4CC",
+      frontWindowColor: "#FFF4C2",
+      wheelColor: "#2C2C2C",
+    },
+  },
+  {
+    key: "purple-yellow",
+    label: "紫×黄",
+    button: "#6A1B9A",
+    colors: {
+      bodyColor: "#F6F4EE",
+      roofColor: "#8250BE",
+      stripeColor: "#F5B21A",
+      windowColor: "#8FB4CC",
+      frontWindowColor: "#FFF4C2",
+      wheelColor: "#2C2C2C",
+    },
+  },
+  {
+    key: "white-blue",
+    label: "白×青",
+    button: "#546E7A",
+    colors: {
+      bodyColor: "#F5F7F8",
+      roofColor: "#F5F7F8",
+      stripeColor: "#1557B0",
+      windowColor: "#8FB4CC",
+      frontWindowColor: "#FFF4C2",
+      wheelColor: "#2C2C2C",
+    },
+  },
+  {
+    key: "white-red",
+    label: "白×赤",
+    button: "#D32F2F",
+    colors: {
+      bodyColor: "#D0021B",
+      roofColor: "#F8F8F6",
+      stripeColor: "#C9A24B",
+      windowColor: "#8FB4CC",
+      frontWindowColor: "#FFF4C2",
+      wheelColor: "#2C2C2C",
+    },
+  },
+] as const;
+
+/** 列車の一覧で、どの列車かを示す色見本（CSS の background） */
+export const trainSwatch = ({ model, bodyColor, roofColor, stripeColor }: TrainCustomization) =>
+  model === "shinkansen" ? `linear-gradient(${roofColor} 40%, ${stripeColor} 40% 60%, ${bodyColor} 60%)` : bodyColor;

@@ -25,7 +25,10 @@ export type TrainModel = "commuter" | "shinkansen";
 export type TrainCustomization = {
   model: TrainModel;
   bodyColor: string;
+  /** 通勤電車は屋根、新幹線は車体の上部と鼻 */
   roofColor: string;
+  /** 新幹線の帯（通勤電車にはない） */
+  stripeColor?: string;
   windowColor: string;
   frontWindowColor: string;
   wheelColor: string;
