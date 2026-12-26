@@ -1,6 +1,7 @@
 import { useGameStore } from "../stores/game";
 import { useRailsGeometry, type RailPort } from "./useRailsGeometry";
-import { RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
+import { RAIL_DOUBLE_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
+import { TRAIN_COLOR_PRESETS } from "../constants/train";
 import type { Rail, Pose } from "../types/rail";
 import type { GameMode } from "../types/common";
 import type { TreeData, BuildingData, PierData } from "../types/gameObjects";
@@ -18,6 +19,7 @@ export function usePresets() {
     makeStation,
     makeCrossing,
     makeSwitch,
+    makeUTurn,
     railPorts,
     poseFromRailEnd,
     generatePierCandidates,
@@ -284,6 +286,75 @@ export function usePresets() {
     store.gameMode = "run";
   };
 
+  // 複線の両端をUターンで折り返す（ループ）。手前の線は単線・複線ポイントで待避線に分かれ、3線の駅になる。複線の踏切つき。列車2編成
+  const createDoubleTrackPreset = () => {
+    store.saveToHistory();
+    store.rails = [];
+    store.isRailsLocked = false;
+    store.gameMode = "build";
+
+    // Uターンまで含めて原点のまわりに収まる位置から始める
+    let pose: Pose = { point: [-11.3, 0, 1.6], theta: 0 };
+
+    const add = (r: Rail) => {
+      store.rails.push(r);
+      pose = poseFromRailEnd(r);
+    };
+    const portPose = (r: Rail, side: "start" | "branch"): Pose => {
+      const port = railPorts(r).find((p) => p.side === side) as RailPort;
+      return { point: port.point, theta: port.heading };
+    };
+
+    // 手前の線（東へ）。左へ曲がるところは外側なので複線外側曲線
+    add(makeStraight(pose));
+    add(makeCrossing(pose));
+    add(makeStraight(pose));
+    add(makeLeftCurve(pose, RAIL_DOUBLE_CURVE_RADIUS));
+    add(makeStraight(pose));
+    add(makeRightCurve(pose));
+    add(makeStraight(pose));
+    // 待避線（右 = 外側へ分かれ、駅2本の後で戻る）
+    const diverge = makeSwitch(pose, "double-right");
+    add(diverge);
+    add(makeStation(pose));
+    add(makeStation(pose));
+    const mergePose = pose;
+    pose = portPose(diverge, "branch");
+    add(makeStation(pose));
+    add(makeStation(pose));
+    const merge = makeSwitch(mergePose, "double-left", "end");
+    store.rails.push(merge);
+    pose = portPose(merge, "start");
+    add(makeStraight(pose));
+    add(makeUTurn(pose, "left"));
+    // 奥の線（西へ）。手前の線を逆にたどり、手前が内側だったカーブは複線外側曲線にする
+    add(makeStraight(pose));
+    add(makeStraight(pose));
+    add(makeStation(pose));
+    add(makeStation(pose));
+    add(makeStraight(pose));
+    add(makeStraight(pose));
+    add(makeLeftCurve(pose, RAIL_DOUBLE_CURVE_RADIUS));
+    add(makeStraight(pose));
+    add(makeRightCurve(pose));
+    add(makeStraight(pose));
+    add(makeCrossing(pose));
+    add(makeStraight(pose));
+    add(makeUTurn(pose, "left"));
+
+    // 2編成目（色は1編成目と違うもの）
+    if (store.trains.length < 2) {
+      const used = store.trains.map((t) => t.customization.bodyColor);
+      const preset =
+        TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ??
+        TRAIN_COLOR_PRESETS[1];
+      store.addTrain({ ...preset.colors });
+    }
+
+    store.isRailsLocked = true;
+    store.gameMode = "run";
+  };
+
   // JSONファイルからプリセットデータをロード
   const loadCurveSlopePreset = async () => {
     try {
@@ -336,6 +407,7 @@ export function usePresets() {
     createSCurvePreset,
     createSlopeUpDownCurvesPreset,
     createJunctionStationPreset,
+    createDoubleTrackPreset,
     loadCurveSlopePreset,
   };
 }
