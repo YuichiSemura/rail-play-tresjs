@@ -11,10 +11,7 @@ type Motion = { route: Route; speed: number; dwell: number; occupancy: Occupancy
 
 /** 先頭のカメラに渡す、選んでいる列車の姿勢 */
 export type TrainPosePayload = {
-  position: Vec3;
   rotation: Vec3;
-  railType?: string;
-  curveDirection?: string;
   secondCarPosition?: Vec3;
   lookAheadYaw?: number;
   frontCameraPosition?: Vec3;
@@ -301,8 +298,6 @@ export function useTrainRunner() {
     if (!motion || !poses) return;
     const { route } = motion;
     const lead = track.poseAt(route, 0);
-    const currentStep = route.steps[route.index];
-    const currentRail = currentStep.rail;
 
     // 距離ベース先読み: 先頭車両から LOOK_AHEAD_DIST 先の接線方向を取得
     const LOOK_AHEAD_DIST = 1.5;
@@ -311,16 +306,7 @@ export function useTrainRunner() {
     const FRONT_CAMERA_AHEAD = 0.85;
 
     const pose: TrainPosePayload = {
-      position: lead.position,
       rotation: [lead.rotation[0], lead.rotation[1] - Math.PI, lead.rotation[2]],
-      railType: currentRail.type,
-      // 逆向きに通るカーブは、進行方向から見て左右が入れ替わる
-      curveDirection:
-        "direction" in currentRail
-          ? currentStep.reversed !== (currentRail.direction === "left")
-            ? "left"
-            : "right"
-          : undefined,
       secondCarPosition: poses[1]?.position,
       lookAheadYaw: track.poseAt(route, LOOK_AHEAD_DIST).rotation[1] - Math.PI,
       frontCameraPosition: track.poseAt(route, FRONT_CAMERA_AHEAD).position,

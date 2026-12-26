@@ -446,7 +446,6 @@ export function useTrackRoute() {
   return {
     stepsAhead,
     stepsBehind,
-    locate,
     moveRoute,
     reverseRoute,
     makeInitialRoute,
@@ -454,7 +453,6 @@ export function useTrackRoute() {
     resizeRoute,
     remapRoute,
     occupiedRails,
-    getPoseOnStep,
     poseAt,
     carPoses,
     trackSamples,

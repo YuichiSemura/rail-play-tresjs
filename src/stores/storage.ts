@@ -105,11 +105,6 @@ export const useStorageStore = defineStore("storage", {
       return localStorage.getItem(SAVE_KEY) !== null;
     },
 
-    clear() {
-      localStorage.removeItem(SAVE_KEY);
-      this.info = null;
-    },
-
     /**
      * 自動保存を開始します。返された stop() を呼ぶと解除できます。
      * getPayload はリアクティブな参照から保存対象を組み立てて返してください。
@@ -259,17 +254,6 @@ export const useStorageStore = defineStore("storage", {
       const res = this.loadManual2();
       if (res.ok) return this.manualInfo2;
       return null;
-    },
-
-    // 手動保存データ削除
-    clearManual1() {
-      localStorage.removeItem(MANUAL_SAVE_KEY_1);
-      this.manualInfo1 = null;
-    },
-
-    clearManual2() {
-      localStorage.removeItem(MANUAL_SAVE_KEY_2);
-      this.manualInfo2 = null;
     },
   },
 });

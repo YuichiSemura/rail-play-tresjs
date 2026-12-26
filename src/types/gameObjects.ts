@@ -49,14 +49,6 @@ export type ToolType =
   | "u-turn"
   | "delete";
 
-/** ゲームオブジェクトのRefをまとめた型 */
-export interface GameObjects {
-  rails: import("vue").Ref<Rail[]>;
-  trees: import("vue").Ref<TreeData[]>;
-  buildings: import("vue").Ref<BuildingData[]>;
-  piers: import("vue").Ref<PierData[]>;
-}
-
 /** Undo/Redo 用スナップショット */
 export interface HistoryState {
   rails: Rail[];

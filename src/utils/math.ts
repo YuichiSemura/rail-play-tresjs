@@ -1,4 +1,4 @@
-// 数値ユーティリティ（既存コード差し替えは後続タスクで）
+// 数値ユーティリティ
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -19,5 +19,3 @@ export const angleLerp = (current: number, target: number, t: number) => {
   const delta = wrapAngle(target - current);
   return current + delta * t;
 };
-
-export const snapTo = (value: number, step: number) => Math.round(value / step) * step;

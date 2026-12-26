@@ -395,5 +395,3 @@ const rightStripeZs = computed(() => {
 // スケールしても遮断桿の世界高さを維持するためのローカルY位置
 const barrierHeightLocal = (props.poleHeight / 2) * props.scale;
 </script>
-
-<style scoped></style>

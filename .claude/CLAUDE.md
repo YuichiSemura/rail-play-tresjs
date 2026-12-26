@@ -60,12 +60,6 @@
 
 ## Gotchas
 
-### CameraMode type divergence
-
-- `types/common.ts` defines `CameraMode = "orbit" | "front"` (stale, 2 modes)
-- `stores/game.ts` defines `CameraMode = "orbit" | "front" | "follow"` (correct, 3 modes)
-- Always import `CameraMode` from `stores/game.ts`
-
 ### createRail location
 
 - `createRail` lives in `RailPlayGame.vue`, not in a composable
@@ -124,4 +118,3 @@
 ## Known Issues
 
 - Deleted objects may visually remain on canvas (Three.js cleanup issue)
-- `CameraMode` type in `common.ts` is out of sync with `stores/game.ts`

@@ -36,5 +36,3 @@ const {
   ghost?: boolean;
 }>();
 </script>
-
-<style scoped></style>

@@ -1,8 +1,7 @@
 import { ref, watch } from "vue";
-import { useGameStore, type CameraMode } from "../stores/game";
+import { useGameStore } from "../stores/game";
+import { angleLerp, lerp, lerp3 } from "../utils/math";
 import type { TrainPosePayload } from "./useTrainRunner";
-
-export type { CameraMode };
 
 /**
  * カメラ制御composable
@@ -14,7 +13,6 @@ export function useCameraController() {
   // 内部状態（ストアに含めない）
   const frontLookPitch = ref(0);
   const frontLookYaw = ref(0);
-  const isFrontLookActive = ref(false);
 
   // Constants
   const FRONT_HEIGHT = 0.15;
@@ -25,32 +23,12 @@ export function useCameraController() {
   const LOOK_SENSITIVITY_Y = 0.002;
 
   // Helper functions
-  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-  const lerp3 = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [
-    lerp(a[0], b[0], t),
-    lerp(a[1], b[1], t),
-    lerp(a[2], b[2], t),
-  ];
-
-  const angleLerp = (current: number, target: number, t: number) => {
-    let delta = target - current;
-    while (delta > Math.PI) delta -= Math.PI * 2;
-    while (delta < -Math.PI) delta += Math.PI * 2;
-    return current + delta * t;
-  };
   const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
   // Public: front-look controls
-  const startFrontLook = () => {
-    isFrontLookActive.value = true;
-  };
   const updateFrontLook = (dx: number, dy: number) => {
     frontLookYaw.value = clamp(frontLookYaw.value + dx * LOOK_SENSITIVITY_X, -MAX_LOOK, MAX_LOOK);
     frontLookPitch.value = clamp(frontLookPitch.value + dy * LOOK_SENSITIVITY_Y, -MAX_LOOK, MAX_LOOK);
-  };
-  const endFrontLook = () => {
-    isFrontLookActive.value = false;
   };
 
   // Public methods
@@ -133,8 +111,6 @@ export function useCameraController() {
   return {
     toggleCameraMode,
     handleTrainPose,
-    startFrontLook,
     updateFrontLook,
-    endFrontLook,
   };
 }
