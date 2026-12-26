@@ -102,13 +102,15 @@ import { useCameraController } from "../composables/useCameraController";
 import { useUndoRedo } from "../composables/useUndoRedo";
 import { useKeyboardShortcuts } from "../composables/useKeyboardShortcuts";
 import { useSaveLoad } from "../composables/useSaveLoad";
+import { BUILDING_COLORS } from "../constants/scenery";
+import { snapToGrid } from "../utils/math";
 import RailPlayScene from "./scene/RailPlayScene.vue";
 import BuildPanel from "./panels/BuildPanel.vue";
 import RunPanel from "./panels/RunPanel.vue";
 import CustomizePanel from "./panels/CustomizePanel.vue";
 import type { Rail } from "../types/rail";
 import { isRailTool } from "../types/gameObjects";
-import type { GameMode } from "../types/common";
+import type { GameMode, Vec3 } from "../types/common";
 import HelpDialog from "./panels/HelpDialog.vue";
 
 // Props
@@ -127,7 +129,6 @@ const {
   gameMode,
   selectedTool,
   isRailsLocked,
-  isRestoring,
   helpDialog,
   cameraMode,
   snackbar,
@@ -145,11 +146,6 @@ const CLICK_DEBOUNCE_MS = 100;
 
 // カメラ制御（composable）
 const { handleTrainPose, updateFrontLook } = useCameraController();
-
-// 任意のグリッドサイズでスナップ（木/ビル用に 1u を使用）
-const snapToGridSize = (position: number, size: number): number => {
-  return Math.round(position / size) * size;
-};
 
 interface ClickEvent {
   intersections?: Array<{
@@ -184,8 +180,8 @@ const { saveToHistory } = useUndoRedo();
 useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation, flipTrainPlacement: flipPlacement });
 
 const addTreeAt = (x: number, z: number) => {
-  const px = snapToGridSize(x, 1);
-  const pz = snapToGridSize(z, 1);
+  const px = snapToGrid(x);
+  const pz = snapToGrid(z);
   if (!trees.value.some((t) => Math.hypot(t.position[0] - px, t.position[2] - pz) < 0.1)) {
     saveToHistory();
     trees.value.push({ position: [px, 0, pz], rotation: [0, getPlacementRotation(), 0] });
@@ -193,11 +189,10 @@ const addTreeAt = (x: number, z: number) => {
 };
 
 const addBuildingAt = (x: number, z: number) => {
-  const px = snapToGridSize(x, 1);
-  const pz = snapToGridSize(z, 1);
+  const px = snapToGrid(x);
+  const pz = snapToGrid(z);
   if (!buildings.value.some((b) => Math.hypot(b.position[0] - px, b.position[2] - pz) < 0.1)) {
-    const palette = ["#7FB3D5", "#85C1E9", "#5DADE2", "#A9CCE3", "#5499C7"];
-    const color = palette[Math.floor(Math.random() * palette.length)];
+    const color = BUILDING_COLORS[Math.floor(Math.random() * BUILDING_COLORS.length)];
     const height = 1.5 + Math.floor(Math.random() * 3) * 0.6;
     saveToHistory();
     buildings.value.push({ position: [px, 0, pz], height, color, rotation: [0, getPlacementRotation(), 0] });
@@ -206,7 +201,7 @@ const addBuildingAt = (x: number, z: number) => {
 
 const addPierAt = (x: number, z: number) => {
   const candidates = generatePierCandidates(store.correctedRails);
-  const clickPos: [number, number, number] = [x, 0, z];
+  const clickPos: Vec3 = [x, 0, z];
   const nearestCandidate = findNearestPierCandidate(clickPos, candidates);
 
   if (!nearestCandidate) {
@@ -456,7 +451,6 @@ watch([() => store.straightLength, () => store.straightPlacement, () => store.cu
 watch(
   () => rails.value.length,
   () => {
-    if (isRestoring.value) return;
     updateGhost();
     updatePierCandidates();
   },

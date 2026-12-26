@@ -3,7 +3,7 @@ import { CURVE_SEGMENT_ANGLE, RAIL_CURVE_SLOPE_RISE } from "../constants/rail";
 import type { Pose, Vec3 } from "../types/common";
 import type { RailTool } from "../types/gameObjects";
 import type { Rail } from "../types/rail";
-import { wrapAngle } from "../utils/math";
+import { snapToGrid, wrapAngle } from "../utils/math";
 import {
   makeStraight,
   makeSlope,
@@ -32,8 +32,6 @@ export interface RailPlacementState {
 }
 
 const SLOPE_HEIGHT_ERROR = "スロープが地面より下がるか、高さ制限を超えるため配置できません";
-
-const snapToGrid = (position: number): number => Math.round(position);
 
 /** 点が、pose から見て進行方向の左側にあるか（真正面・真後ろは左とみなす） */
 const isOnLeft = (pose: Pose, x: number, z: number): boolean => {

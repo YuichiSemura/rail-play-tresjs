@@ -127,7 +127,7 @@
       <v-btn
         color="secondary"
         :disabled="!store.canRunTrain || store.trainPlacement !== null"
-        @click="toggleCameraMode"
+        @click="store.toggleCameraMode()"
       >
         <v-icon>{{
           store.cameraMode === "orbit" ? "mdi-train" : store.cameraMode === "front" ? "mdi-camera-enhance" : "mdi-orbit"
@@ -150,14 +150,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useGameStore } from "../../stores/game";
-import { useCameraController } from "../../composables/useCameraController";
 import { MAX_CAR_COUNT, MAX_TRAINS, MIN_CAR_COUNT } from "../../constants/train";
 import type { Train, TrainStatus } from "../../types/train";
 
 const emit = defineEmits<{ flipPlacement: [] }>();
 
 const store = useGameStore();
-const { toggleCameraMode } = useCameraController();
 
 const STATUS_TEXT: Record<TrainStatus, string> = {
   stopped: "停止中",

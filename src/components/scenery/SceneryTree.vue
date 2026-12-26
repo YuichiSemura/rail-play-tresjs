@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import type { Vec3 } from "../../types/common";
 defineEmits<{ (e: "click"): void }>();
 const {
   rotation = [0, 0, 0],
@@ -27,9 +28,9 @@ const {
   trunkRadius = 0.08,
   foliageRadius = 0.45,
 } = defineProps<{
-  position: [number, number, number];
-  rotation?: [number, number, number];
-  scale?: [number, number, number];
+  position: Vec3;
+  rotation?: Vec3;
+  scale?: Vec3;
   trunkHeight?: number;
   trunkRadius?: number;
   foliageRadius?: number;

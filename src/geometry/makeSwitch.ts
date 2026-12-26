@@ -1,4 +1,5 @@
 // 分岐レールの生成
+import { uid } from "../utils/id";
 import type { Pose } from "../types/common";
 import type { Rail, SwitchRail } from "../types/rail";
 import { makeSwitchPath, transformRail } from "./makeRail";
@@ -16,7 +17,7 @@ export const makeSwitch = (pose: Pose, variant: SwitchRail["variant"], via: Port
   const end = makeSwitchPath(pose, variant, "end").connections.end;
   const branch = makeSwitchPath(pose, variant, "branch").connections.end;
   const rail: SwitchRail = {
-    id: `switch-${variant}-${Date.now()}-${Math.random()}`,
+    id: uid(`switch-${variant}`),
     type: "switch",
     variant,
     position: start,

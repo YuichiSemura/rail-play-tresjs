@@ -107,9 +107,6 @@ export const railPose = (rail: Rail, t: number): Pose => {
  * - カーブ系: 終端での接線方向を計算
  *   - 右カーブ: 開始角度 - カーブ角度
  *   - 左カーブ: 開始角度 + カーブ角度
- *
- * 【注意】
- * rotation[1] は Three.js の Y軸回転で、数学的な角度と符号が逆のため -rail.rotation[1] を使用
  */
 export const poseFromRailEnd = (rail: Rail): Pose => {
   const end = rail.connections.end;

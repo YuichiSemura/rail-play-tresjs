@@ -86,11 +86,12 @@
 import { computed } from "vue";
 import { CROSSING_POLE_OFFSET, RAIL_STRAIGHT_HALF_LENGTH } from "../../constants/rail";
 import type { TracksideLayout } from "../../geometry";
+import type { Vec3 } from "../../types/common";
 
 const props = withDefaults(
   defineProps<{
-    position: [number, number, number];
-    rotation?: [number, number, number];
+    position: Vec3;
+    rotation?: Vec3;
     ghost?: boolean;
     /** 両側の形（隣に線路があるとき、柱・遮断機をずらす・出さない）。省略すると両側とも標準の位置 */
     layout?: TracksideLayout;

@@ -19,6 +19,7 @@ import { computed } from "vue";
 import * as THREE from "three";
 import { useGameStore } from "../../stores/game";
 import { RAIL_HEIGHT, RAIL_THICKNESS } from "../../constants/rail";
+import type { Vec3 } from "../../types/common";
 
 const JOINT_LENGTH = 0.08;
 const JOINT_HEIGHT = RAIL_HEIGHT + 0.03;
@@ -46,7 +47,7 @@ const joints = computed(() => {
           (port.point[0] + other[0]) / 2,
           (port.point[1] + other[1]) / 2 + RAIL_HEIGHT / 2,
           (port.point[2] + other[2]) / 2,
-        ] as [number, number, number],
+        ] as Vec3,
         heading: port.heading,
       },
     ];

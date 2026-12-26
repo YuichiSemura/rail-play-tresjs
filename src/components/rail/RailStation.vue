@@ -63,13 +63,14 @@ import {
   STATION_PLATFORM_WIDTH,
 } from "../../constants/rail";
 import type { TracksideLayout } from "../../geometry";
+import type { Vec3 } from "../../types/common";
 
 defineEmits<{ (e: "click"): void }>();
 const props = withDefaults(
   defineProps<{
-    position: [number, number, number];
-    rotation?: [number, number, number];
-    scale?: [number, number, number];
+    position: Vec3;
+    rotation?: Vec3;
+    scale?: Vec3;
     ghost?: boolean;
     /** 両側の形（隣に線路がある側はホームを出さない）。省略すると両側ともホームを出す */
     layout?: TracksideLayout;

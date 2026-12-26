@@ -1,7 +1,9 @@
 import { useGameStore } from "../stores/game";
 import { generatePierCandidates } from "../geometry";
 import { createRail } from "./createRail";
+import { snapToGrid } from "../utils/math";
 import { isRailTool } from "../types/gameObjects";
+import type { Vec3 } from "../types/common";
 
 /**
  * ゴーストプレビューcomposable
@@ -11,10 +13,6 @@ export function useGhostPreview() {
   const store = useGameStore();
 
   // Helper functions
-  const snapToGridSize = (position: number, size: number): number => {
-    return Math.round(position / size) * size;
-  };
-
   const clampYawStep = (rad: number) => {
     const twoPi = Math.PI * 2;
     const normalized = ((rad % twoPi) + twoPi) % twoPi; // wrap [0, 2π)
@@ -46,7 +44,7 @@ export function useGhostPreview() {
     store.pierCandidates = candidates.map((candidate) => ({
       position: candidate.position,
       height: Math.max(0.7, candidate.railHeight),
-      rotation: [0, candidate.rotation, 0] as [number, number, number],
+      rotation: [0, candidate.rotation, 0] as Vec3,
     }));
   };
 
@@ -80,8 +78,8 @@ export function useGhostPreview() {
     // 木のゴースト
     if (store.selectedTool === "tree") {
       if (!store.lastPointer) return;
-      const px = snapToGridSize(store.lastPointer.x, 1);
-      const pz = snapToGridSize(store.lastPointer.z, 1);
+      const px = snapToGrid(store.lastPointer.x);
+      const pz = snapToGrid(store.lastPointer.z);
       store.ghostTree = { position: [px, 0, pz], rotation: [0, store.placementYaw, 0] };
       return;
     }
@@ -89,8 +87,8 @@ export function useGhostPreview() {
     // ビルのゴースト（標準色・高さ）
     if (store.selectedTool === "building") {
       if (!store.lastPointer) return;
-      const px = snapToGridSize(store.lastPointer.x, 1);
-      const pz = snapToGridSize(store.lastPointer.z, 1);
+      const px = snapToGrid(store.lastPointer.x);
+      const pz = snapToGrid(store.lastPointer.z);
       store.ghostBuilding = {
         position: [px, 0, pz],
         height: 1.8,
@@ -102,8 +100,8 @@ export function useGhostPreview() {
 
     if (store.selectedTool === "pier") {
       if (!store.lastPointer) return;
-      const px = snapToGridSize(store.lastPointer.x, 1);
-      const pz = snapToGridSize(store.lastPointer.z, 1);
+      const px = snapToGrid(store.lastPointer.x);
+      const pz = snapToGrid(store.lastPointer.z);
       store.ghostPier = { position: [px, 0, pz], height: 0.7, rotation: [0, store.placementYaw, 0] };
       return;
     }
