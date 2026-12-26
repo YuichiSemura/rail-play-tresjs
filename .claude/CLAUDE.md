@@ -35,11 +35,13 @@
 
 - `useRailsGeometry()` — pure geometry/placement utilities
 - `useGhostPreview(createRail)` — ghost preview + smart snap (1 param)
-- `useTrainRunner()` — train physics on the track graph (`store.trackGraph`), watches `store.trainKey` for reset
+- `useTrackRoute()` — a train's `Route` on the track graph (`store.trackGraph`): move, reverse, place at a point, car poses, occupied rails. No speed or timing
+- `useTrainRunner()` — runs all trains (speed, station stops, spacing between trains), watches `store.trainKey` for reset. `tick(dt)` advances one frame without `requestAnimationFrame` (usable in headless checks)
   - Station stop: consecutive station rails count as one station; the train stops once with its middle at the center of the whole group
+- `useTrainPlacement(runner)` — run-mode pointer input: select / lift / place trains. Gets pointer rays from `RailPlayScene` (`scenePointer`), not Tres events
 - `useCameraController()` — camera modes: orbit / front / follow
 - `useUndoRedo()` — save/undo/redo (build mode only, max 50 states)
-- `useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation })` — all key handling. Ctrl / Shift act only when pressed and released alone (any other key, mouse button, drag, wheel or window blur cancels). Ignored in text fields and while a dialog is open
+- `useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation, flipTrainPlacement })` — all key handling. Ctrl / Shift act only when pressed and released alone (any other key, mouse button, drag, wheel or window blur cancels). Ignored in text fields and while a dialog is open
 - `useSaveLoad()` — auto-save (1.5s debounce), manual save (2 slots)
 - `usePresets()` — preset track generators (oval, S-curve, slope, curve-slope, junction station)
 
@@ -47,6 +49,7 @@
 
 - `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing | Switch | SCurve | UTurn (SCurve is never saved; only `switchPath` makes it)
 - `types/gameObjects.ts` — `ToolType` (16 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
+- `types/train.ts` — `Train` (per-train state), `TrainStatus`, `TrainPlacement`, `ScenePointer`
 - `types/common.ts` — `Vec3`, `GameMode`, `Pose`, `CarPose`
 
 ### Coordinate System
@@ -85,7 +88,7 @@
   - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / piers use (same order as `rails`); `store.trackGraph` = ports of corrected rails + `partner` (incl. joint-play joints), used by the train
 - Switches (`type: "switch"`, `variant: "y" | "left" | "right" | "double-left" | "double-right"`): `start` = trunk; `end` = straight (left curve for Y); `branch` = curve (an S-curve for `double-*`). `switchPath(rail, "end" | "branch")` returns the path as a plain straight / curve / S-curve rail (rendering and train use it)
   - Switch setting lives in `store.switchStates` (not saved, not in history); click a switch in run mode to toggle. Entering from `end` / `branch` always merges (spring point)
-  - The train's lead car follows the graph; trailing cars follow the lead's path history (`useTrainRunner`)
+  - `Route.steps` holds every section the train straddles, from its rear end to its front end, so toggling a switch or reversing never tears the train apart. Beyond the front end the current switch setting applies
   - A parallel passing loop made of 片開き switches does not close (siding is 0.343 shorter; too much for joint play); Y switches and 単線・複線 switches close exactly
 - Double track (複線): spacing `RAIL_DOUBLE_TRACK_SPACING` ≈ 0.556 (Plarail's 60mm, with 216mm straight = 2). It is off the 1-unit grid on purpose, so double track is built only from its own parts:
   - 単線・複線 switch (`double-left/right`): one straight long; `branch` ends beside `end`, offset by the spacing, same heading. Its S-curve is two opposite arcs (r ≈ 1.94, ≈ 31° each)
@@ -99,6 +102,11 @@
   - Station: no platform on a side where a track passes through the platform's place (any shape: offset, curve, switch). Tracks on both sides (middle of 3+) → only a sign between the tracks. Clicking converts one rail
   - Crossing: a side facing another crossing at double-track spacing draws nothing (so 2+ tracks look like one crossing); a side facing any other track moves its pole / gate outside that track (and its platform). Clicking converts every exactly aligned track together (`crossingGroup`; stations are left alone)
 - Straight insertion (`store.straightPlacement === "insert"`): `store.planStraightInsertion` cuts the joint nearest the cursor, puts a straight (`store.straightLength`) there and translates the side with fewer rails (plus piers under its ports). Refused if the joint is on a loop (cutting doesn't split the track)
+- Trains: `store.trains` holds low-frequency state per train; speed and `Route` live in non-reactive `motions` in `useTrainRunner`; `store.trainPoses` (shallowRef, replaced each frame) is what is drawn. Only `TrainFleet.vue` should read it in a template. Trains are not saved and not in history
+  - Buttons only set `running` / `reversing`; the runner brakes and then acts. Car 0 is always the lead: reversing swaps the car order, so a train must look the same from both ends (cab windows only at the two ends)
+  - Spacing: each train walks its own path ahead and keeps `TRAIN_GAP`; it is by track connection, so parallel tracks don't interact (rails that merely overlap without being connected aren't detected). A switch is used by one train at a time via `reservations` (first within braking distance wins)
+  - When rails change, routes are remapped by rail id + port side; trains that can't stay are re-placed at a free spot
+  - Build mode stops all trains
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 
 ## Constants Reference
@@ -109,7 +117,7 @@
 - Double-track spacing ≈ 0.556 (60mm in Plarail)
 - Slope: run 4, rise 0.7; curve-slope rise 0.175
 - Max height: 4.2; area limit: ±25 units
-- Train: 3 cars, scale 0.3, speed range 0.1–8.0×
+- Train: 3 cars, scale 0.3, speed range 0.1–8.0×; up to 6 trains, one per 5 units of track
 
 ## Known Issues
 

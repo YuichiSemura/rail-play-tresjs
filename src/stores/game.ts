@@ -1,25 +1,28 @@
-import { ref, computed } from "vue";
+import { ref, computed, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import type { Rail } from "../types/rail";
-import type { GameMode, Vec3 } from "../types/common";
+import type { CarPose, GameMode, Vec3 } from "../types/common";
 import type {
   TreeData,
   BuildingData,
   PierData,
-  TrainCustomization,
   ToolType,
   HistoryState,
 } from "../types/gameObjects";
-import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
+import type { GhostTrain, Train, TrainPlacement } from "../types/train";
+import {
+  CAR_SPACING,
+  CAR_COUNT,
+  HEIGHT_OFFSET,
+  MAX_TRAINS,
+  TRACK_LENGTH_PER_TRAIN,
+  TRAIN_COLOR_PRESETS,
+} from "../constants/train";
+import { uid } from "../utils/id";
 import { useRailsGeometry, type TracksideLayout } from "../composables/useRailsGeometry";
 import { RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
 export type CameraMode = "orbit" | "front" | "follow";
-
-export type CarPose = {
-  position: [number, number, number];
-  rotation: [number, number, number];
-};
 
 const ORBIT_INITIAL_POSITION: [number, number, number] = [15, 8, 15];
 const ORBIT_INITIAL_ROTATION: [number, number, number] = [0, 0, 0];
@@ -29,6 +32,7 @@ const MAX_HISTORY_SIZE = 50;
 // 駅・踏切に変えるレールを、床の上の点から選べる距離
 const CONVERT_REACH = 0.6;
 
+/** 線路がまだないときの、最初の列車の姿勢 */
 const makeInitialCarPoses = (): CarPose[] =>
   Array.from({ length: CAR_COUNT }, (_, i) => ({
     position: [-(i * CAR_SPACING), HEIGHT_OFFSET, 0] as [number, number, number],
@@ -40,7 +44,7 @@ const makeInitialCarPoses = (): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
-  const { analyzeTrack, makeStraight, transformRail, railPorts, canPlaceRail, isFullStraight, crossingGroup, tracksideLayout } =
+  const { analyzeTrack, makeStraight, transformRail, railPorts, canPlaceRail, isFullStraight, crossingGroup, tracksideLayout, segmentLength } =
     useRailsGeometry();
 
   // ============================
@@ -64,19 +68,31 @@ export const useGameStore = defineStore("game", () => {
   // ============================
   // 列車
   // ============================
-  const trainRunning = ref(false);
-  const trainSpeed = ref(1.0);
+  const makeTrain = (number: number, customization: Train["customization"]): Train => ({
+    id: uid("train"),
+    number,
+    customization: { ...customization },
+    speed: 1,
+    running: false,
+    reversing: false,
+    status: "stopped",
+  });
+  const trains = ref<Train[]>([makeTrain(1, TRAIN_COLOR_PRESETS[0].colors)]);
+  /** 操作とカメラの対象の列車 */
+  const selectedTrainId = ref(trains.value[0].id);
+  const selectedTrain = computed(() => trains.value.find((t) => t.id === selectedTrainId.value) ?? trains.value[0]);
+  /** 列車ごとの全車両の姿勢（先頭から順）。毎フレーム丸ごと差し替える。線路に置かれていない列車は入らない */
+  const trainPoses = shallowRef<Record<string, CarPose[]>>({ [trains.value[0].id]: makeInitialCarPoses() });
   const stopAtStations = ref(true);
+  /** 増やすと、すべての列車を置き直す */
   const trainKey = ref(0);
   /** 分岐レールごとに、start から入ったときに進む側（未設定は end）。保存しない */
   const switchStates = ref<Record<string, "end" | "branch">>({});
-  const trainCustomization = ref<TrainCustomization>({
-    bodyColor: "#2E86C1",
-    roofColor: "#1B4F72",
-    windowColor: "#85C1E9",
-    frontWindowColor: "#F7DC6F",
-    wheelColor: "#2C2C2C",
-  });
+  /** 列車を線路に置く操作の途中なら、その内容 */
+  const trainPlacement = ref<TrainPlacement | null>(null);
+  const ghostTrain = shallowRef<GhostTrain | null>(null);
+  /** 停止中の列車を押している（ドラッグで視点が動かないようにする） */
+  const trainGrabbed = ref(false);
 
   // ============================
   // カメラ
@@ -123,11 +139,6 @@ export const useGameStore = defineStore("game", () => {
       rotation: [number, number, number];
     }>
   >([]);
-
-  // ============================
-  // 列車表示
-  // ============================
-  const carTransforms = ref<CarPose[]>(makeInitialCarPoses());
 
   // ============================
   // 通知（旧 useNotification）
@@ -248,6 +259,85 @@ export const useGameStore = defineStore("game", () => {
   // ============================
   const incrementTrainKey = () => {
     trainKey.value++;
+  };
+
+  const cancelTrainPlacement = () => {
+    trainPlacement.value = null;
+    ghostTrain.value = null;
+  };
+
+  const setTrainRunning = (train: Train, running: boolean) => {
+    if (running && trainPlacement.value?.trainId === train.id) cancelTrainPlacement();
+    train.running = running;
+    if (!running) train.reversing = false;
+  };
+  const setAllTrainsRunning = (running: boolean) => {
+    for (const train of trains.value) setTrainRunning(train, running);
+  };
+
+  /** 逆向きにする（走行中なら、止まってから向きを変えて発車する）。止まる前にもう一度呼ぶと取り消す */
+  const toggleReverse = (train: Train) => {
+    train.reversing = !train.reversing;
+  };
+
+  /** 線路の長さで決まる編成数の上限 */
+  const maxTrains = computed(() => {
+    const length = trackAnalysis.value.rails.reduce((sum, r) => sum + segmentLength(r), 0);
+    return Math.max(1, Math.min(MAX_TRAINS, Math.floor(length / TRACK_LENGTH_PER_TRAIN)));
+  });
+
+  /** 停止中の列車を持ち上げる。できなければ理由を知らせて false を返す */
+  const liftTrain = (train: Train): boolean => {
+    if (train.status !== "stopped" || train.running) {
+      showNotification("走っている列車は持ち上げられません。先に「停止」で止めてください", "warning");
+      return false;
+    }
+    selectedTrainId.value = train.id;
+    ghostTrain.value = null;
+    trainPlacement.value = { trainId: train.id, customization: train.customization };
+    return true;
+  };
+
+  /** 列車を足す操作を始める（線路に置くまでは足さない） */
+  const startAddTrain = () => {
+    if (trains.value.length >= maxTrains.value) return;
+    const used = trains.value.map((t) => t.customization.bodyColor);
+    const preset =
+      TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ??
+      TRAIN_COLOR_PRESETS[trains.value.length % TRAIN_COLOR_PRESETS.length];
+    ghostTrain.value = null;
+    trainPlacement.value = { trainId: null, customization: { ...preset.colors } };
+  };
+
+  /** 停止中の列車を1編成足して選ぶ */
+  const addTrain = (customization: Train["customization"]): Train => {
+    let number = 1;
+    while (trains.value.some((t) => t.number === number)) number++;
+    const train = makeTrain(number, customization);
+    trains.value.push(train);
+    selectedTrainId.value = train.id;
+    return train;
+  };
+
+  /** 列車を外す（最後の1編成は残す） */
+  const removeTrain = (id: string) => {
+    if (trains.value.length <= 1) return;
+    if (trainPlacement.value?.trainId === id) cancelTrainPlacement();
+    trains.value = trains.value.filter((t) => t.id !== id);
+    if (selectedTrainId.value === id) selectedTrainId.value = trains.value[0].id;
+  };
+
+  /** 列車を最初の1編成だけに戻す */
+  const resetTrains = () => {
+    cancelTrainPlacement();
+    trains.value = [trains.value[0]];
+    selectedTrainId.value = trains.value[0].id;
+    setAllTrainsRunning(false);
+  };
+
+  /** 線路に置かれていないときの表示に戻す */
+  const resetTrainPoses = () => {
+    trainPoses.value = { [trains.value[0].id]: makeInitialCarPoses() };
   };
 
   const resetGhosts = () => {
@@ -489,15 +579,14 @@ export const useGameStore = defineStore("game", () => {
     // ゲーム制御
     gameMode, selectedTool, isRailsLocked, currentTitle, isRestoring, helpDialog,
     // 列車
-    trainRunning, trainSpeed, stopAtStations, trainKey, trainCustomization, switchStates,
+    trains, selectedTrainId, selectedTrain, trainPoses, stopAtStations, trainKey, switchStates,
+    trainPlacement, ghostTrain, trainGrabbed, maxTrains,
     // カメラ
     cameraMode, cameraPosition, cameraRotation, followTarget,
     // ゴーストプレビュー
     lastPointer, placementYaw, switchFacing, straightLength, straightPlacement, curveRadius,
     hoveredRailId, convertibleRailIds, hoveredConversionIds, ghostConversion, tracksideLayouts,
     ghostRail, ghostMovedRails, ghostTree, ghostBuilding, ghostPier, pierCandidates,
-    // 列車表示
-    carTransforms,
     // 通知
     snackbar, snackbarText, snackbarColor,
     confirmDialog, confirmTitle, confirmMessage,
@@ -510,6 +599,8 @@ export const useGameStore = defineStore("game", () => {
     // セーブ情報
     saveDataInfo,
     // アクション
+    cancelTrainPlacement, setTrainRunning, setAllTrainsRunning, toggleReverse, liftTrain, startAddTrain, addTrain,
+    removeTrain, resetTrains, resetTrainPoses,
     incrementTrainKey, resetGhosts, resetToOrbit,
     correctedRails, trackGraph, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain, canRemoveRail, planStraightInsertion, nearestConvertibleRail, convertRail, toggleSwitch,
   };

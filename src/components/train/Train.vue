@@ -3,56 +3,65 @@
     <TresGroup :rotation="[car.rotation[0], 0, 0]" :scale="[TRAIN_SCALE, TRAIN_SCALE, TRAIN_SCALE]">
       <TresMesh>
         <TresBoxGeometry :args="[0.8, 0.8, 2.2]" />
-        <TresMeshLambertMaterial :color="colors.bodyColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.bodyColor" />
       </TresMesh>
       <TresMesh :position="[0, 0.5, 0]">
         <TresBoxGeometry :args="[0.9, 0.2, 2.3]" />
-        <TresMeshLambertMaterial :color="colors.roofColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.roofColor" />
       </TresMesh>
       <TresMesh :position="[0, 0.2, 1.0]">
         <TresBoxGeometry :args="[0.6, 0.4, 0.05]" />
-        <TresMeshLambertMaterial :color="colors.windowColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
       </TresMesh>
       <TresMesh :position="[0, 0.2, -1.0]">
         <TresBoxGeometry :args="[0.6, 0.4, 0.05]" />
-        <TresMeshLambertMaterial :color="colors.windowColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
       </TresMesh>
       <TresMesh :position="[0.42, 0.2, 0.5]">
         <TresBoxGeometry :args="[0.05, 0.3, 0.4]" />
-        <TresMeshLambertMaterial :color="colors.windowColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
       </TresMesh>
       <TresMesh :position="[0.42, 0.2, -0.5]">
         <TresBoxGeometry :args="[0.05, 0.3, 0.4]" />
-        <TresMeshLambertMaterial :color="colors.windowColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
       </TresMesh>
       <TresMesh :position="[-0.42, 0.2, 0.5]">
         <TresBoxGeometry :args="[0.05, 0.3, 0.4]" />
-        <TresMeshLambertMaterial :color="colors.windowColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
       </TresMesh>
       <TresMesh :position="[-0.42, 0.2, -0.5]">
         <TresBoxGeometry :args="[0.05, 0.3, 0.4]" />
-        <TresMeshLambertMaterial :color="colors.windowColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
       </TresMesh>
-      <!-- Front window (driver's cab) -->
-      <TresMesh :position="[0, 0.2, 1.1]">
+      <!-- 運転席の窓: 両端の車両の外側だけに付け、どちらへ走っても先頭車に見えるようにする -->
+      <TresMesh v-if="i === 0" :position="[0, 0.2, 1.1]">
         <TresBoxGeometry :args="[0.5, 0.3, 0.05]" />
-        <TresMeshLambertMaterial :color="colors.frontWindowColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.frontWindowColor" />
+      </TresMesh>
+      <TresMesh v-if="i === cars.length - 1" :position="[0, 0.2, -1.1]">
+        <TresBoxGeometry :args="[0.5, 0.3, 0.05]" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.frontWindowColor" />
+      </TresMesh>
+      <!-- 進む向きの矢印 -->
+      <TresMesh v-if="i === 0 && arrowColor" :position="[0, 1.5, 0]" :rotation="[Math.PI / 2, 0, 0]">
+        <TresConeGeometry :args="[0.4, 1.2, 16]" />
+        <TresMeshBasicMaterial :color="arrowColor" />
       </TresMesh>
       <TresMesh :position="[0.5, -0.5, 0.8]" :rotation="[0, 0, Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
-        <TresMeshLambertMaterial :color="colors.wheelColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
       <TresMesh :position="[-0.5, -0.5, 0.8]" :rotation="[0, 0, -Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
-        <TresMeshLambertMaterial :color="colors.wheelColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
       <TresMesh :position="[0.5, -0.5, -0.8]" :rotation="[0, 0, Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
-        <TresMeshLambertMaterial :color="colors.wheelColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
       <TresMesh :position="[-0.5, -0.5, -0.8]" :rotation="[0, 0, -Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
-        <TresMeshLambertMaterial :color="colors.wheelColor" />
+        <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
     </TresGroup>
   </TresGroup>
@@ -61,27 +70,18 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { TRAIN_SCALE } from "../../constants/train";
+import type { CarPose } from "../../types/common";
+import type { TrainCustomization } from "../../types/gameObjects";
 
-interface TrainCustomization {
-  bodyColor: string;
-  roofColor: string;
-  windowColor: string;
-  frontWindowColor: string;
-  wheelColor: string;
-}
-
-const props = defineProps<{
-  cars: Array<{ position: [number, number, number]; rotation: [number, number, number] }>;
-  customization?: TrainCustomization;
+const { cars, colors, ghost = false } = defineProps<{
+  /** 先頭から順の、全車両の姿勢 */
+  cars: CarPose[];
+  colors: TrainCustomization;
+  /** 半透明にする */
+  ghost?: boolean;
+  /** 先頭車両の上に出す、進む向きの矢印の色（省略すると出さない） */
+  arrowColor?: string;
 }>();
 
-const defaultCustomization: TrainCustomization = {
-  bodyColor: "#2E86C1",
-  roofColor: "#1B4F72",
-  windowColor: "#85C1E9",
-  frontWindowColor: "#F7DC6F", // 運転席窓は黄色っぽく
-  wheelColor: "#2C2C2C",
-};
-
-const colors = computed(() => props.customization || defaultCustomization);
+const material = computed(() => ({ transparent: ghost, opacity: ghost ? 0.45 : 1 }));
 </script>
