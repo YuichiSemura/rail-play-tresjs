@@ -61,6 +61,32 @@ describe("プリセット", () => {
     expect(store.isRailsLocked).toBe(true);
     expect(store.rails.every((r) => g.canPlaceRail(r))).toBe(true);
   });
+
+  it.each(names)("%s は、先に置いた木・ビル・橋脚も置き換え、元に戻すと戻る", async (name) => {
+    store.trees = [{ position: [20, 0, 20] }];
+    store.buildings = [{ position: [21, 0, 20] }];
+    store.piers = [{ position: [22, 0, 20] }];
+    await usePresets()[name]();
+    expect(store.gameMode).toBe("run");
+    for (const item of [...store.trees, ...store.buildings, ...store.piers]) expect(item.position[2]).not.toBe(20);
+
+    store.gameMode = "build";
+    useUndoRedo().handleUndo();
+    expect(store.rails).toHaveLength(0);
+    expect(store.trees).toEqual([{ position: [20, 0, 20] }]);
+    expect(store.buildings).toEqual([{ position: [21, 0, 20] }]);
+    expect(store.piers).toEqual([{ position: [22, 0, 20] }]);
+  });
+
+  it("曲線スロープを編集してから読み込み直しても、元の線路になる", async () => {
+    const { loadCurveSlopePreset } = usePresets();
+    await loadCurveSlopePreset();
+    const count = store.rails.length;
+    store.rails.splice(0, 1);
+    store.rails = [];
+    await loadCurveSlopePreset();
+    expect(store.rails).toHaveLength(count);
+  });
 });
 
 describe("レールの削除", () => {
