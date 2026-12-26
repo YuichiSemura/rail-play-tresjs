@@ -6,6 +6,12 @@ export type TreeData = {
   rotation?: Vec3;
 };
 
+/** 街灯 */
+export type LampData = {
+  position: Vec3;
+  rotation?: Vec3;
+};
+
 /** ビルの種類 */
 export type BuildingKind = "office" | "apartment" | "shop" | "tower";
 
@@ -57,7 +63,7 @@ export const RAIL_TOOLS = [
 
 export type RailTool = (typeof RAIL_TOOLS)[number];
 
-export type ToolType = "none" | RailTool | "tree" | "building" | "pier" | "station" | "crossing" | "delete";
+export type ToolType = "none" | RailTool | "tree" | "building" | "lamp" | "pier" | "station" | "crossing" | "delete";
 
 export const isRailTool = (tool: ToolType): tool is RailTool => (RAIL_TOOLS as readonly ToolType[]).includes(tool);
 
@@ -66,6 +72,7 @@ export interface HistoryState {
   rails: Rail[];
   trees: TreeData[];
   buildings: BuildingData[];
+  lamps: LampData[];
   piers: PierData[];
   gameMode: GameMode;
   isRailsLocked: boolean;

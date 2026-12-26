@@ -62,13 +62,15 @@ describe("プリセット", () => {
     expect(store.rails.every((r) => g.canPlaceRail(r))).toBe(true);
   });
 
-  it.each(names)("%s は、先に置いた木・ビル・橋脚も置き換え、元に戻すと戻る", async (name) => {
+  it.each(names)("%s は、先に置いた木・ビル・橋脚・街灯も置き換え、元に戻すと戻る", async (name) => {
     store.trees = [{ position: [20, 0, 20] }];
     store.buildings = [{ position: [21, 0, 20] }];
     store.piers = [{ position: [22, 0, 20] }];
+    store.lamps = [{ position: [23, 0, 20] }];
     await usePresets()[name]();
     expect(store.gameMode).toBe("run");
-    for (const item of [...store.trees, ...store.buildings, ...store.piers]) expect(item.position[2]).not.toBe(20);
+    for (const item of [...store.trees, ...store.buildings, ...store.lamps, ...store.piers])
+      expect(item.position[2]).not.toBe(20);
 
     store.gameMode = "build";
     useUndoRedo().handleUndo();
@@ -76,6 +78,7 @@ describe("プリセット", () => {
     expect(store.trees).toEqual([{ position: [20, 0, 20] }]);
     expect(store.buildings).toEqual([{ position: [21, 0, 20] }]);
     expect(store.piers).toEqual([{ position: [22, 0, 20] }]);
+    expect(store.lamps).toEqual([{ position: [23, 0, 20] }]);
   });
 
   it("曲線スロープを編集してから読み込み直しても、元の線路になる", async () => {

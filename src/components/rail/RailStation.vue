@@ -14,13 +14,45 @@
         <!-- ホーム -->
         <TresMesh :position="[0, PLATFORM_HEIGHT / 2, 0]">
           <TresBoxGeometry :args="[STATION_PLATFORM_WIDTH, PLATFORM_HEIGHT, RAIL_LENGTH]" />
-          <TresMeshLambertMaterial :color="PLATFORM_COLOR" :transparent="ghost" :opacity="ghost ? 0.25 : 1" />
+          <TresMeshLambertMaterial
+            :color="PLATFORM_COLOR"
+            :emissive="LIGHT_COLOR"
+            :emissive-intensity="lights.platform"
+            :transparent="ghost"
+            :opacity="ghost ? 0.25 : 1"
+          />
         </TresMesh>
 
         <!-- ベンチ -->
         <TresMesh :position="[0, PLATFORM_HEIGHT + BENCH_HEIGHT / 2, -RAIL_LENGTH / 4]" :rotation="[0, Math.PI / 2, 0]">
           <TresBoxGeometry :args="[BENCH_WIDTH, BENCH_HEIGHT, BENCH_DEPTH]" />
           <TresMeshLambertMaterial :color="BENCH_COLOR" :transparent="ghost" :opacity="ghost ? 0.25 : 1" />
+        </TresMesh>
+
+        <!-- 屋根（ベンチの側）と、その支柱・照明 -->
+        <TresMesh :position="[0, ROOF_TOP - ROOF_THICKNESS / 2, ROOF_CENTER]">
+          <TresBoxGeometry :args="[ROOF_WIDTH, ROOF_THICKNESS, ROOF_LENGTH]" />
+          <TresMeshLambertMaterial :color="ROOF_COLOR" :transparent="ghost" :opacity="ghost ? 0.25 : 1" />
+        </TresMesh>
+        <TresMesh
+          v-for="dz in [-ROOF_LENGTH / 3, ROOF_LENGTH / 3]"
+          :key="`roof-pole-${dz}`"
+          :position="[0, (PLATFORM_HEIGHT + ROOF_TOP - ROOF_THICKNESS) / 2, ROOF_CENTER + dz]"
+        >
+          <TresCylinderGeometry
+            :args="[SIGN_POLE_RADIUS, SIGN_POLE_RADIUS, ROOF_TOP - ROOF_THICKNESS - PLATFORM_HEIGHT]"
+          />
+          <TresMeshLambertMaterial :color="SIGN_POLE_COLOR" :transparent="ghost" :opacity="ghost ? 0.25 : 1" />
+        </TresMesh>
+        <TresMesh :position="[0, ROOF_TOP - ROOF_THICKNESS - 0.008, ROOF_CENTER]">
+          <TresBoxGeometry :args="[0.05, 0.016, ROOF_LENGTH * 0.85]" />
+          <TresMeshLambertMaterial
+            color="#F5F5F0"
+            :emissive="LIGHT_COLOR"
+            :emissive-intensity="lights.lamp"
+            :transparent="ghost"
+            :opacity="ghost ? 0.25 : 1"
+          />
         </TresMesh>
 
         <!-- 看板（支柱） -->
@@ -35,7 +67,13 @@
           :rotation="[0, Math.PI / 2, 0]"
         >
           <TresBoxGeometry :args="[SIGN_WIDTH, SIGN_HEIGHT, SIGN_DEPTH]" />
-          <TresMeshLambertMaterial :color="SIGN_COLOR" :transparent="ghost" :opacity="ghost ? 0.25 : 1" />
+          <TresMeshLambertMaterial
+            :color="SIGN_COLOR"
+            :emissive="SIGN_COLOR"
+            :emissive-intensity="lights.sign"
+            :transparent="ghost"
+            :opacity="ghost ? 0.25 : 1"
+          />
         </TresMesh>
       </TresGroup>
 
@@ -47,7 +85,13 @@
         </TresMesh>
         <TresMesh :position="[0, SIGN_TOP - SIGN_HEIGHT / 2, 0]" :rotation="[0, Math.PI / 2, 0]">
           <TresBoxGeometry :args="[SIGN_WIDTH, SIGN_HEIGHT, SIGN_DEPTH]" />
-          <TresMeshLambertMaterial :color="SIGN_COLOR" :transparent="ghost" :opacity="ghost ? 0.25 : 1" />
+          <TresMeshLambertMaterial
+            :color="SIGN_COLOR"
+            :emissive="SIGN_COLOR"
+            :emissive-intensity="lights.sign"
+            :transparent="ghost"
+            :opacity="ghost ? 0.25 : 1"
+          />
         </TresMesh>
       </TresGroup>
     </TresGroup>
@@ -62,6 +106,8 @@ import {
   STATION_PLATFORM_OFFSET,
   STATION_PLATFORM_WIDTH,
 } from "../../constants/rail";
+import { STATION_LIGHTS } from "../../constants/timeOfDay";
+import { useGameStore } from "../../stores/game";
 import type { TracksideLayout } from "../../geometry";
 import type { Vec3 } from "../../types/common";
 
@@ -84,6 +130,9 @@ const platformXs = computed(() => {
   return [...(plusZ ? [-STATION_PLATFORM_OFFSET] : []), ...(minusZ ? [STATION_PLATFORM_OFFSET] : [])];
 });
 
+const store = useGameStore();
+const lights = computed(() => STATION_LIGHTS[store.sceneTime]);
+
 // 線路部分の定数（他のレールと統一）
 const RAIL_LENGTH = RAIL_STRAIGHT_FULL_LENGTH; // 通常の線路と同じ長さ
 
@@ -96,6 +145,15 @@ const BENCH_WIDTH = 0.24;
 const BENCH_HEIGHT = 0.05;
 const BENCH_DEPTH = 0.05;
 const BENCH_COLOR = "#8b4513"; // 茶色
+
+// 屋根の定数。0.5 以上高い線路は駅の上を通れるので（trackside.ts）、それより低くする。列車の幅にはかからない
+const ROOF_TOP = 0.48;
+const ROOF_THICKNESS = 0.03;
+const ROOF_WIDTH = 0.36;
+const ROOF_LENGTH = 1.1;
+const ROOF_CENTER = -0.4;
+const ROOF_COLOR = "#4F8A83";
+const LIGHT_COLOR = "#FFE3B0";
 
 // 看板の定数
 const SIGN_POLE_HEIGHT = 0.3;

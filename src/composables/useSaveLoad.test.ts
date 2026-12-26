@@ -59,13 +59,14 @@ describe("自動保存", () => {
     store.trees = [{ position: [3, 0, 3] }];
     store.buildings = [{ position: [5, 0, 5], height: 1.8 }];
     store.piers = [{ position: [1, 0, 1] }];
+    store.lamps = [{ position: [2, 0, 2], rotation: [0, Math.PI, 0] }];
     await waitAutoSave();
     const saved = JSON.parse(JSON.stringify(store.getCurrentState()));
 
     const reopened = openPage().store;
     expect(reopened.getCurrentState()).toEqual(saved);
     expect(reopened.currentTitle).toBe("山手線");
-    expect(reopened.snackbarText).toBe("ゲームデータを復元しました（5個のオブジェクト）");
+    expect(reopened.snackbarText).toBe("ゲームデータを復元しました（6個のオブジェクト）");
   });
 
   it("保存すると、画面に出す情報も更新される", async () => {
@@ -99,6 +100,16 @@ describe("自動保存", () => {
     expect(store.snackbarColor).toBe("warning");
     expect(store.snackbarText).toBe("保存データの読み込みに失敗しました");
     expect(error).toHaveBeenCalled();
+  });
+
+  it("街灯ができる前のデータも開け、確認画面と自動保存も動く", async () => {
+    data.set(AUTO_KEY, JSON.stringify({ version: "1.0.0", timestamp: 1, rails: [], trees: [{ position: [3, 0, 3] }] }));
+    const { store, storage } = openPage();
+    expect(store.trees).toHaveLength(1);
+    expect(store.lamps).toEqual([]);
+    store.lamps.push({ position: [1, 0, 1] });
+    await waitAutoSave();
+    expect(storage.infos.auto).toMatchObject({ treesCount: 1, lampsCount: 1 });
   });
 
   it("完成しているのにロックされていないデータは、ロックして運転モードで開く", () => {
@@ -175,7 +186,7 @@ describe.each([1, 2] as const)("手動保存 %i", (slot) => {
     expect(store.confirmTitle).toBe(`保存${slot}への保存確認`);
     const saving =
       `現在のデータを保存${slot}に保存しますか？<br><br><strong>保存予定のデータ:</strong><br>` +
-      '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・橋脚: 0本<br>';
+      '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・橋脚: 0本<br>';
     expect(store.confirmMessage).toBe(saving);
     store.executeConfirmAction();
     expect(store.snackbarText).toBe(`ゲームデータを保存${slot}に保存しました`);
@@ -183,16 +194,16 @@ describe.each([1, 2] as const)("手動保存 %i", (slot) => {
     save(page);
     expect(store.confirmMessage).toBe(
       `${saving}<br><strong>既存の保存${slot}データ（上書きされます）:</strong><br>` +
-        `・保存日時: ${savedAt}<br>・タイトル: "中央線"<br>・線路: 2本、木: 1本、ビル: 0本、橋脚: 0本`,
+        `・保存日時: ${savedAt}<br>・タイトル: "中央線"<br>・線路: 2本、木: 1本、ビル: 0本、街灯: 0本、橋脚: 0本`,
     );
 
     load(page);
     expect(store.confirmTitle).toBe(`保存${slot}データの復元確認`);
     expect(store.confirmMessage).toBe(
       `保存${slot}データを復元しますか？<br><br><strong>復元予定のデータ:</strong><br>・保存日時: ${savedAt}<br>` +
-        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・橋脚: 0本<br>' +
+        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・橋脚: 0本<br>' +
         "<br><strong>現在のデータ（破棄されます）:</strong><br>" +
-        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・橋脚: 0本',
+        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・橋脚: 0本',
     );
     store.executeConfirmAction();
     expect(store.snackbarText).toBe(`保存${slot}データを復元しました（3個のオブジェクト）`);

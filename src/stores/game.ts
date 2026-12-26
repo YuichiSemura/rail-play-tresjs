@@ -2,7 +2,15 @@ import { ref, computed, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import type { Rail } from "../types/rail";
 import type { CarPose, GameMode, TimeOfDay, Vec3 } from "../types/common";
-import type { TreeData, BuildingData, BuildingKind, PierData, ToolType, HistoryState } from "../types/gameObjects";
+import type {
+  TreeData,
+  BuildingData,
+  BuildingKind,
+  LampData,
+  PierData,
+  ToolType,
+  HistoryState,
+} from "../types/gameObjects";
 import type { GhostTrain, Train, TrainPlacement } from "../types/train";
 import {
   CAR_SPACING,
@@ -59,6 +67,7 @@ export const useGameStore = defineStore("game", () => {
   const rails = ref<Rail[]>([]);
   const trees = ref<TreeData[]>([]);
   const buildings = ref<BuildingData[]>([]);
+  const lamps = ref<LampData[]>([]);
   const piers = ref<PierData[]>([]);
 
   // ============================
@@ -143,6 +152,7 @@ export const useGameStore = defineStore("game", () => {
   const rollNextBuilding = () => {
     nextBuilding.value = pickBuilding(buildingChoice.value);
   };
+  const ghostLamp = ref<LampData | null>(null);
   const ghostPier = ref<{
     position: Vec3;
     height?: number;
@@ -235,6 +245,7 @@ export const useGameStore = defineStore("game", () => {
     rails: rails.value,
     trees: trees.value,
     buildings: buildings.value,
+    lamps: lamps.value,
     piers: piers.value,
     gameMode: gameMode.value,
     isRailsLocked: isRailsLocked.value,
@@ -251,6 +262,7 @@ export const useGameStore = defineStore("game", () => {
     rails.value = historyState.rails;
     trees.value = historyState.trees;
     buildings.value = historyState.buildings;
+    lamps.value = historyState.lamps;
     piers.value = historyState.piers;
     gameMode.value = historyState.gameMode;
     isRailsLocked.value = historyState.isRailsLocked;
@@ -349,6 +361,7 @@ export const useGameStore = defineStore("game", () => {
     ghostMovedRails.value = [];
     ghostTree.value = null;
     ghostBuilding.value = null;
+    ghostLamp.value = null;
     ghostPier.value = null;
     pierCandidates.value = [];
     lastPointer.value = null;
@@ -519,6 +532,7 @@ export const useGameStore = defineStore("game", () => {
     rails,
     trees,
     buildings,
+    lamps,
     piers,
     // ゲーム制御
     gameMode,
@@ -565,6 +579,7 @@ export const useGameStore = defineStore("game", () => {
     closedRailIds,
     ghostTree,
     ghostBuilding,
+    ghostLamp,
     buildingChoice,
     nextBuilding,
     rollNextBuilding,

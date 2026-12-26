@@ -129,6 +129,15 @@
         @click="onBuildingClick(i)"
       />
 
+      <!-- Street lamps -->
+      <SceneryLamp
+        v-for="(l, i) in lamps"
+        :key="`lamp-${i}-${l.position[0]}-${l.position[2]}`"
+        :position="l.position"
+        :rotation="l.rotation"
+        @click="onLampClick(i)"
+      />
+
       <!-- Piers -->
       <SceneryPier
         v-for="(p, i) in piers"
@@ -171,6 +180,8 @@
         :ghost="true"
       />
 
+      <SceneryLamp v-if="ghostLamp" :position="ghostLamp.position" :rotation="ghostLamp.rotation" :ghost="true" />
+
       <!-- Ghost pier preview -->
       <SceneryPier
         v-if="ghostPier"
@@ -208,6 +219,7 @@ import StationLevers from "../rail/StationLevers.vue";
 import TrainFleet from "../train/TrainFleet.vue";
 import SceneryTree from "../scenery/SceneryTree.vue";
 import SceneryBuilding from "../scenery/SceneryBuilding.vue";
+import SceneryLamp from "../scenery/SceneryLamp.vue";
 import SceneryPier from "../scenery/SceneryPier.vue";
 import { useGameStore } from "../../stores/game";
 import { type FollowPose, initialFollowCamera, moveFollowCamera } from "../../utils/followCamera";
@@ -232,6 +244,7 @@ const {
   correctedRails,
   trees,
   buildings,
+  lamps,
   piers,
   trainPlacement,
   trainGrabbed,
@@ -241,6 +254,7 @@ const {
   ghostConversion,
   ghostTree,
   ghostBuilding,
+  ghostLamp,
   ghostPier,
   pierCandidates,
 } = storeToRefs(store);
@@ -260,6 +274,7 @@ const emit = defineEmits<{
   railPointerMove: [rail: Rail];
   treeClick: [index: number];
   buildingClick: [index: number];
+  lampClick: [index: number];
   pierClick: [index: number];
   frontLookMove: [dx: number, dy: number];
   scenePointer: [event: ScenePointer];
@@ -380,6 +395,10 @@ const restrictCameraTarget = ({ target, object: camera }: { target: Vector3; obj
 
 const onBuildingClick = (index: number) => {
   emit("buildingClick", index);
+};
+
+const onLampClick = (index: number) => {
+  emit("lampClick", index);
 };
 
 const onPierClick = (index: number) => {

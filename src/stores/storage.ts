@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { watch } from "vue";
 import type { Rail } from "../types/rail";
 import type { Vec3, GameMode } from "../types/common";
-import type { BuildingData } from "../types/gameObjects";
+import type { BuildingData, LampData } from "../types/gameObjects";
 
 export type SaveData = {
   version: string;
@@ -11,6 +11,7 @@ export type SaveData = {
   rails: Rail[];
   trees: Array<{ position: Vec3; rotation?: Vec3 }>;
   buildings: BuildingData[];
+  lamps: LampData[];
   piers: Array<{ position: Vec3; height?: number; rotation?: Vec3 }>;
   gameMode?: GameMode;
   isRailsLocked?: boolean;
@@ -31,6 +32,7 @@ export type SaveInfo = {
   railsCount: number;
   treesCount: number;
   buildingsCount: number;
+  lampsCount: number;
   piersCount: number;
 };
 
@@ -53,9 +55,9 @@ const SLOTS: Record<SaveSlot, { key: string; saveTarget: string; dataName: strin
   },
 };
 
-/** 線路・木・ビル・橋脚の合計 */
-export const countObjects = (data: Pick<SaveData, "rails" | "trees" | "buildings" | "piers">) =>
-  data.rails.length + data.trees.length + data.buildings.length + data.piers.length;
+/** 線路・木・ビル・街灯・橋脚の合計 */
+export const countObjects = (data: Pick<SaveData, "rails" | "trees" | "buildings" | "lamps" | "piers">) =>
+  data.rails.length + data.trees.length + data.buildings.length + data.lamps.length + data.piers.length;
 
 const toSaveInfo = (data: SaveData): SaveInfo => ({
   timestamp: data.timestamp,
@@ -64,6 +66,7 @@ const toSaveInfo = (data: SaveData): SaveInfo => ({
   railsCount: data.rails?.length ?? 0,
   treesCount: data.trees?.length ?? 0,
   buildingsCount: data.buildings?.length ?? 0,
+  lampsCount: data.lamps?.length ?? 0,
   piersCount: data.piers?.length ?? 0,
 });
 
