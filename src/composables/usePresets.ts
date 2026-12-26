@@ -1,7 +1,7 @@
 import { useGameStore } from "../stores/game";
 import { useRailsGeometry, type RailPort } from "./useRailsGeometry";
 import { RAIL_DOUBLE_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
-import { TRAIN_COLOR_PRESETS } from "../constants/train";
+import { DEFAULT_CAR_COUNT, TRAIN_COLOR_PRESETS } from "../constants/train";
 import type { Rail, Pose } from "../types/rail";
 import type { GameMode } from "../types/common";
 import type { TreeData, BuildingData, PierData } from "../types/gameObjects";
@@ -348,7 +348,7 @@ export function usePresets() {
       const preset =
         TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ??
         TRAIN_COLOR_PRESETS[1];
-      store.addTrain({ ...preset.colors });
+      store.addTrain({ ...preset.colors }, DEFAULT_CAR_COUNT);
     }
 
     store.isRailsLocked = true;
