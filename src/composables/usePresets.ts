@@ -360,7 +360,7 @@ export function usePresets() {
     if (store.trains.length < 2) {
       const used = store.trains.map((t) => t.customization.bodyColor);
       const preset = TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ?? TRAIN_COLOR_PRESETS[1];
-      store.addTrain({ ...preset.colors }, DEFAULT_CAR_COUNT);
+      store.addTrain({ model: "commuter", ...preset.colors }, DEFAULT_CAR_COUNT);
     }
 
     store.isRailsLocked = true;
