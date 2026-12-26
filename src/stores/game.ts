@@ -11,7 +11,7 @@ import type {
   HistoryState,
 } from "../types/gameObjects";
 import { CAR_SPACING, CAR_COUNT, HEIGHT_OFFSET } from "../constants/train";
-import { useRailsGeometry } from "../composables/useRailsGeometry";
+import { useRailsGeometry, type TracksideLayout } from "../composables/useRailsGeometry";
 import { RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
 export type CameraMode = "orbit" | "front" | "follow";
@@ -40,7 +40,8 @@ const makeInitialCarPoses = (): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
-  const { analyzeTrack, makeStraight, transformRail, railPorts, canPlaceRail, isFullStraight } = useRailsGeometry();
+  const { analyzeTrack, makeStraight, transformRail, railPorts, canPlaceRail, isFullStraight, crossingGroup, tracksideLayout } =
+    useRailsGeometry();
 
   // ============================
   // ゲームオブジェクト
@@ -425,18 +426,56 @@ export const useGameStore = defineStore("game", () => {
     return nearest;
   };
 
-  /** 駅・踏切に変えたときのプレビュー（すでに同じ種類なら、直線に戻るので出さない） */
-  const ghostConversion = computed(() => {
-    const rail = convertibleRails.value.find((r) => r.id === hoveredRailId.value);
-    if (!rail || rail.type === selectedTool.value) return null;
-    return { type: selectedTool.value as "station" | "crossing", rail };
+  /** 駅・踏切の両側の形（レール id ごと）。保存せず、隣の線路の位置から求める */
+  const layoutTrackside = (list: Rail[]) => {
+    const layouts = new Map<string, TracksideLayout>();
+    for (const rail of list) {
+      if (rail.type === "station" || rail.type === "crossing") layouts.set(rail.id, tracksideLayout(rail, list));
+    }
+    return layouts;
+  };
+  const tracksideLayouts = computed(() => layoutTrackside(correctedRails.value));
+
+  /** id のレールを変えるとき、一緒に変わるレール。駅は1本ずつ、踏切は複線の隣も一緒 */
+  const conversionIds = (id: string, type: "station" | "crossing"): Set<string> => {
+    const rail = correctedRails.value.find((r) => r.id === id);
+    if (!rail || !isFullStraight(rail)) return new Set();
+    return new Set(type === "crossing" ? crossingGroup(rail, correctedRails.value).map((r) => r.id) : [id]);
+  };
+
+  /** ids のレールの種類を変えたレール列。形とつながりは変わらない */
+  const withType = (list: Rail[], ids: Set<string>, type: "straight" | "station" | "crossing") =>
+    list.map((r) => (ids.has(r.id) && isFullStraight(r) ? { ...r, type } : r));
+
+  /** 駅・踏切ツールの選択中に、クリックすると変わるレール（カーソルが指しているレールと、一緒に変わるレール） */
+  const hoveredConversionIds = computed(() => {
+    const type = selectedTool.value;
+    const id = hoveredRailId.value;
+    if (id === null || !convertibleRailIds.value.has(id) || (type !== "station" && type !== "crossing")) {
+      return new Set<string>();
+    }
+    return conversionIds(id, type);
   });
 
-  /** 直線レールを駅・踏切に変える（同じ種類なら直線に戻す）。形とつながりは変わらない */
+  /** 駅・踏切に変えたときのプレビュー（すでに同じ種類なら、直線に戻るので出さない） */
+  const ghostConversion = computed(() => {
+    const type = selectedTool.value;
+    const ids = hoveredConversionIds.value;
+    if (ids.size === 0 || (type !== "station" && type !== "crossing")) return [];
+    if (correctedRails.value.find((r) => r.id === hoveredRailId.value)?.type === type) return [];
+    const converted = withType(correctedRails.value, ids, type);
+    const layouts = layoutTrackside(converted);
+    // 複線の片方だけがすでに踏切なら、残りの分だけを出す
+    const current = new Map(correctedRails.value.map((r) => [r.id, r.type]));
+    return converted
+      .filter((r) => ids.has(r.id) && current.get(r.id) !== type)
+      .map((rail) => ({ rail, layout: layouts.get(rail.id) }));
+  });
+
+  /** 直線レールを駅・踏切に変える（同じ種類なら直線に戻す） */
   const convertRail = (id: string, type: "station" | "crossing") => {
-    rails.value = rails.value.map((r) =>
-      r.id === id && isFullStraight(r) ? { ...r, type: r.type === type ? "straight" : type } : r
-    );
+    const revert = rails.value.find((r) => r.id === id)?.type === type;
+    rails.value = withType(rails.value, conversionIds(id, type), revert ? "straight" : type);
   };
 
   /** 分岐レールの進む側を切り替える */
@@ -455,7 +494,7 @@ export const useGameStore = defineStore("game", () => {
     cameraMode, cameraPosition, cameraRotation, followTarget,
     // ゴーストプレビュー
     lastPointer, placementYaw, switchFacing, straightLength, straightPlacement, curveRadius,
-    hoveredRailId, convertibleRailIds, ghostConversion,
+    hoveredRailId, convertibleRailIds, hoveredConversionIds, ghostConversion, tracksideLayouts,
     ghostRail, ghostMovedRails, ghostTree, ghostBuilding, ghostPier, pierCandidates,
     // 列車表示
     carTransforms,

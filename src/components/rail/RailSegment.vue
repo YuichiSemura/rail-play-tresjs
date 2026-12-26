@@ -117,7 +117,7 @@
           />
         </TresMesh>
       </TresGroup>
-      <RailStation :position="rail.position" :rotation="rail.rotation" :ghost="ghost" />
+      <RailStation :position="rail.position" :rotation="rail.rotation" :ghost="ghost" :layout="store.tracksideLayouts.get(rail.id)" />
     </TresGroup>
 
     <TresGroup v-else-if="rail.type === 'crossing'" :key="`crossing-${rail.id}`">
@@ -132,7 +132,7 @@
           />
         </TresMesh>
       </TresGroup>
-      <RailCrossing :position="rail.position" :rotation="rail.rotation" :ghost="ghost" />
+      <RailCrossing :position="rail.position" :rotation="rail.rotation" :ghost="ghost" :layout="store.tracksideLayouts.get(rail.id)" />
     </TresGroup>
 
     <!-- S-curve（単線・複線ポイントの分岐側）・Uターンレール（輪郭はワールド座標で作る） -->
@@ -212,9 +212,9 @@ const straightLength = computed(() => {
 const railColor = computed(() => {
   if (props.ghost) return "#6AA0FF";
   if (props.inactive) return "#9AA4B8";
-  // 駅・踏切ツールの選択中は、変えられるレールを明るくし、カーソルが指しているレールを目立たせる
+  // 駅・踏切ツールの選択中は、変えられるレールを明るくし、クリックで変わるレールを目立たせる
   if (store.convertibleRailIds.has(props.rail.id)) {
-    return store.hoveredRailId === props.rail.id ? "#FFB300" : "#5CC8FF";
+    return store.hoveredConversionIds.has(props.rail.id) ? "#FFB300" : "#5CC8FF";
   }
   return "#4169E1";
 });

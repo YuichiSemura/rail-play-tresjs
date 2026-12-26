@@ -3,7 +3,7 @@
     <!-- ローカル座標: X=線路方向, Z=道路方向（線路に直交） -->
 
     <!-- 左側設備一式 -->
-    <TresGroup :position="[-poleOffsetX, 0, poleOffsetZ]">
+    <TresGroup v-if="polePlusZ !== null" :position="[-poleOffsetX, 0, polePlusZ]">
       <!-- ポール（黄黒縞をリングで近似） -->
       <TresGroup>
         <TresMesh v-for="seg in poleSegments" :key="'L-pole-' + seg.i" :position="[0, seg.y, 0]">
@@ -110,7 +110,7 @@
     </TresGroup>
 
     <!-- 右側設備一式（Z正面向き = +Z 側） -->
-    <TresGroup :position="[poleOffsetX, 0, -poleOffsetZ]">
+    <TresGroup v-if="poleMinusZ !== null" :position="[poleOffsetX, 0, -poleMinusZ]">
       <!-- ポール（黄黒縞） -->
       <TresGroup>
         <TresMesh v-for="seg in poleSegments" :key="'R-pole-' + seg.i" :position="[0, seg.y, 0]">
@@ -213,7 +213,11 @@
     </TresGroup>
 
     <!-- 遮断桿（左右）: 閉=水平, 開=やや上げ -->
-    <TresGroup :position="[-poleOffsetX, barrierHeightLocal, poleOffsetZ]" :rotation="[armAngle, -Math.PI / 2, 0]">
+    <TresGroup
+      v-if="polePlusZ !== null"
+      :position="[-poleOffsetX, barrierHeightLocal, polePlusZ]"
+      :rotation="[armAngle, -Math.PI / 2, 0]"
+    >
       <!-- ベース（黄） -->
       <TresMesh :position="[0, 0, -gateLength / 2]">
         <TresBoxGeometry :args="[gateThickness, gateThickness, gateLength]" />
@@ -243,7 +247,11 @@
       </TresMesh>
     </TresGroup>
 
-    <TresGroup :position="[poleOffsetX, barrierHeightLocal, -poleOffsetZ]" :rotation="[armAngle, -Math.PI / 2, 0]">
+    <TresGroup
+      v-if="poleMinusZ !== null"
+      :position="[poleOffsetX, barrierHeightLocal, -poleMinusZ]"
+      :rotation="[armAngle, -Math.PI / 2, 0]"
+    >
       <!-- ベース（黄） -->
       <TresMesh :position="[0, 0, gateLength / 2]">
         <TresBoxGeometry :args="[gateThickness, gateThickness, gateLength]" />
@@ -277,14 +285,16 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { RAIL_STRAIGHT_HALF_LENGTH } from "../../constants/rail";
+import { CROSSING_POLE_OFFSET, RAIL_STRAIGHT_HALF_LENGTH } from "../../constants/rail";
+import type { TracksideLayout } from "../../composables/useRailsGeometry";
 
 const props = withDefaults(
   defineProps<{
     position: [number, number, number];
     rotation?: [number, number, number];
     ghost?: boolean;
-    roadWidth?: number;
+    /** 両側の形（隣に線路があるとき、柱・遮断機をずらす・出さない）。省略すると両側とも標準の位置 */
+    layout?: TracksideLayout;
     poleHeight?: number;
     poleRadius?: number;
     gateLength?: number;
@@ -299,7 +309,6 @@ const props = withDefaults(
   {
     rotation: () => [0, 0, 0],
     ghost: false,
-    roadWidth: 1,
     poleHeight: 1.6,
     poleRadius: 0.06,
     gateLength: 2.2,
@@ -314,9 +323,15 @@ const props = withDefaults(
 const poleYellow = "#ffd04a";
 const poleBlack = "#333333";
 
-// ポール左右のオフセット（道路幅/2 + 余白）
+// ポールの位置（線路方向）
 const poleOffsetX = computed(() => RAIL_STRAIGHT_HALF_LENGTH);
-const poleOffsetZ = computed(() => props.roadWidth / 2 + 0.35);
+// ポールの、線路の中心からの距離（-Z 側・+Z 側。出さない側は null）
+const poleDistance = (side: 0 | 1) => {
+  const shift = props.layout?.type === "crossing" ? props.layout.shifts[side] : 0;
+  return shift === null ? null : (CROSSING_POLE_OFFSET + shift) / props.scale;
+};
+const poleMinusZ = computed(() => poleDistance(0));
+const polePlusZ = computed(() => poleDistance(1));
 const poleLightY = computed(() => props.poleHeight * 0.55);
 
 // 遮断桿の角度（X回転）: 閉=0, 開=やや上げ
