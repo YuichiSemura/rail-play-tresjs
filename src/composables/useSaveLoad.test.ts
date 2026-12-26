@@ -5,7 +5,9 @@ import { useSaveLoad } from "./useSaveLoad";
 import * as g from "../geometry";
 import { useGameStore } from "../stores/game";
 import { useStorageStore } from "../stores/storage";
-import { chain, repeat } from "../testing/helpers";
+import { chain, repeat, withSetup } from "../testing/helpers";
+import { useTrainRunner } from "./useTrainRunner";
+import { TRAIN_COLOR_PRESETS } from "../constants/train";
 import type { Pose } from "../types/common";
 
 const straight = (pose: Pose) => g.makeStraight(pose);
@@ -37,6 +39,8 @@ beforeEach(() => {
   stops = [];
   vi.useFakeTimers();
   vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("requestAnimationFrame", () => 0); // 列車は tick で進める
+  vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => data.get(key) ?? null,
     setItem: (key: string, value: string) => data.set(key, value),
@@ -123,6 +127,128 @@ describe("自動保存", () => {
   });
 });
 
+describe("列車の保存", () => {
+  const customization = { model: "shinkansen" as const, ...TRAIN_COLOR_PRESETS[2].colors };
+
+  /** 列車を走らせる処理も含めて、ページを開く */
+  const openWithRunner = async () => {
+    setActivePinia(createPinia());
+    const { result: runner, unmount } = withSetup(useTrainRunner);
+    const store = useGameStore();
+    const saveLoad = useSaveLoad();
+    stops.push(saveLoad.initSaveLoad().stop, unmount);
+    await nextTick();
+    runner.tick(0);
+    return { store, runner, saveLoad };
+  };
+  const setOval = async ({ store, runner }: Awaited<ReturnType<typeof openWithRunner>>) => {
+    const four = repeat(4, straight);
+    store.rails = chain([...four, ...repeat(4, left), ...four, ...repeat(4, left)]);
+    store.isLoopComplete();
+    await nextTick();
+    runner.tick(0);
+  };
+  const run = (runner: ReturnType<typeof useTrainRunner>, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) runner.tick(1 / 60);
+  };
+  const poses = (store: ReturnType<typeof useGameStore>) => store.trains.map((t) => store.trainPoses[t.id]);
+
+  it("開き直すと、色・車両数・速度・場所・向きが元に戻り、止まっている", async () => {
+    const page = await openWithRunner();
+    const { store, runner } = page;
+    await setOval(page);
+    store.addTrain(customization, 4).speed = 2.5;
+    runner.tick(0);
+    store.setAllTrainsRunning(true);
+    run(runner, 4);
+    store.setAllTrainsRunning(false);
+    run(runner, 4);
+    store.toggleReverse(store.trains[1]);
+    runner.tick(1 / 60);
+    await waitAutoSave();
+
+    const reopened = (await openWithRunner()).store;
+    expect(reopened.trains.map(({ id: _, ...rest }) => rest)).toEqual(store.trains.map(({ id: _, ...rest }) => rest));
+    expect(reopened.trains[1]).toMatchObject({ customization, cars: 4, speed: 2.5, number: 2, status: "stopped" });
+    expect(poses(reopened)).toEqual(poses(store));
+  });
+
+  it("走っている間も自動保存が終わり、止まると止まった場所を保存する", async () => {
+    const page = await openWithRunner();
+    const { store, runner } = page;
+    await setOval(page);
+    await waitAutoSave();
+    const savedRoute = () => JSON.parse(data.get(AUTO_KEY) ?? "").trains[0].route;
+    const before = savedRoute();
+
+    store.setTrainRunning(store.selectedTrain, true);
+    store.selectedTrain.speed = 2;
+    for (let i = 0; i < 120; i++) {
+      runner.tick(1 / 60);
+      await nextTick();
+      vi.advanceTimersByTime(1000 / 60);
+    }
+    expect(JSON.parse(data.get(AUTO_KEY) ?? "").trains[0].speed).toBe(2);
+    expect(savedRoute()).not.toEqual(before);
+
+    store.setTrainRunning(store.selectedTrain, false);
+    await waitAutoSave();
+    run(runner, 4);
+    await waitAutoSave();
+    expect(poses((await openWithRunner()).store)).toEqual(poses(store));
+  });
+
+  it("分岐の枝側にまたがって止まっていても、同じ場所に戻る", async () => {
+    const page = await openWithRunner();
+    const { store, runner } = page;
+    // 複線の両端を U ターンで折り返し、途中に待避線を付けたプリセット
+    const { usePresets } = await import("./usePresets");
+    usePresets().createDoubleTrackPreset();
+    await nextTick();
+    runner.tick(0);
+    for (const rail of store.rails) if (rail.type === "switch") store.toggleSwitch(rail.id);
+    const onBranch = () =>
+      store.captureTrains()[0].route?.steps.some((s) => s.entrySide === "branch" || s.exitSide === "branch");
+    store.setAllTrainsRunning(true);
+    for (let i = 0; i < 6000 && !onBranch(); i++) runner.tick(1 / 60);
+    expect(onBranch()).toBe(true);
+    page.saveLoad.handleSaveManual(1);
+    store.executeConfirmAction();
+    const saved = poses(store);
+
+    const reopened = await openWithRunner();
+    reopened.saveLoad.handleLoadManual(1);
+    reopened.store.executeConfirmAction();
+    await nextTick();
+    reopened.runner.tick(0);
+    expect(poses(reopened.store)).toEqual(saved);
+  });
+
+  it("場所のレールが見つからない列車は、空いている場所に置く", async () => {
+    const page = await openWithRunner();
+    await setOval(page);
+    await waitAutoSave();
+    const json = JSON.parse(data.get(AUTO_KEY) ?? "");
+    json.trains[0].route = { steps: [{ railId: "missing", entrySide: "start", exitSide: "end" }], index: 0, dist: 1 };
+    data.set(AUTO_KEY, JSON.stringify(json));
+    const { store } = await openWithRunner();
+    expect(poses(store)[0]).toHaveLength(3);
+  });
+
+  it("列車を保存する前のデータを復元しても、今の列車が残る", async () => {
+    const page = await openWithRunner();
+    const { store, saveLoad } = page;
+    await setOval(page);
+    data.set(manualKey(1), JSON.stringify({ version: "1.0.0", timestamp: 1, rails: store.rails }));
+    store.selectedTrain.cars = 5;
+    saveLoad.handleLoadManual(1);
+    expect(store.confirmMessage).not.toContain("列車");
+    store.executeConfirmAction();
+    expect(store.trains).toHaveLength(1);
+    expect(store.selectedTrain.cars).toBe(5);
+  });
+});
+
 describe("すべてクリア", () => {
   it("タイトルも消す。開き直すと、クリア前の自動保存に戻る", async () => {
     const { store, saveLoad } = openPage();
@@ -188,7 +314,7 @@ describe.each([1, 2] as const)("手動保存 %i", (slot) => {
     expect(store.confirmTitle).toBe(`保存${slot}への保存確認`);
     const saving =
       `現在のデータを保存${slot}に保存しますか？<br><br><strong>保存予定のデータ:</strong><br>` +
-      '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・観覧車: 0基<br>・橋脚: 0本<br>';
+      '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・観覧車: 0基<br>・橋脚: 0本<br>・列車: 1編成<br>';
     expect(store.confirmMessage).toBe(saving);
     store.executeConfirmAction();
     expect(store.snackbarText).toBe(`ゲームデータを保存${slot}に保存しました`);
@@ -196,16 +322,16 @@ describe.each([1, 2] as const)("手動保存 %i", (slot) => {
     save(page);
     expect(store.confirmMessage).toBe(
       `${saving}<br><strong>既存の保存${slot}データ（上書きされます）:</strong><br>` +
-        `・保存日時: ${savedAt}<br>・タイトル: "中央線"<br>・線路: 2本、木: 1本、ビル: 0本、街灯: 0本、観覧車: 0基、橋脚: 0本`,
+        `・保存日時: ${savedAt}<br>・タイトル: "中央線"<br>・線路: 2本、木: 1本、ビル: 0本、街灯: 0本、観覧車: 0基、橋脚: 0本、列車: 1編成`,
     );
 
     load(page);
     expect(store.confirmTitle).toBe(`保存${slot}データの復元確認`);
     expect(store.confirmMessage).toBe(
       `保存${slot}データを復元しますか？<br><br><strong>復元予定のデータ:</strong><br>・保存日時: ${savedAt}<br>` +
-        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・観覧車: 0基<br>・橋脚: 0本<br>' +
+        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・観覧車: 0基<br>・橋脚: 0本<br>・列車: 1編成<br>' +
         "<br><strong>現在のデータ（破棄されます）:</strong><br>" +
-        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・観覧車: 0基<br>・橋脚: 0本',
+        '・タイトル: "中央線"<br>・線路: 2本<br>・木: 1本<br>・ビル: 0本<br>・街灯: 0本<br>・観覧車: 0基<br>・橋脚: 0本<br>・列車: 1編成',
     );
     store.executeConfirmAction();
     expect(store.snackbarText).toBe(`保存${slot}データを復元しました（3個のオブジェクト）`);

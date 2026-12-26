@@ -1,5 +1,6 @@
 import type { CarPose, Vec3 } from "./common";
 import type { TrainCustomization } from "./gameObjects";
+import type { PortSide } from "../geometry";
 
 /**
  * 列車の様子（画面の表示用。走行処理が書き込む）
@@ -24,6 +25,16 @@ export type Train = {
   reversing: boolean;
   status: TrainStatus;
 };
+
+/** 線路上の位置の保存用の形（Route の区間を、レールの id と通る側で表す） */
+export type SavedRoute = {
+  steps: { railId: string; entrySide: PortSide; exitSide: PortSide }[];
+  index: number;
+  dist: number;
+};
+
+/** 保存する列車。route は線路に置かれていなければ入らない */
+export type SavedTrain = Pick<Train, "number" | "customization" | "cars" | "speed"> & { route?: SavedRoute };
 
 /** 列車を線路に置く操作の途中（trainId が null なら新しい列車を足す） */
 export type TrainPlacement = { trainId: string | null; customization: TrainCustomization; cars: number };

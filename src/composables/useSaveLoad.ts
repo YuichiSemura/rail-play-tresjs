@@ -1,8 +1,10 @@
+import { computed } from "vue";
 import { useGameStore } from "../stores/game";
 import { countObjects, useStorageStore, type ManualSlot, type SaveInfo, type SaveSlot } from "../stores/storage";
 import type { Rail } from "../types/rail";
 import type { GameMode } from "../types/common";
 import type { TreeData, BuildingData, FerrisWheelData, LampData, PierData } from "../types/gameObjects";
+import type { SavedTrain } from "../types/train";
 
 /** 確認ダイアログは HTML として表示するので、ユーザーが入力した文字はエスケープする */
 const escapeHtml = (text: string) =>
@@ -55,6 +57,7 @@ export function useSaveLoad() {
     piers: store.piers,
     gameMode: store.gameMode,
     isRailsLocked: store.isRailsLocked,
+    trains: store.captureTrains(),
   });
 
   /** 保存確認メッセージの組み立て */
@@ -70,6 +73,7 @@ export function useSaveLoad() {
     message += `・街灯: ${store.lamps.length}本<br>`;
     message += `・観覧車: ${store.ferrisWheels.length}基<br>`;
     message += `・橋脚: ${store.piers.length}本<br>`;
+    message += `・列車: ${store.trains.length}編成<br>`;
 
     if (existingData) {
       message += `<br><strong>既存の${slotLabel}データ（上書きされます）:</strong><br>`;
@@ -78,6 +82,7 @@ export function useSaveLoad() {
         message += `・タイトル: "${escapeHtml(existingData.title)}"<br>`;
       }
       message += `・線路: ${existingData.railsCount}本、木: ${existingData.treesCount}本、ビル: ${existingData.buildingsCount}本、街灯: ${existingData.lampsCount}本、観覧車: ${existingData.ferrisWheelsCount}基、橋脚: ${existingData.piersCount}本`;
+      if (existingData.trainsCount > 0) message += `、列車: ${existingData.trainsCount}編成`;
     }
     return message;
   };
@@ -96,6 +101,7 @@ export function useSaveLoad() {
     message += `・街灯: ${saveInfo.lampsCount}本<br>`;
     message += `・観覧車: ${saveInfo.ferrisWheelsCount}基<br>`;
     message += `・橋脚: ${saveInfo.piersCount}本<br>`;
+    if (saveInfo.trainsCount > 0) message += `・列車: ${saveInfo.trainsCount}編成<br>`;
 
     if (countObjects(store) > 0) {
       message += "<br><strong>現在のデータ（破棄されます）:</strong><br>";
@@ -108,6 +114,8 @@ export function useSaveLoad() {
       message += `・街灯: ${store.lamps.length}本<br>`;
       message += `・観覧車: ${store.ferrisWheels.length}基<br>`;
       message += `・橋脚: ${store.piers.length}本`;
+      // 列車を保存する前のデータなら、今の列車が残る
+      if (saveInfo.trainsCount > 0) message += `<br>・列車: ${store.trains.length}編成`;
     }
     return message;
   };
@@ -123,6 +131,7 @@ export function useSaveLoad() {
     gameMode?: string;
     isRailsLocked?: boolean;
     title?: string;
+    trains?: SavedTrain[];
   }) => {
     store.rails = (saveData.rails || []) as Rail[];
     store.trees = (saveData.trees || []) as TreeData[];
@@ -133,6 +142,7 @@ export function useSaveLoad() {
     store.gameMode = (saveData.gameMode || "build") as GameMode;
     store.isRailsLocked = saveData.isRailsLocked || false;
     store.currentTitle = saveData.title || "";
+    if (saveData.trains?.length) store.restoreTrains(saveData.trains);
     // 完成しているのにロックされていない保存データは、ここでロックして運転モードにする
     store.isLoopComplete();
 
@@ -165,13 +175,22 @@ export function useSaveLoad() {
     store.showConfirmDialog(`保存${slot}データの復元確認`, message, () => loadGameData(slot));
   };
 
+  /** 止まっている列車の場所。走っている間は毎フレーム変わるので、自動保存のきっかけにしない */
+  const stoppedPositions = computed(() =>
+    JSON.stringify(store.trains.map((t) => t.status === "stopped" && store.trainPoses[t.id]?.[0])),
+  );
+
   /** onMounted 内で呼ぶ初期化処理 */
   const initSaveLoad = () => {
     if (storage.has("auto")) {
       loadGameData("auto");
     }
 
-    return storage.startAutoSave(buildPayload, { debounceMs: 1500, immediate: false });
+    const getPayload = () => {
+      void stoppedPositions.value; // 列車を置いた・止まったときも保存する
+      return buildPayload();
+    };
+    return storage.startAutoSave(getPayload, { debounceMs: 1500, immediate: false });
   };
 
   return {

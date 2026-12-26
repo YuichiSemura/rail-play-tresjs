@@ -3,6 +3,7 @@ import { watch } from "vue";
 import type { Rail } from "../types/rail";
 import type { Vec3, GameMode } from "../types/common";
 import type { BuildingData, FerrisWheelData, LampData } from "../types/gameObjects";
+import type { SavedTrain } from "../types/train";
 
 export type SaveData = {
   version: string;
@@ -16,6 +17,8 @@ export type SaveData = {
   piers: Array<{ position: Vec3; height?: number; rotation?: Vec3 }>;
   gameMode?: GameMode;
   isRailsLocked?: boolean;
+  /** 省略は、列車を保存する前のデータ */
+  trains?: SavedTrain[];
 };
 
 export type SavePayload = Omit<SaveData, "version" | "timestamp">;
@@ -36,6 +39,7 @@ export type SaveInfo = {
   lampsCount: number;
   ferrisWheelsCount: number;
   piersCount: number;
+  trainsCount: number;
 };
 
 const SAVE_VERSION = "1.0.0";
@@ -78,6 +82,7 @@ const toSaveInfo = (data: SaveData): SaveInfo => ({
   lampsCount: data.lamps?.length ?? 0,
   ferrisWheelsCount: data.ferrisWheels?.length ?? 0,
   piersCount: data.piers?.length ?? 0,
+  trainsCount: data.trains?.length ?? 0,
 });
 
 export const useStorageStore = defineStore("storage", {
@@ -129,11 +134,11 @@ export const useStorageStore = defineStore("storage", {
       const immediate = opts?.immediate ?? false;
 
       let timer: number | undefined;
-      const schedule = (payload: SavePayload) => {
+      const schedule = () => {
         if (timer !== undefined) window.clearTimeout(timer);
         timer = window.setTimeout(() => {
           try {
-            const result = this.save("auto", payload);
+            const result = this.save("auto", getPayload());
             console.log("Auto save result:", result.message);
           } catch (e) {
             // ここでは通知しない（UI 側で明示保存時のみ通知）
@@ -144,7 +149,7 @@ export const useStorageStore = defineStore("storage", {
 
       const stop = watch(
         () => getPayload(),
-        (payload) => schedule(payload),
+        () => schedule(),
         { deep: true, immediate },
       );
 

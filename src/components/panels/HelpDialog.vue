@@ -283,7 +283,8 @@
             <v-expansion-panel-text>
               <h4 class="mb-2">自動保存</h4>
               <ul class="mb-3">
-                <li><strong>自動保存:</strong> レール・建物の変更を1.5秒後に自動保存</li>
+                <li><strong>自動保存:</strong> レール・建物・列車の変更を1.5秒後に自動保存</li>
+                <li><strong>列車:</strong> 色・車両数・速度・場所を保存（復元すると止まった状態になります）</li>
                 <li><strong>ページ読み込み時:</strong> 前回のデータを自動で復元</li>
               </ul>
               <h4 class="mb-2">手動保存（2スロット対応）</h4>
