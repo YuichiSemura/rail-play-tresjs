@@ -3,7 +3,7 @@
     <v-main>
       <!-- サイドバー表示切替ボタン -->
       <v-btn class="sidebar-toggle-btn" icon color="primary" @click="sidebarOpen = !sidebarOpen">
-        <v-icon>{{ sidebarOpen ? "mdi-chevron-left" : "mdi-menu" }}</v-icon>
+        <v-icon>{{ sidebarOpen ? "mdi-close" : "mdi-menu" }}</v-icon>
       </v-btn>
 
       <RailPlayGame :sidebar-open="sidebarOpen" @closeSidebar="sidebarOpen = false" />

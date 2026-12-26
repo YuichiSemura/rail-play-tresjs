@@ -18,7 +18,7 @@
 
     <!-- 前面オーバーレイのサイドバー -->
     <div v-if="sidebarOpen" class="sidebar-overlay">
-      <v-card class="sidebar-card d-flex flex-column">
+      <v-card class="sidebar-card">
         <v-card-title class="align-center d-flex justify-space-between pr-2">
           <div class="d-flex flex-column">
             <div class="mb-2">
@@ -104,6 +104,7 @@ import { useGhostPreview } from "../composables/useGhostPreview";
 import { useTrainRunner } from "../composables/useTrainRunner";
 import { useCameraController } from "../composables/useCameraController";
 import { useUndoRedo } from "../composables/useUndoRedo";
+import { useKeyboardShortcuts } from "../composables/useKeyboardShortcuts";
 import { useSaveLoad } from "../composables/useSaveLoad";
 import RailPlayScene from "./scene/RailPlayScene.vue";
 import BuildPanel from "./panels/BuildPanel.vue";
@@ -393,7 +394,10 @@ const { onTrainPose: registerTrainPoseCallback } = useTrainRunner();
 registerTrainPoseCallback(handleTrainPose);
 
 // 履歴管理（Undo/Redo）
-const { saveToHistory, handleUndo, handleRedo } = useUndoRedo();
+const { saveToHistory } = useUndoRedo();
+
+// キーボードショートカット（composable）
+useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation });
 
 const addTreeAt = (x: number, z: number) => {
   const px = snapToGridSize(x, 1);
@@ -728,7 +732,7 @@ watch(gameMode, () => {
   updatePierCandidates();
 });
 watch(() => store.switchFacing, () => updateGhost());
-watch([() => store.straightLength, () => store.straightPlacement], () => updateGhost());
+watch([() => store.straightLength, () => store.straightPlacement, () => store.curveRadius], () => updateGhost());
 watch(
   () => rails.value.length,
   () => {
@@ -745,43 +749,10 @@ watch(gameMode, (mode, prev) => {
   }
 });
 
-// キーボードショートカット（回転、Undo/Redo）
-const onKeyDown = (e: KeyboardEvent) => {
-  // Undo: Ctrl+Z (Mac: Cmd+Z)
-  if ((e.ctrlKey || e.metaKey) && e.key === "z" && !e.shiftKey) {
-    e.preventDefault();
-    handleUndo();
-    return;
-  }
-
-  // Redo: Ctrl+Shift+Z or Ctrl+Y (Mac: Cmd+Shift+Z or Cmd+Y)
-  if ((e.ctrlKey || e.metaKey) && ((e.shiftKey && e.key === "z") || e.key === "y")) {
-    e.preventDefault();
-    handleRedo();
-    return;
-  }
-
-  if (gameMode.value !== "build") return;
-  const shift = e.shiftKey;
-  if (e.key === "r" || e.key === "R") {
-    rotatePlacement(shift ? -2 : 1);
-  } else if (e.key === "e" || e.key === "E") {
-    rotatePlacement(shift ? 2 : -1);
-  } else if (e.key === "q" || e.key === "Q") {
-    resetPlacementRotation();
-  } else if (e.key === "Escape") {
-    selectedTool.value = "none";
-  }
-};
-
 onMounted(() => {
-  window.addEventListener("keydown", onKeyDown);
   // セーブ/ロード初期化（自動復元＋自動保存開始）
   const { stop } = initSaveLoad();
   onUnmounted(() => stop());
-});
-onUnmounted(() => {
-  window.removeEventListener("keydown", onKeyDown);
 });
 </script>
 
@@ -858,6 +829,8 @@ onUnmounted(() => {
 }
 
 .sidebar-card {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100vh;
   max-height: 100vh;
@@ -871,6 +844,30 @@ onUnmounted(() => {
   flex: 1 1 auto;
   overflow-y: auto;
   padding-right: 4px; /* スクロールバー余白 */
+}
+
+/* スマホ: 上半分で線路を見ながら置けるよう、画面の下に出す。見出しごとスクロールさせて表示を広く使う */
+@media (max-width: 767.98px) {
+  .sidebar-overlay {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: 45dvh;
+  }
+
+  .sidebar-card {
+    display: block;
+    height: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 0 8px;
+    background: rgba(255, 255, 255, 0.95);
+  }
+
+  .sidebar-content {
+    overflow: visible;
+    padding-right: 0;
+  }
 }
 
 .sidebar-footer {
