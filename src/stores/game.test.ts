@@ -75,6 +75,20 @@ describe("レールの削除", () => {
   });
 });
 
+describe("分岐を含む線路", () => {
+  it("分岐の根元は消せず、枝の先は消せる", () => {
+    const y = g.makeSwitch({ point: [0, 0, 0], theta: 0 }, "y");
+    const tips = g.railPorts(y).map((p) => g.makeStraight({ point: p.point, theta: p.heading }));
+    store.rails = [y, ...tips];
+    expect(store.rails.map((r) => store.canRemoveRail(r.id))).toEqual([false, true, true, true]);
+  });
+
+  it("1本だけなら消せる", () => {
+    store.rails = chain([straight]);
+    expect(store.canRemoveRail(store.rails[0].id)).toBe(true);
+  });
+});
+
 describe("直線の挿入", () => {
   it("カーソルに近いつなぎ目に入れ、レールの少ない側と、その下の橋脚をずらす", () => {
     store.rails = chain(repeat(4, straight)); // つなぎ目は x = 2, 4, 6

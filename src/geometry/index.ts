@@ -31,5 +31,13 @@ export { analyzeTrack, railPorts } from "./trackGraph";
 export type { PortSide, RailPort, RouteStep } from "./trackGraph";
 export { crossingGroup, tracksideLayout } from "./trackside";
 export type { TracksideLayout } from "./trackside";
+export {
+  conversionIds,
+  layoutTrackside,
+  nearestGroundRail,
+  planInsertion,
+  staysConnectedWithout,
+  withType,
+} from "./trackEdit";
 export { canPlaceRail, canPlaceSlope } from "./placement";
 export { findNearestPierCandidate, generatePierCandidates } from "./piers";
