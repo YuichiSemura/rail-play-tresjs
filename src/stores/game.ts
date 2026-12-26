@@ -1,7 +1,7 @@
 import { ref, computed, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import type { Rail } from "../types/rail";
-import type { CarPose, GameMode, Vec3 } from "../types/common";
+import type { CarPose, GameMode, TimeOfDay, Vec3 } from "../types/common";
 import type { TreeData, BuildingData, PierData, ToolType, HistoryState } from "../types/gameObjects";
 import type { GhostTrain, Train, TrainPlacement } from "../types/train";
 import {
@@ -67,6 +67,10 @@ export const useGameStore = defineStore("game", () => {
   const isRailsLocked = ref(false);
   const currentTitle = ref("");
   const helpDialog = ref(false);
+  /** 選んだ時間帯。保存しない */
+  const timeOfDay = ref<TimeOfDay>("day");
+  /** 描画に使う時間帯。配置とカスタムは、線路や色が見やすいよう常に昼にする */
+  const sceneTime = computed<TimeOfDay>(() => (gameMode.value === "run" ? timeOfDay.value : "day"));
 
   // ============================
   // 列車
@@ -496,6 +500,8 @@ export const useGameStore = defineStore("game", () => {
     isRailsLocked,
     currentTitle,
     helpDialog,
+    timeOfDay,
+    sceneTime,
     // 列車
     trains,
     selectedTrainId,

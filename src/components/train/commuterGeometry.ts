@@ -5,8 +5,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Vec3 } from "../../types/common";
 
-/** 塗り分ける部分。body / line / roof / face / window / light は配色で変わり、glass / under は固定 */
-export type CommuterPart = "body" | "line" | "roof" | "face" | "window" | "light" | "glass" | "under";
+/** 塗り分ける部分。body / line / roof / face / window / light / sign は配色で変わり、glass / under は固定 */
+export type CommuterPart = "body" | "line" | "roof" | "face" | "window" | "light" | "sign" | "glass" | "under";
 
 const HALF = 0.4; // 車体の断面の半幅・半高（新幹線と揃える）
 const BACK = -1.1; // 車体の端（新幹線と揃える）
@@ -64,6 +64,7 @@ const common = (): Record<CommuterPart, THREE.BufferGeometry[]> => ({
   under: [box([0.66, 0.16, 0.9], [0, -0.47, 0])],
   face: [],
   light: [],
+  sign: [],
   glass: [],
 });
 
@@ -74,10 +75,8 @@ const withFace = () => {
   parts.body.push(box([0.68, 0.14, 0.03], [0, -0.3, 1.115]));
   parts.face.push(extrude(section(-0.22, 0.06), 1.12, 1.13));
   parts.glass.push(box([0.6, 0.24, 0.02], [0, 0.09, 1.13]));
-  parts.light.push(
-    ...[-0.24, 0.24].map((x) => box([0.13, 0.055, 0.02], [x, -0.14, 1.135])),
-    box([0.26, 0.045, 0.02], [0, 0.265, 1.13]), // 行先表示
-  );
+  parts.light.push(...[-0.24, 0.24].map((x) => box([0.13, 0.055, 0.02], [x, -0.14, 1.135])));
+  parts.sign.push(box([0.26, 0.045, 0.02], [0, 0.265, 1.13])); // 行先表示
   // 排障器
   parts.under.push(box([0.68, 0.18, 0.1], [0, -0.49, 1.05]));
   return parts;

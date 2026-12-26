@@ -1,8 +1,21 @@
 <template>
   <TresGroup v-for="(car, i) in cars" :key="i" :position="car.position" :rotation="[0, car.rotation[1], 0]">
     <TresGroup :rotation="[car.rotation[0], 0, 0]" :scale="[TRAIN_SCALE, TRAIN_SCALE, TRAIN_SCALE]">
-      <ShinkansenCar v-if="colors.model === 'shinkansen'" :nose="carEnd(i)" :colors="colors" :material="material" />
-      <CommuterCar v-else :face="carEnd(i)" :colors="colors" :material="material" />
+      <ShinkansenCar
+        v-if="colors.model === 'shinkansen'"
+        :nose="carEnd(i)"
+        :colors="colors"
+        :material="material"
+        :lights="lights"
+      />
+      <CommuterCar v-else :face="carEnd(i)" :colors="colors" :material="material" :lights="lights" />
+      <TrainHeadlight
+        v-if="i === 0 && lights.beam > 0"
+        :color="colors.frontWindowColor"
+        :strength="lights.beam"
+        :cone="!cabView"
+        :spot="spotlight"
+      />
       <!-- 連結部の幌: 隣の車両の幌と、すき間の真ん中で重なる -->
       <template v-for="side in [1, -1]" :key="side">
         <TresMesh
@@ -42,7 +55,10 @@
 import { computed } from "vue";
 import CommuterCar from "./CommuterCar.vue";
 import ShinkansenCar from "./ShinkansenCar.vue";
+import TrainHeadlight from "./TrainHeadlight.vue";
 import { CAR_BODY_GAP, CAR_BODY_LENGTH, TRAIN_SCALE } from "../../constants/train";
+import { TRAIN_LIGHTS } from "../../constants/timeOfDay";
+import { useGameStore } from "../../stores/game";
 import type { CarPose } from "../../types/common";
 import type { TrainCustomization } from "../../types/gameObjects";
 
@@ -50,6 +66,8 @@ const {
   cars,
   colors,
   ghost = false,
+  spotlight = false,
+  cabView = false,
 } = defineProps<{
   /** 先頭から順の、全車両の姿勢 */
   cars: CarPose[];
@@ -58,7 +76,15 @@ const {
   ghost?: boolean;
   /** 先頭車両の上に出す、進む向きの矢印の色（省略すると出さない） */
   arrowColor?: string;
+  /** 前照灯で床や線路を照らす */
+  spotlight?: boolean;
+  /** 先頭カメラで見ている（目の前をさえぎる光の筋を出さない） */
+  cabView?: boolean;
 }>();
+
+const store = useGameStore();
+// プレビューと持ち上げた列車は、置けるかどうかの色が分かるよう、明かりをつけない
+const lights = computed(() => TRAIN_LIGHTS[ghost ? "day" : store.sceneTime]);
 
 const material = computed(() => ({ transparent: ghost, opacity: ghost ? 0.45 : 1 }));
 /** 編成の外側を向く端（中間車は null）。両端に付け、どちらへ走っても先頭車に見えるようにする */

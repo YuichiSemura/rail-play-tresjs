@@ -15,6 +15,20 @@
       </div>
     </v-alert>
 
+    <v-btn-toggle
+      v-model="store.timeOfDay"
+      mandatory
+      divided
+      variant="outlined"
+      color="primary"
+      class="time-toggle"
+      aria-label="時間帯"
+    >
+      <v-btn v-for="t in TIMES_OF_DAY" :key="t.value" :value="t.value" class="flex-grow-1">
+        <v-icon>{{ t.icon }}</v-icon>{{ t.label }}
+      </v-btn>
+    </v-btn-toggle>
+
     <section class="panel-section">
       <div class="d-flex align-center">
         <span class="panel-heading">列車 {{ store.trains.length }} / {{ store.maxTrains }}</span>
@@ -155,6 +169,7 @@
 import { computed } from "vue";
 import { useGameStore } from "../../stores/game";
 import { MAX_CAR_COUNT, MAX_TRAINS, MIN_CAR_COUNT, trainSwatch } from "../../constants/train";
+import { TIMES_OF_DAY } from "../../constants/timeOfDay";
 import type { Train, TrainStatus } from "../../types/train";
 
 const emit = defineEmits<{ flipPlacement: [] }>();
@@ -178,6 +193,10 @@ const canAdd = computed(() => store.canRunTrain && !store.trainPlacement && stor
 <style scoped>
 .placement-text {
   margin-bottom: var(--item-gap);
+}
+.time-toggle {
+  display: flex;
+  width: 100%;
 }
 .train-card {
   display: flex;

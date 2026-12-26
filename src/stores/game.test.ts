@@ -181,3 +181,14 @@ describe("元に戻す・やり直す", () => {
     expect(count).toBe(50);
   });
 });
+
+describe("時間帯", () => {
+  it("選んだ時間帯は運転モードだけに効き、ほかのモードでは昼にする", () => {
+    store.timeOfDay = "night";
+    expect(store.sceneTime).toBe("day");
+    store.gameMode = "run";
+    expect(store.sceneTime).toBe("night");
+    store.gameMode = "customize";
+    expect(store.sceneTime).toBe("day");
+  });
+});

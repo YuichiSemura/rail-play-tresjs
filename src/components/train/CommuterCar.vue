@@ -5,8 +5,8 @@
       <TresMeshLambertMaterial
         v-bind="material"
         :color="partColors[part]"
-        :emissive="part === 'light' ? partColors.light : '#000000'"
-        :emissive-intensity="0.6"
+        :emissive="glows[part]?.color ?? '#000000'"
+        :emissive-intensity="glows[part]?.intensity ?? 0"
       />
     </TresMesh>
   </TresGroup>
@@ -15,14 +15,29 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { END_PARTS, MIDDLE_PARTS, type CommuterPart } from "./commuterGeometry";
+import { TAIL_LIGHT_COLOR, WINDOW_LIGHT_COLOR, type TrainLights } from "../../constants/timeOfDay";
 import type { TrainCustomization } from "../../types/gameObjects";
 
-const { colors } = defineProps<{
+const { face, colors, lights } = defineProps<{
   /** 運転台を付ける端（中間車は null） */
   face: "front" | "back" | null;
   colors: TrainCustomization;
   material: { transparent: boolean; opacity: number };
+  lights: TrainLights;
 }>();
+
+/** 最後尾の灯りは、尾灯にする */
+const lamp = computed(() =>
+  lights.tail > 0 && face === "back"
+    ? { color: TAIL_LIGHT_COLOR, intensity: lights.tail }
+    : { color: colors.frontWindowColor, intensity: lights.lamp },
+);
+
+const glows = computed<Partial<Record<CommuterPart, { color: string; intensity: number }>>>(() => ({
+  window: { color: WINDOW_LIGHT_COLOR, intensity: lights.window },
+  light: lamp.value,
+  sign: { color: colors.frontWindowColor, intensity: lights.lamp },
+}));
 
 const partColors = computed<Record<CommuterPart, string | undefined>>(() => ({
   body: colors.bodyColor,
@@ -30,7 +45,8 @@ const partColors = computed<Record<CommuterPart, string | undefined>>(() => ({
   roof: colors.roofColor,
   face: colors.faceColor,
   window: colors.windowColor,
-  light: colors.frontWindowColor,
+  light: lamp.value.color,
+  sign: colors.frontWindowColor,
   glass: "#10161D",
   under: "#565E66",
 }));

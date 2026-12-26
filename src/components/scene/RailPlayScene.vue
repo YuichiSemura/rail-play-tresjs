@@ -10,7 +10,7 @@
     @pointerleave="onPointerLeave"
   >
     <TresCanvas :alpha="true">
-      <Sky />
+      <SceneSky />
       <!-- Main Camera (orbit / front 共用) -->
       <TresPerspectiveCamera
         ref="cameraRef"
@@ -35,8 +35,13 @@
       />
 
       <!-- Lights -->
-      <TresAmbientLight :intensity="0.5" />
-      <TresDirectionalLight :position="[10, 10, 5]" :intensity="1" cast-shadow />
+      <TresAmbientLight :color="lighting.ambient.color" :intensity="lighting.ambient.intensity" />
+      <TresDirectionalLight
+        :position="[10, 10, 5]"
+        :color="lighting.sun.color"
+        :intensity="lighting.sun.intensity"
+        cast-shadow
+      />
 
       <!-- Floor -->
       <TresMesh
@@ -46,30 +51,42 @@
         @pointermove="onPlanePointerMove"
       >
         <TresPlaneGeometry :args="[50, 50]" />
-        <TresMeshLambertMaterial color="#90EE90" :side="2" />
+        <TresMeshLambertMaterial :color="lighting.floor" :side="2" />
       </TresMesh>
 
       <!-- Grid helpers (just above the floor) - unified color -->
       <!-- Minor grid: 1u step -->
-      <TresGridHelper :args="[50, 50, '#888888', '#888888']" :position="[0, -0.005, 0]" />
+      <TresGridHelper
+        :args="[50, 50, '#888888', '#888888']"
+        :position="[0, -0.005, 0]"
+        :material-color="lighting.gridTint"
+      />
       <!-- Major grid: 2u step (double overlay for stronger look) -->
-      <TresGridHelper :args="[50, 25, '#888888', '#888888']" :position="[0, -0.004, 0]" />
-      <TresGridHelper :args="[50, 25, '#888888', '#888888']" :position="[0, -0.003, 0]" />
+      <TresGridHelper
+        :args="[50, 25, '#888888', '#888888']"
+        :position="[0, -0.004, 0]"
+        :material-color="lighting.gridTint"
+      />
+      <TresGridHelper
+        :args="[50, 25, '#888888', '#888888']"
+        :position="[0, -0.003, 0]"
+        :material-color="lighting.gridTint"
+      />
 
       <!-- Axis-aligned grid lines (X/Z at 0) -->
       <!-- X-axis grid line at Z=0 -->
       <TresMesh :position="[0, -0.002, 0]">
         <TresBoxGeometry :args="[50, 0.001, 0.04]" />
-        <TresMeshBasicMaterial color="#888888" />
+        <TresMeshBasicMaterial :color="axisLineColor" />
       </TresMesh>
       <!-- Z-axis grid line at X=0 -->
       <TresMesh :position="[0, -0.002, 0]">
         <TresBoxGeometry :args="[0.04, 0.001, 50]" />
-        <TresMeshBasicMaterial color="#888888" />
+        <TresMeshBasicMaterial :color="axisLineColor" />
       </TresMesh>
 
       <!-- Origin: axes + small marker -->
-      <TresAxesHelper :args="[3]" :position="[0, 0, 0]" />
+      <TresAxesHelper :args="[3]" :position="[0, 0, 0]" :visible="store.sceneTime === 'day'" />
       <TresMesh :position="[0, 0.05, 0]">
         <TresSphereGeometry :args="[0.07, 16, 16]" />
         <TresMeshStandardMaterial color="#FFD700" />
@@ -173,10 +190,11 @@
 
 <script setup lang="ts">
 import { TresCanvas } from "@tresjs/core";
-import { type Camera, type PerspectiveCamera, Raycaster, Vector2, type Vector3 } from "three";
-import { shallowRef, useTemplateRef, watch } from "vue";
+import { type Camera, Color, type PerspectiveCamera, Raycaster, Vector2, type Vector3 } from "three";
+import { computed, shallowRef, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
-import { OrbitControls, Sky } from "@tresjs/cientos";
+import { OrbitControls } from "@tresjs/cientos";
+import SceneSky from "./SceneSky.vue";
 import RailSegment from "../rail/RailSegment.vue";
 import RailStation from "../rail/RailStation.vue";
 import RailCrossing from "../rail/RailCrossing.vue";
@@ -189,6 +207,7 @@ import SceneryPier from "../scenery/SceneryPier.vue";
 import { useGameStore } from "../../stores/game";
 import { type FollowPose, initialFollowCamera, moveFollowCamera } from "../../utils/followCamera";
 import { AREA_LIMIT } from "../../constants/area";
+import { SCENE_LIGHTING } from "../../constants/timeOfDay";
 import type { Rail } from "../../types/rail";
 import type { ScenePointer } from "../../types/train";
 
@@ -219,6 +238,9 @@ const {
   ghostPier,
   pierCandidates,
 } = storeToRefs(store);
+
+const lighting = computed(() => SCENE_LIGHTING[store.sceneTime]);
+const axisLineColor = computed(() => new Color("#888888").multiply(new Color(lighting.value.gridTint)));
 
 const cameraRef = shallowRef<PerspectiveCamera | null>(null);
 const orbitControls = useTemplateRef<InstanceType<typeof OrbitControls>>("orbitControlsRef");
