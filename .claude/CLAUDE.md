@@ -59,7 +59,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 - `useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation, flipTrainPlacement })` — all key handling. Ctrl / Shift act only when pressed and released alone (any other key, mouse button, drag, wheel or window blur cancels). Ignored in text fields and while a dialog is open
 - `useSheetDrag(open, sheet)` — phone only (< 768px): the sidebar is a bottom sheet, opened / closed by dragging or tapping its handle. The hamburger button is for wider screens
 - `useSaveLoad()` — auto-save (1.5s debounce), manual save (2 slots)
-- `usePresets()` — preset track generators (oval, S-curve, slope, curve-slope, junction station)
+- `usePresets()` — preset track generators (oval, S-curve, slope, curve-slope, junction station, double track, night city). Curve-slope and night city are JSON in `src/data/`, in the save data format
 
 ### Types
 

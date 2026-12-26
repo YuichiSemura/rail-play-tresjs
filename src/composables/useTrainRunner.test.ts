@@ -340,6 +340,7 @@ describe("編成の形", () => {
     ["Uターン・単線複線の分岐", () => usePresets().createDoubleTrackPreset()],
     ["Y字分岐", () => usePresets().createJunctionStationPreset()],
     ["曲線スロープ", () => usePresets().loadCurveSlopePreset()],
+    ["夜景の街", () => usePresets().loadNightCityPreset()],
     ["S字", () => usePresets().createSCurvePreset()],
   ])("%sを走っても、隣の車両の車体と当たらない", async (_, create) => {
     await create();

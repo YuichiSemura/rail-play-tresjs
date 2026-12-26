@@ -265,6 +265,10 @@
                 <li><strong>S字:</strong> 左右カーブを組み合わせた複雑な周回コース（景観付き）</li>
                 <li><strong>スロープ:</strong> 上り・下りスロープと駅・踏切を含む立体コース</li>
                 <li><strong>曲線スロープ:</strong> 曲線スロープを含む高度な3D立体レイアウト</li>
+                <li>
+                  <strong>夜景の街:</strong>
+                  曲線スロープを広げた線路と、ビル街・街灯・観覧車（運転モードの「夜」がおすすめ）
+                </li>
               </ul>
               <p class="text-medium-emphasis mt-2">※ プリセット選択時は既存のレール・建物がすべて削除されます</p>
             </v-expansion-panel-text>
