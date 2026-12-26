@@ -74,6 +74,11 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 
 ## Gotchas
 
+### Vuetify
+
+- `vite-plugin-vuetify` imports only the components / directives used in templates. Anything not written as a tag (e.g. `<component :is="...">`) must be imported by hand
+- `main.ts` must import `vuetify/styles` before any component (CSS layer order)
+
 ### createRail
 
 - Placement (`onPlaneClick`) and preview (`updateGhost`) must use the result of `createRail` as is. Don't adjust the rail afterwards, or the two drift apart
