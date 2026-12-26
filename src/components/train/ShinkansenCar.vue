@@ -10,13 +10,23 @@
     <TresMesh v-for="(stripe, k) in body.stripes" :key="k" :geometry="stripe">
       <TresMeshLambertMaterial v-bind="material" :color="colors.stripeColor" />
     </TresMesh>
+    <TresMesh :geometry="nose ? END_SKIRT : MIDDLE_SKIRT">
+      <TresMeshLambertMaterial v-bind="material" :color="SKIRT_COLOR" />
+    </TresMesh>
     <template v-if="nose">
       <TresMesh :geometry="WINDSHIELD">
         <TresMeshLambertMaterial v-bind="material" :color="GLASS_COLOR" :side="DoubleSide" />
       </TresMesh>
-      <TresMesh v-for="(p, k) in HEADLIGHTS" :key="k" :position="p">
-        <TresSphereGeometry :args="[0.045, 12, 8]" />
-        <TresMeshLambertMaterial v-bind="material" :color="colors.frontWindowColor" />
+      <TresMesh v-for="(rim, k) in HEADLIGHT_RIMS" :key="`rim-${k}`" :geometry="rim">
+        <TresMeshLambertMaterial v-bind="material" :color="GLASS_COLOR" />
+      </TresMesh>
+      <TresMesh v-for="(light, k) in HEADLIGHTS" :key="`light-${k}`" :geometry="light">
+        <TresMeshLambertMaterial
+          v-bind="material"
+          :color="colors.frontWindowColor"
+          :emissive="colors.frontWindowColor"
+          :emissive-intensity="0.6"
+        />
       </TresMesh>
     </template>
     <template v-for="side in [1, -1]" :key="side">
@@ -36,7 +46,17 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { DoubleSide } from "three";
-import { CAR_BACK, END_BODY, HEADLIGHTS, MIDDLE_BODY, NOSE_START, WINDSHIELD } from "./shinkansenGeometry";
+import {
+  CAR_BACK,
+  END_BODY,
+  END_SKIRT,
+  HEADLIGHT_RIMS,
+  HEADLIGHTS,
+  MIDDLE_BODY,
+  MIDDLE_SKIRT,
+  NOSE_START,
+  WINDSHIELD,
+} from "./shinkansenGeometry";
 import type { TrainCustomization } from "../../types/gameObjects";
 
 const { nose } = defineProps<{
@@ -48,6 +68,7 @@ const { nose } = defineProps<{
 
 /** 運転席の窓と、窓まわりの色（どの配色でも黒っぽくして引き締める） */
 const GLASS_COLOR = "#1B222C";
+const SKIRT_COLOR = "#6B747E";
 
 const body = computed(() => (nose ? END_BODY : MIDDLE_BODY));
 

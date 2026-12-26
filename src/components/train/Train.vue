@@ -55,19 +55,19 @@
         <TresConeGeometry :args="[0.4, 1.2, 16]" />
         <TresMeshBasicMaterial :color="arrowColor" />
       </TresMesh>
-      <TresMesh :position="[wheelX, -0.5, 0.8]" :rotation="[0, 0, Math.PI / 2]">
+      <TresMesh :position="[wheelX, -0.5, wheelZ(i === 0)]" :rotation="[0, 0, Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
         <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
-      <TresMesh :position="[-wheelX, -0.5, 0.8]" :rotation="[0, 0, -Math.PI / 2]">
+      <TresMesh :position="[-wheelX, -0.5, wheelZ(i === 0)]" :rotation="[0, 0, -Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
         <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
-      <TresMesh :position="[wheelX, -0.5, -0.8]" :rotation="[0, 0, Math.PI / 2]">
+      <TresMesh :position="[wheelX, -0.5, -wheelZ(i === cars.length - 1)]" :rotation="[0, 0, Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
         <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
-      <TresMesh :position="[-wheelX, -0.5, -0.8]" :rotation="[0, 0, -Math.PI / 2]">
+      <TresMesh :position="[-wheelX, -0.5, -wheelZ(i === cars.length - 1)]" :rotation="[0, 0, -Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
         <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
@@ -98,5 +98,7 @@ const {
 
 const material = computed(() => ({ transparent: ghost, opacity: ghost ? 0.45 : 1 }));
 // 新幹線は車輪を車体の下に収め、細い鼻の横からはみ出さないようにする
-const wheelX = computed(() => (colors.model === "shinkansen" ? 0.3 : 0.5));
+const wheelX = computed(() => (colors.model === "shinkansen" ? 0.26 : 0.5));
+// 鼻のある側の車輪は、細くなる手前まで車体の中央へ寄せる
+const wheelZ = (atNose: boolean) => (colors.model === "shinkansen" && atNose ? 0.5 : 0.8);
 </script>

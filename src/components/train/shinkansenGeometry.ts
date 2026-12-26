@@ -155,5 +155,47 @@ export const WINDSHIELD = loft(noseSections(0.06, 0.34, 8), {
   offset: 0.008,
 });
 
-/** 前照灯の位置（鼻の先寄りの左右） */
-export const HEADLIGHTS = [Math.PI * 0.12, Math.PI * 0.88].map((theta) => sectionPoint(noseSection(0.72), theta));
+const SKIRT_BOTTOM = -0.6; // 台車カバーの下端（車輪の下端 -0.7 より上で、レールに当たらない）
+const SKIRT_BACK = CAR_BACK + 0.03; // 車体の端の板と同じ面に重なると、ちらつく
+const SKIRT_FRONT = 0.8; // 鼻のどこまでカバーを付けるか（noseSection の t）
+
+/** 台車カバーの断面。上の端は車体の中に隠れる */
+const skirtSection = ({ z, a }: Section, bottom = SKIRT_BOTTOM): Section => {
+  const top = -0.32;
+  return { z, a: a * 0.96, cy: (top + bottom) / 2, b: (top - bottom) / 2, n: 8 };
+};
+
+const skirt = (sections: Section[]) =>
+  loft(sections, { from: () => 0, to: () => Math.PI * 2, cols: RING + 1, caps: ["back", "front"] });
+
+/** 台車カバー（車輪の上半分を隠す） */
+export const MIDDLE_SKIRT = skirt([bodySection(SKIRT_BACK), bodySection(-SKIRT_BACK)].map((sec) => skirtSection(sec)));
+
+/** 先頭車の台車カバー。鼻に沿って細くなり、前の端は少し持ち上がる */
+export const END_SKIRT = skirt([
+  skirtSection(bodySection(SKIRT_BACK)),
+  ...Array.from({ length: 13 }, (_, i) => {
+    const u = i / 12;
+    return skirtSection(noseSection(SKIRT_FRONT * u), SKIRT_BOTTOM + 0.12 * u ** 3);
+  }),
+]);
+
+/** 前照灯: 鼻の左右の面に沿って、後ろへ切れ上がる細長い形。grow だけ外へ広げる */
+const headlights = (grow: number, offset: number) => {
+  const t0 = 0.54 - grow;
+  const t1 = 0.78 + grow;
+  const u = (sec: Section) => ((sec.z - NOSE_START) / (NOSE_TIP - NOSE_START) - t0) / (t1 - t0);
+  const center = (sec: Section) => Math.PI * (0.2 - 0.09 * u(sec));
+  const half = (sec: Section) => Math.PI * (0.042 + grow) * Math.sqrt(Math.max(0, Math.sin(Math.PI * u(sec))));
+  const low = (sec: Section) => center(sec) - half(sec);
+  const high = (sec: Section) => center(sec) + half(sec);
+  const sections = noseSections(t0, t1, 16);
+  return [
+    loft(sections, { from: low, to: high, cols: 5, offset }),
+    loft(sections, { from: (sec) => Math.PI - high(sec), to: (sec) => Math.PI - low(sec), cols: 5, offset }),
+  ];
+};
+
+/** 前照灯と、そのまわりの黒い縁 */
+export const HEADLIGHTS = headlights(0, 0.012);
+export const HEADLIGHT_RIMS = headlights(0.02, 0.006);
