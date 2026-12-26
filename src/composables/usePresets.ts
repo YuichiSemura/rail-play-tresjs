@@ -345,10 +345,8 @@ export function usePresets() {
     // 2編成目（色は1編成目と違うもの）
     if (store.trains.length < 2) {
       const used = store.trains.map((t) => t.customization.bodyColor);
-      const preset =
-        TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ??
-        TRAIN_COLOR_PRESETS[1];
-      store.addTrain({ ...preset.colors }, DEFAULT_CAR_COUNT);
+      const preset = TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ?? TRAIN_COLOR_PRESETS[1];
+      store.addTrain({ model: "commuter", ...preset.colors }, DEFAULT_CAR_COUNT);
     }
 
     store.isRailsLocked = true;
