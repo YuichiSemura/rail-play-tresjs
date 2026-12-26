@@ -835,42 +835,49 @@
   "buildings": [
     {
       "position": [2, 0, 11],
-      "height": 2.7,
-      "color": "#5DADE2",
+      "kind": "tower",
+      "height": 3.9,
+      "color": "#A3B8C8",
       "rotation": [0, 0, 0]
     },
     {
       "position": [10, 0, 5],
-      "height": 2.1,
-      "color": "#A9CCE3",
+      "kind": "apartment",
+      "height": 1.8,
+      "color": "#D9B48F",
       "rotation": [0, 0, 0]
     },
     {
       "position": [3, 0, -7],
+      "kind": "office",
       "height": 1.5,
       "color": "#5499C7",
       "rotation": [0, 0, 0]
     },
     {
       "position": [-6, 0, 5],
-      "height": 1.5,
-      "color": "#A9CCE3",
+      "kind": "shop",
+      "height": 0.9,
+      "color": "#E53935",
       "rotation": [0, 0, 0]
     },
     {
       "position": [-7, 0, 7],
-      "height": 2.1,
-      "color": "#5499C7",
+      "kind": "apartment",
+      "height": 2.4,
+      "color": "#C98B6B",
       "rotation": [0, 0, 0]
     },
     {
       "position": [-4, 0, 7],
+      "kind": "office",
       "height": 2.7,
       "color": "#5DADE2",
       "rotation": [0, 0, 0]
     },
     {
       "position": [6, 0, -1],
+      "kind": "office",
       "height": 2.7,
       "color": "#5DADE2",
       "rotation": [0, 0, 0]

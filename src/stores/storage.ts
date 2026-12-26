@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { watch } from "vue";
 import type { Rail } from "../types/rail";
 import type { Vec3, GameMode } from "../types/common";
+import type { BuildingData } from "../types/gameObjects";
 
 export type SaveData = {
   version: string;
@@ -9,7 +10,7 @@ export type SaveData = {
   title?: string;
   rails: Rail[];
   trees: Array<{ position: Vec3; rotation?: Vec3 }>;
-  buildings: Array<{ position: Vec3; height?: number; color?: string; rotation?: Vec3 }>;
+  buildings: BuildingData[];
   piers: Array<{ position: Vec3; height?: number; rotation?: Vec3 }>;
   gameMode?: GameMode;
   isRailsLocked?: boolean;

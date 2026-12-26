@@ -131,6 +131,8 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
   - When rails change, routes are remapped by rail id + port side; trains that can't stay are re-placed at a free spot
   - Build mode stops all trains
 - Time of day: `store.timeOfDay` is what the user chose (run mode; not saved, not in history); drawing must use `store.sceneTime`, which is always `day` outside run mode. Scene colors are in `SCENE_LIGHTING`, the sky in `SceneSky.vue`
+- Buildings: `BuildingData.kind` (missing in old saves = `office`); heights / colors per kind in `BUILDING_KINDS` (`constants/scenery.ts`). Geometry in `buildingGeometry.ts`, merged per part and cached by kind / height / lit pattern (`litVariant`, from the position) — shared, so never dispose it. Front is +z
+  - `store.nextBuilding` is decided before placement so the preview and the placed building match; call `rollNextBuilding()` after placing
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 
 ## Constants Reference

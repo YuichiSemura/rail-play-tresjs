@@ -58,3 +58,10 @@ export const TRAIN_LIGHTS: Record<TimeOfDay, TrainLights> = {
 
 export const WINDOW_LIGHT_COLOR = "#FFD58A";
 export const TAIL_LIGHT_COLOR = "#FF0000";
+
+/** 時間帯ごとの、ビルの明かりの強さ（0 なら消灯） */
+export const BUILDING_LIGHTS: Record<TimeOfDay, { window: number; sign: number; beacon: number }> = {
+  day: { window: 0, sign: 0, beacon: 0 },
+  evening: { window: 0.6, sign: 0.5, beacon: 0.6 },
+  night: { window: 0.9, sign: 0.9, beacon: 0.9 },
+};

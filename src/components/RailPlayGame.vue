@@ -121,8 +121,7 @@ import { useUndoRedo } from "../composables/useUndoRedo";
 import { useKeyboardShortcuts } from "../composables/useKeyboardShortcuts";
 import { useSaveLoad } from "../composables/useSaveLoad";
 import { useSheetDrag } from "../composables/useSheetDrag";
-import { BUILDING_COLORS } from "../constants/scenery";
-import { snapToGrid } from "../utils/math";
+import { hasObjectAt, snapToGrid } from "../utils/math";
 import RailPlayScene from "./scene/RailPlayScene.vue";
 import BuildPanel from "./panels/BuildPanel.vue";
 import RunPanel from "./panels/RunPanel.vue";
@@ -211,11 +210,11 @@ const addTreeAt = (x: number, z: number) => {
 const addBuildingAt = (x: number, z: number) => {
   const px = snapToGrid(x);
   const pz = snapToGrid(z);
-  if (!buildings.value.some((b) => Math.hypot(b.position[0] - px, b.position[2] - pz) < 0.1)) {
-    const color = BUILDING_COLORS[Math.floor(Math.random() * BUILDING_COLORS.length)];
-    const height = 1.5 + Math.floor(Math.random() * 3) * 0.6;
+  if (!hasObjectAt(buildings.value, px, pz)) {
     saveToHistory();
-    buildings.value.push({ position: [px, 0, pz], height, color, rotation: [0, getPlacementRotation(), 0] });
+    buildings.value.push({ position: [px, 0, pz], ...store.nextBuilding, rotation: [0, getPlacementRotation(), 0] });
+    store.rollNextBuilding();
+    updateGhost();
   }
 };
 
@@ -466,6 +465,13 @@ watch(gameMode, () => {
 watch(
   () => store.switchFacing,
   () => updateGhost(),
+);
+watch(
+  () => store.buildingChoice,
+  () => {
+    store.rollNextBuilding();
+    updateGhost();
+  },
 );
 watch([() => store.straightLength, () => store.straightPlacement, () => store.curveRadius], () => updateGhost());
 watch(

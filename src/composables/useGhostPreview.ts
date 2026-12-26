@@ -1,7 +1,7 @@
 import { useGameStore } from "../stores/game";
 import { generatePierCandidates } from "../geometry";
 import { createRail } from "./createRail";
-import { snapToGrid } from "../utils/math";
+import { hasObjectAt, snapToGrid } from "../utils/math";
 import { isRailTool } from "../types/gameObjects";
 import type { Vec3 } from "../types/common";
 
@@ -84,15 +84,15 @@ export function useGhostPreview() {
       return;
     }
 
-    // ビルのゴースト（標準色・高さ）
+    // ビルのゴースト（次に置くビルそのもの）
     if (store.selectedTool === "building") {
       if (!store.lastPointer) return;
       const px = snapToGrid(store.lastPointer.x);
       const pz = snapToGrid(store.lastPointer.z);
+      if (hasObjectAt(store.buildings, px, pz)) return;
       store.ghostBuilding = {
         position: [px, 0, pz],
-        height: 1.8,
-        color: "#7FB3D5",
+        ...store.nextBuilding,
         rotation: [0, store.placementYaw, 0],
       };
       return;

@@ -14,11 +14,11 @@ import {
   type RailPort,
 } from "../geometry";
 import { RAIL_DOUBLE_CURVE_RADIUS } from "../constants/rail";
-import { BUILDING_COLORS } from "../constants/scenery";
+import { BUILDING_KINDS } from "../constants/scenery";
 import { DEFAULT_CAR_COUNT, nextTrainCustomization } from "../constants/train";
 import type { Rail, Pose } from "../types/rail";
 import type { Vec3 } from "../types/common";
-import type { TreeData, BuildingData, PierData } from "../types/gameObjects";
+import type { TreeData, BuildingData, BuildingKind, PierData } from "../types/gameObjects";
 
 type RailMaker = (pose: Pose) => Rail;
 
@@ -64,6 +64,12 @@ const layTrack = (start: Pose = { point: [0, 0, 0], theta: 0 }) => {
     pose = portPose(mergeRail, "start");
   };
   return { rails, add, addPassing };
+};
+
+/** プリセットに置くビル。高さと色は、その種類のものを順に使う */
+const presetBuilding = (kind: BuildingKind, i: number) => {
+  const { heights, colors } = BUILDING_KINDS[kind];
+  return { kind, height: heights[i % heights.length], color: colors[i % colors.length] };
 };
 
 /**
@@ -120,8 +126,7 @@ export function usePresets() {
       trees: placeAround(5, 3.0).map((position) => ({ position })),
       buildings: placeAround(5, 4.5).map((position, i) => ({
         position,
-        height: 1.5 + (i % 3) * 0.6,
-        color: BUILDING_COLORS[i % BUILDING_COLORS.length],
+        ...presetBuilding((["office", "apartment", "shop"] as const)[i % 3], i),
       })),
     });
   };
@@ -166,23 +171,22 @@ export function usePresets() {
       [7, -1],
     ];
     // 初期カメラから駅が隠れないよう、街並みは高架の奥に置く
-    const buildingSpecs: Vec3[] = [
-      [-6, -8, 1.5],
-      [-4, -7, 2.1],
-      [-2, -8, 2.7],
-      [0, -7, 1.5],
-      [2, -8, 2.1],
-      [4, -7, 2.7],
-      [-4, -1, 1.5],
-      [4, -1, 2.1],
+    const buildingSpecs: [number, number, BuildingKind][] = [
+      [-6, -8, "apartment"],
+      [-4, -7, "office"],
+      [-2, -8, "tower"],
+      [0, -7, "office"],
+      [2, -8, "apartment"],
+      [4, -7, "office"],
+      [-4, -1, "shop"],
+      [4, -1, "shop"],
     ];
     applyPreset({
       rails,
       trees: treePositions.map(([x, z]) => ({ position: [x, 0, z] })),
-      buildings: buildingSpecs.map(([x, z, height], i) => ({
+      buildings: buildingSpecs.map(([x, z, kind], i) => ({
         position: [x, 0, z],
-        height,
-        color: BUILDING_COLORS[i % BUILDING_COLORS.length],
+        ...presetBuilding(kind, i),
       })),
       piers: generatePierCandidates(rails).map((c) => ({
         position: c.position,
