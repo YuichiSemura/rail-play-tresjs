@@ -71,13 +71,13 @@ describe("自動保存", () => {
 
   it("保存すると、画面に出す情報も更新される", async () => {
     const { store, storage } = openPage();
-    expect(storage.info).toBeNull();
+    expect(storage.infos.auto).toBeNull();
     store.trees = [{ position: [3, 0, 3] }];
     await waitAutoSave();
-    expect(storage.info).toMatchObject({ treesCount: 1, railsCount: 0 });
+    expect(storage.infos.auto).toMatchObject({ treesCount: 1, railsCount: 0 });
     store.trees.push({ position: [4, 0, 4] });
     await waitAutoSave();
-    expect(storage.info).toMatchObject({ treesCount: 2 });
+    expect(storage.infos.auto).toMatchObject({ treesCount: 2 });
   });
 
   it("続けて変更しても、落ち着いてから1回だけ保存する", async () => {
@@ -113,10 +113,8 @@ describe("自動保存", () => {
 
 describe.each([1, 2] as const)("手動保存 %i", (slot) => {
   const other = slot === 1 ? 2 : 1;
-  const save = ({ saveLoad }: ReturnType<typeof openPage>) =>
-    slot === 1 ? saveLoad.handleSaveManual1() : saveLoad.handleSaveManual2();
-  const load = ({ saveLoad }: ReturnType<typeof openPage>) =>
-    slot === 1 ? saveLoad.handleLoadManual1() : saveLoad.handleLoadManual2();
+  const save = ({ saveLoad }: ReturnType<typeof openPage>) => saveLoad.handleSaveManual(slot);
+  const load = ({ saveLoad }: ReturnType<typeof openPage>) => saveLoad.handleLoadManual(slot);
 
   it("確認してから保存し、復元できる。もう片方には影響しない", () => {
     const page = openPage();

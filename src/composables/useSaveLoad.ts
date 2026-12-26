@@ -1,5 +1,5 @@
 import { useGameStore } from "../stores/game";
-import { useStorageStore } from "../stores/storage";
+import { countObjects, useStorageStore, type ManualSlot, type SaveInfo, type SaveSlot } from "../stores/storage";
 import type { Rail } from "../types/rail";
 import type { GameMode } from "../types/common";
 import type { TreeData, BuildingData, PierData } from "../types/gameObjects";
@@ -16,17 +16,15 @@ export function useSaveLoad() {
   const store = useGameStore();
   const storage = useStorageStore();
 
-  const loadGameData = () => {
-    const res = storage.load();
+  /** 保存データを読み込んで復元し、結果を通知する */
+  const loadGameData = (slot: SaveSlot) => {
+    const res = storage.load(slot);
     if (!res.ok) {
       store.showNotification(res.message, "warning");
-      return false;
+      return;
     }
     restoreFromSaveData(res.data);
-
-    const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
-    store.showNotification(`ゲームデータを復元しました（${totalItems}個のオブジェクト）`, "success");
-    return true;
+    store.showNotification(`${res.message}（${countObjects(store)}個のオブジェクト）`, "success");
   };
 
   const clearAllRails = () => {
@@ -55,17 +53,7 @@ export function useSaveLoad() {
   });
 
   /** 保存確認メッセージの組み立て */
-  const buildSaveMessage = (
-    slotLabel: string,
-    existingData: {
-      timestamp: number;
-      title?: string;
-      railsCount: number;
-      treesCount: number;
-      buildingsCount: number;
-      piersCount: number;
-    } | null,
-  ) => {
+  const buildSaveMessage = (slotLabel: string, existingData: SaveInfo | null) => {
     let message = `現在のデータを${slotLabel}に保存しますか？<br><br>`;
     message += "<strong>保存予定のデータ:</strong><br>";
     if (store.currentTitle) {
@@ -88,19 +76,7 @@ export function useSaveLoad() {
   };
 
   /** ロード確認メッセージの組み立て */
-  const buildLoadMessage = (
-    slotLabel: string,
-    saveInfo: {
-      timestamp: number;
-      title?: string;
-      railsCount: number;
-      treesCount: number;
-      buildingsCount: number;
-      piersCount: number;
-    },
-  ) => {
-    const currentItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
-
+  const buildLoadMessage = (slotLabel: string, saveInfo: SaveInfo) => {
     let message = `${slotLabel}データを復元しますか？<br><br>`;
     message += "<strong>復元予定のデータ:</strong><br>";
     message += `・保存日時: ${new Date(saveInfo.timestamp).toLocaleString()}<br>`;
@@ -112,7 +88,7 @@ export function useSaveLoad() {
     message += `・ビル: ${saveInfo.buildingsCount}本<br>`;
     message += `・橋脚: ${saveInfo.piersCount}本<br>`;
 
-    if (currentItems > 0) {
+    if (countObjects(store) > 0) {
       message += "<br><strong>現在のデータ（破棄されます）:</strong><br>";
       if (store.currentTitle) {
         message += `・タイトル: "${escapeHtml(store.currentTitle)}"<br>`;
@@ -150,84 +126,34 @@ export function useSaveLoad() {
     store.resetToOrbit();
   };
 
-  const handleSaveManual1 = () => {
-    const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
-    if (totalItems === 0) {
+  const handleSaveManual = (slot: ManualSlot) => {
+    if (countObjects(store) === 0) {
       store.showNotification("保存するデータがありません", "warning");
       return;
     }
 
-    const existingData = storage.getManualInfo1();
-    const message = buildSaveMessage("保存1", existingData);
-    store.showConfirmDialog("保存1への保存確認", message, () => {
-      const res = storage.saveManual1(buildPayload());
+    const message = buildSaveMessage(`保存${slot}`, storage.getInfo(slot));
+    store.showConfirmDialog(`保存${slot}への保存確認`, message, () => {
+      const res = storage.save(slot, buildPayload());
       store.showNotification(res.message, res.ok ? "success" : "warning");
     });
   };
 
-  const handleSaveManual2 = () => {
-    const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
-    if (totalItems === 0) {
-      store.showNotification("保存するデータがありません", "warning");
-      return;
-    }
-
-    const existingData = storage.getManualInfo2();
-    const message = buildSaveMessage("保存2", existingData);
-    store.showConfirmDialog("保存2への保存確認", message, () => {
-      const res = storage.saveManual2(buildPayload());
-      store.showNotification(res.message, res.ok ? "success" : "warning");
-    });
-  };
-
-  const handleLoadManual1 = () => {
-    const saveInfo = storage.getManualInfo1();
+  const handleLoadManual = (slot: ManualSlot) => {
+    const saveInfo = storage.getInfo(slot);
     if (!saveInfo) {
-      store.showNotification("保存1データが見つかりません", "warning");
+      store.showNotification(`保存${slot}データが見つかりません`, "warning");
       return;
     }
 
-    const message = buildLoadMessage("保存1", saveInfo);
-    store.showConfirmDialog("保存1データの復元確認", message, () => {
-      const res = storage.loadManual1();
-      if (!res.ok) {
-        store.showNotification(res.message, "warning");
-        return;
-      }
-
-      restoreFromSaveData(res.data);
-
-      const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
-      store.showNotification(`保存1データを復元しました（${totalItems}個のオブジェクト）`, "success");
-    });
-  };
-
-  const handleLoadManual2 = () => {
-    const saveInfo = storage.getManualInfo2();
-    if (!saveInfo) {
-      store.showNotification("保存2データが見つかりません", "warning");
-      return;
-    }
-
-    const message = buildLoadMessage("保存2", saveInfo);
-    store.showConfirmDialog("保存2データの復元確認", message, () => {
-      const res = storage.loadManual2();
-      if (!res.ok) {
-        store.showNotification(res.message, "warning");
-        return;
-      }
-
-      restoreFromSaveData(res.data);
-
-      const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
-      store.showNotification(`保存2データを復元しました（${totalItems}個のオブジェクト）`, "success");
-    });
+    const message = buildLoadMessage(`保存${slot}`, saveInfo);
+    store.showConfirmDialog(`保存${slot}データの復元確認`, message, () => loadGameData(slot));
   };
 
   /** onMounted 内で呼ぶ初期化処理 */
   const initSaveLoad = () => {
-    if (storage.has()) {
-      loadGameData();
+    if (storage.has("auto")) {
+      loadGameData("auto");
     }
 
     return storage.startAutoSave(buildPayload, { debounceMs: 1500, immediate: false });
@@ -236,10 +162,8 @@ export function useSaveLoad() {
   return {
     storage,
     clearAllRails,
-    handleSaveManual1,
-    handleSaveManual2,
-    handleLoadManual1,
-    handleLoadManual2,
+    handleSaveManual,
+    handleLoadManual,
     initSaveLoad,
   };
 }
