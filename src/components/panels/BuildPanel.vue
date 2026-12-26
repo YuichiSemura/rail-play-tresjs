@@ -74,7 +74,6 @@
           :color="isSelected ? 'primary' : undefined"
           :variant="isSelected ? 'elevated' : 'outlined'"
           @click="toggle"
-          :disabled="store.isRailsLocked"
         >
           <v-icon>mdi-boom-gate</v-icon>
           踏切
@@ -85,10 +84,9 @@
           :color="isSelected ? 'primary' : undefined"
           :variant="isSelected ? 'elevated' : 'outlined'"
           @click="toggle"
-          :disabled="store.isRailsLocked"
         >
           <v-icon>mdi-train</v-icon>
-          駅ホーム
+          駅
         </v-btn>
       </v-item>
       <v-item value="switch" v-slot="{ isSelected, toggle }">
@@ -219,6 +217,13 @@
         </v-btn>
       </v-btn-toggle>
       <div class="text-body-small text-medium-emphasis mt-1">左右はカーソルのある側で決まります</div>
+    </div>
+
+    <div
+      v-if="store.selectedTool === 'station' || store.selectedTool === 'crossing'"
+      class="px-2 pb-2 text-body-small text-medium-emphasis"
+    >
+      明るい色の直線レールをクリックすると{{ store.selectedTool === "station" ? "駅" : "踏切" }}に変わります。もう一度クリックすると直線に戻ります
     </div>
 
     <!-- rotate ツール削除 -->
@@ -432,8 +437,6 @@ watch(
         "slope",
         "curve-slope-up",
         "curve-slope-down",
-        "station",
-        "crossing",
         "switch",
         "switch-y",
         "switch-double",

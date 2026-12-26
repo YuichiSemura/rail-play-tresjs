@@ -1,6 +1,6 @@
 import { useGameStore } from "../stores/game";
 import { useRailsGeometry } from "./useRailsGeometry";
-import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_STRAIGHT_HALF_LENGTH, RAIL_SLOPE_RUN } from "../constants/rail";
+import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_SLOPE_RUN } from "../constants/rail";
 import type { Rail, Pose } from "../types/rail";
 
 /**
@@ -17,8 +17,6 @@ export function useGhostPreview(
       | "slope"
       | "curve-slope-up"
       | "curve-slope-down"
-      | "station"
-      | "crossing"
       | "switch"
       | "switch-y"
       | "switch-double"
@@ -84,8 +82,6 @@ export function useGhostPreview(
       store.selectedTool === "slope" ||
       store.selectedTool === "curve-slope-up" ||
       store.selectedTool === "curve-slope-down" ||
-      store.selectedTool === "station" ||
-      store.selectedTool === "crossing" ||
       store.selectedTool === "switch" ||
       store.selectedTool === "switch-y" ||
       store.selectedTool === "switch-double"
@@ -112,13 +108,11 @@ export function useGhostPreview(
             | "slope"
             | "curve-slope-up"
             | "curve-slope-down"
-            | "station"
-            | "crossing"
             | "switch"
             | "switch-y"
             | "switch-double"
         );
-        if (gr.type === "straight" || gr.type === "slope" || gr.type === "station" || gr.type === "crossing") {
+        if (gr.type === "straight" || gr.type === "slope") {
           gr.rotation = [gr.rotation[0], desired, gr.rotation[2]];
           const [ix, iy, iz] = gr.position;
           const len = gr.type === "straight" ? store.straightLength / 2 : RAIL_SLOPE_RUN / 2;
@@ -131,17 +125,10 @@ export function useGhostPreview(
               start: [ix - dirX * len, iy, iz - dirZ * len],
               end: [ix + dirX * len, iy, iz + dirZ * len],
             };
-          } else if (gr.type === "slope") {
+          } else {
             gr.connections = {
               start: [ix - dirX * len, startY, iz - dirZ * len],
               end: [ix + dirX * len, endY, iz + dirZ * len],
-            };
-          } else {
-            // station/crossing は直線と同一再計算（水平）
-            const len2 = RAIL_STRAIGHT_HALF_LENGTH;
-            gr.connections = {
-              start: [ix - dirX * len2, iy, iz - dirZ * len2],
-              end: [ix + dirX * len2, iy, iz + dirZ * len2],
             };
           }
         } else if (gr.type === "curve") {
@@ -202,12 +189,6 @@ export function useGhostPreview(
         } catch {
           return;
         }
-      } else if (store.selectedTool === "station") {
-        if (!store.lastPointer) return;
-        store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "station");
-      } else if (store.selectedTool === "crossing") {
-        if (!store.lastPointer) return;
-        store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "crossing");
       } else if (store.selectedTool === "curve-slope-up") {
         if (!store.lastPointer) return;
         store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, "curve-slope-up");

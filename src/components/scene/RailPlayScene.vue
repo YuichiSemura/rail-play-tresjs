@@ -74,7 +74,7 @@
       </TresMesh>
 
       <!-- Rails -->
-      <RailSegment v-for="rail in correctedRails" :key="rail.id" :rail="rail" @click="onRailClick" />
+      <RailSegment v-for="rail in correctedRails" :key="rail.id" :rail="rail" @click="onRailClick" @pointermove="onRailPointerMove" />
       <RailJoints />
 
       <!-- Station platforms are rendered inside RailSegment component -->
@@ -117,6 +117,22 @@
       <!-- 挿入でずれる側の線路 -->
       <RailSegment v-for="rail in ghostMovedRails" :key="`ghost-moved-${rail.id}`" :rail="rail" :ghost="true" />
 
+      <!-- 駅・踏切に変えたときのプレビュー（クリックとポインタ移動は下のレールに通す） -->
+      <TresGroup v-if="ghostConversion" pointer-events="none">
+        <RailStation
+          v-if="ghostConversion.type === 'station'"
+          :position="ghostConversion.rail.position"
+          :rotation="ghostConversion.rail.rotation"
+          :ghost="true"
+        />
+        <RailCrossing
+          v-else
+          :position="ghostConversion.rail.position"
+          :rotation="ghostConversion.rail.rotation"
+          :ghost="true"
+        />
+      </TresGroup>
+
       <!-- Ghost tree/building preview -->
       <SceneryTree v-if="ghostTree" :position="ghostTree.position" :rotation="ghostTree.rotation" :ghost="true" />
       <SceneryBuilding
@@ -147,7 +163,6 @@
         :candidate="true"
       />
 
-      <!-- Ghost station preview is rendered inside RailSegment component -->
     </TresCanvas>
   </div>
 </template>
@@ -158,6 +173,8 @@ import { shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { OrbitControls, Sky } from "@tresjs/cientos";
 import RailSegment from "../rail/RailSegment.vue";
+import RailStation from "../rail/RailStation.vue";
+import RailCrossing from "../rail/RailCrossing.vue";
 import RailJoints from "../rail/RailJoints.vue";
 import Train from "../train/Train.vue";
 import SceneryTree from "../scenery/SceneryTree.vue";
@@ -189,6 +206,7 @@ const {
   trainCustomization,
   ghostRail,
   ghostMovedRails,
+  ghostConversion,
   ghostTree,
   ghostBuilding,
   ghostPier,
@@ -202,6 +220,7 @@ const emit = defineEmits<{
   planeClick: [event: ClickEvent];
   planePointerMove: [event: ClickEvent];
   railClick: [rail: Rail];
+  railPointerMove: [rail: Rail];
   treeClick: [index: number];
   buildingClick: [index: number];
   pierClick: [index: number];
@@ -221,6 +240,10 @@ const onPlanePointerMove = (event: ClickEvent) => {
 
 const onRailClick = (rail: Rail) => {
   emit("railClick", rail);
+};
+
+const onRailPointerMove = (rail: Rail) => {
+  emit("railPointerMove", rail);
 };
 
 const onTreeClick = (index: number) => {

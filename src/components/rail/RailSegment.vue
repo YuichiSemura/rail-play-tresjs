@@ -1,6 +1,6 @@
 <template>
   <!-- ゴーストはレイキャスト対象から外し、床へのクリック・ポインタ移動を遮らない -->
-  <TresGroup ref="root" @click="onClick" :pointer-events="ghost ? 'none' : undefined">
+  <TresGroup ref="root" @click="onClick" @pointermove="onPointerMove" :pointer-events="ghost ? 'none' : undefined">
     <!-- Straight rail -->
     <TresGroup v-if="rail.type === 'straight'" :key="`straight-${rail.id}`" :position="[0, RAIL_HEIGHT / 2, 0]">
       <TresMesh :position="rail.position" :rotation="rail.rotation">
@@ -110,7 +110,7 @@
         <TresMesh :position="rail.position" :rotation="rail.rotation">
           <TresBoxGeometry :args="[RAIL_STRAIGHT_FULL_LENGTH, RAIL_HEIGHT, RAIL_THICKNESS]" />
           <TresMeshLambertMaterial
-            :color="ghost ? '#6AA0FF' : '#4169E1'"
+            :color="railColor"
             :transparent="ghost"
             :opacity="ghost ? 0.35 : 1"
             :side="2"
@@ -125,7 +125,7 @@
         <TresMesh :position="rail.position" :rotation="rail.rotation">
           <TresBoxGeometry :args="[RAIL_STRAIGHT_FULL_LENGTH, RAIL_HEIGHT, RAIL_THICKNESS]" />
           <TresMeshLambertMaterial
-            :color="ghost ? '#6AA0FF' : '#4169E1'"
+            :color="railColor"
             :transparent="ghost"
             :opacity="ghost ? 0.35 : 1"
             :side="2"
@@ -187,11 +187,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   click: [rail: Rail];
+  pointermove: [rail: Rail];
 }>();
 
 const onClick = () => {
   if (props.ghost) return;
   emit("click", props.rail);
+};
+
+const onPointerMove = () => {
+  if (props.ghost) return;
+  emit("pointermove", props.rail);
 };
 
 const store = useGameStore();
@@ -203,7 +209,15 @@ const straightLength = computed(() => {
   return Math.hypot(end[0] - start[0], end[2] - start[2]);
 });
 
-const railColor = computed(() => (props.ghost ? "#6AA0FF" : props.inactive ? "#9AA4B8" : "#4169E1"));
+const railColor = computed(() => {
+  if (props.ghost) return "#6AA0FF";
+  if (props.inactive) return "#9AA4B8";
+  // 駅・踏切ツールの選択中は、変えられるレールを明るくし、カーソルが指しているレールを目立たせる
+  if (store.convertibleRailIds.has(props.rail.id)) {
+    return store.hoveredRailId === props.rail.id ? "#FFB300" : "#5CC8FF";
+  }
+  return "#4169E1";
+});
 
 // 分岐レールの2本の通り道（start → end / start → branch）
 const switchPaths = computed(() => {

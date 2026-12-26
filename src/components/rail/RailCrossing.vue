@@ -309,7 +309,6 @@ const props = withDefaults(
   }
 );
 
-const ghost = props.ghost ?? false;
 
 // 色
 const poleYellow = "#ffd04a";
@@ -379,12 +378,8 @@ const rightStripeZs = computed(() => {
   return zs;
 });
 
-const position = props.position;
-const rotation = props.rotation ?? [0, 0, 0];
-// 全体スケール
-const scale = props.scale ?? 2 / 3;
 // スケールしても遮断桿の世界高さを維持するためのローカルY位置
-const barrierHeightLocal = (props.poleHeight / 2) * scale;
+const barrierHeightLocal = (props.poleHeight / 2) * props.scale;
 </script>
 
 <style scoped></style>
