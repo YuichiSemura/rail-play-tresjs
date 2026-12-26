@@ -1,6 +1,7 @@
 import { ref, watch } from "vue";
 import { useGameStore } from "../stores/game";
 import { angleLerp, lerp, lerp3 } from "../utils/math";
+import { type FollowState, nextFollowState } from "../utils/followCamera";
 import type { TrainPosePayload } from "./useTrainRunner";
 import type { Vec3 } from "../types/common";
 
@@ -36,10 +37,13 @@ export function useCameraController() {
 
   //　フロントカメラとフォローカメラの処理
   let smoothedYaw: number | null = null;
+  let followState: FollowState | null = null;
   const handleTrainPose = (payload: TrainPosePayload) => {
-    // フォローモード: 2両目を注視点として設定
-    if (store.cameraMode === "follow" && payload.secondCarPosition) {
-      store.followTarget = payload.secondCarPosition;
+    // フォローモード: 先頭車両を追う。カメラ自体は、ユーザーの操作と合わせて RailPlayScene が動かす
+    if (store.cameraMode === "follow") {
+      const { leadCarPosition: lead, rotation, cut, dt } = payload;
+      followState = nextFollowState(followState, { lead, yaw: rotation[1], cut, dt });
+      store.followPose = followState;
       return;
     }
 
@@ -89,6 +93,9 @@ export function useCameraController() {
   watch(
     () => store.cameraMode,
     (mode) => {
+      // 次に注視を始めるときは、最初の位置から
+      followState = null;
+      store.followPose = null;
       if (mode === "orbit") {
         store.resetToOrbit();
       }

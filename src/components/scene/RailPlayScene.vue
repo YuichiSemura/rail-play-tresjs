@@ -16,17 +16,16 @@
         ref="cameraRef"
         :position="cameraPosition"
         :rotation="cameraRotation"
-        :fov="cameraMode === 'orbit' ? 50 : 70"
+        :fov="cameraMode === 'front' ? 70 : 50"
       />
 
       <!-- Controls (orbit と follow モード時) -->
       <OrbitControls
         v-if="cameraMode === 'orbit' || cameraMode === 'follow'"
         ref="orbitControlsRef"
-        :target="cameraMode === 'follow' ? followTarget : undefined"
         :maxPolarAngle="Math.PI / 2 - 0.005"
-        :minDistance="3"
-        :maxDistance="cameraMode === 'follow' ? 6 : 70"
+        :minDistance="cameraMode === 'follow' ? 1.5 : 3"
+        :maxDistance="cameraMode === 'follow' ? 8 : 70"
         :minAzimuthAngle="-Infinity"
         :maxAzimuthAngle="Infinity"
         :minPolarAngle="0"
@@ -175,7 +174,7 @@
 <script setup lang="ts">
 import { TresCanvas } from "@tresjs/core";
 import { type Camera, type PerspectiveCamera, Raycaster, Vector2, type Vector3 } from "three";
-import { shallowRef, watch } from "vue";
+import { shallowRef, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { OrbitControls, Sky } from "@tresjs/cientos";
 import RailSegment from "../rail/RailSegment.vue";
@@ -188,6 +187,7 @@ import SceneryTree from "../scenery/SceneryTree.vue";
 import SceneryBuilding from "../scenery/SceneryBuilding.vue";
 import SceneryPier from "../scenery/SceneryPier.vue";
 import { useGameStore } from "../../stores/game";
+import { type FollowPose, initialFollowCamera, moveFollowCamera } from "../../utils/followCamera";
 import { AREA_LIMIT } from "../../constants/area";
 import type { Rail } from "../../types/rail";
 import type { ScenePointer } from "../../types/train";
@@ -205,7 +205,6 @@ const {
   cameraPosition,
   cameraRotation,
   cameraMode,
-  followTarget,
   correctedRails,
   trees,
   buildings,
@@ -222,6 +221,7 @@ const {
 } = storeToRefs(store);
 
 const cameraRef = shallowRef<PerspectiveCamera | null>(null);
+const orbitControls = useTemplateRef<InstanceType<typeof OrbitControls>>("orbitControlsRef");
 const wrapperRef = shallowRef<HTMLElement | null>(null);
 
 // Emits
@@ -317,8 +317,30 @@ watch(cameraRef, (camera) => {
   if (camera) camera.rotation.order = "YXZ";
 });
 
+// 車両注視: 列車が動いた分だけカメラも動かす。列車から見た位置は、ドラッグやズームで変えたまま保たれる
+let followed: FollowPose | null = null;
+watch(
+  () => store.followPose,
+  (pose) => {
+    if (!pose) {
+      followed = null;
+      return;
+    }
+    const camera = cameraRef.value;
+    const controls = orbitControls.value?.instance;
+    if (!camera || !controls) return;
+    camera.position.set(
+      ...(followed ? moveFollowCamera(camera.position.toArray(), followed, pose) : initialFollowCamera(pose)),
+    );
+    controls.target.set(...pose.target);
+    followed = pose;
+  },
+  // OrbitControls が作られた後に動かす
+  { flush: "post" },
+);
+
 const restrictCameraTarget = ({ target, object: camera }: { target: Vector3; object: Camera }) => {
-  // follow の注視点は列車の位置そのもの。ここで高さを 0 に戻すと、列車が止まったときに視線が下がったままになる
+  // follow の注視点は列車の位置そのものなので、制限しない
   if (cameraMode.value !== "orbit") return;
   const before = target.clone();
   // Y方向の移動を禁止（Y=0に固定）、X/Z方向はエリア内に制限

@@ -54,6 +54,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
   - Station stop: at a platform set to とまれ (`store.stopRailIds`) the train stops with its middle at the center of the platform and stays until it is set to すすめ. No dwell time, no per-train setting
 - `useTrainPlacement(runner)` — run-mode pointer input: select / lift / place trains. Gets pointer rays from `RailPlayScene` (`scenePointer`), not Tres events
 - `useCameraController()` — camera modes: orbit / front / follow
+  - Follow: `utils/followCamera.ts` smooths the lead car's position / heading into `store.followPose`; `RailPlayScene` moves the camera and the OrbitControls target by its change each frame, so the angle / distance the user set (drag, zoom) is kept relative to the train
 - `useUndoRedo()` — save/undo/redo (build mode only, max 50 states)
 - `useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation, flipTrainPlacement })` — all key handling. Ctrl / Shift act only when pressed and released alone (any other key, mouse button, drag, wheel or window blur cancels). Ignored in text fields and while a dialog is open
 - `useSheetDrag(open, sheet)` — phone only (< 768px): the sidebar is a bottom sheet, opened / closed by dragging or tapping its handle. The hamburger button is for wider screens

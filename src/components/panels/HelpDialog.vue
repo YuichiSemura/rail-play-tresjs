@@ -217,13 +217,16 @@
               <ul class="mb-3">
                 <li><strong>自由視点（Orbit）:</strong> マウスで自由に視点を回転・移動</li>
                 <li><strong>先頭カメラ（Front）:</strong> 電車の先頭に追従、ドラッグで視線微調整</li>
-                <li><strong>車両注視（Follow）:</strong> 2両目を中心に注視、OrbitControlsで自由な角度から電車を観察</li>
+                <li>
+                  <strong>車両注視（Follow）:</strong>
+                  先頭車両を斜め後ろの上から追いかける。ドラッグで角度、ホイール（ピンチ）で距離を変えられる
+                </li>
               </ul>
               <h4 class="mb-2">カメラモードの特徴</h4>
               <ul class="mb-3">
                 <li><strong>自由視点:</strong> 固定視点から全体を俯瞰、レール配置の確認に最適</li>
                 <li><strong>先頭カメラ:</strong> 運転士視点で臨場感ある体験、カーブでは自動的に内側を向く</li>
-                <li><strong>車両注視:</strong> 電車を外部から動的に観察、迫力あるアングルで運行を楽しめる</li>
+                <li><strong>車両注視:</strong> 変えた角度と距離を保ったまま、カーブでは列車と一緒に回り込む</li>
               </ul>
               <h4 class="mb-2">電車カスタマイズモード</h4>
               <ul>
