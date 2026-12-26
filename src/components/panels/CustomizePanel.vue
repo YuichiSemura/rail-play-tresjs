@@ -4,7 +4,14 @@
 
     <section>
       <h4 class="text-body-medium font-weight-bold mb-2">車両のかたち</h4>
-      <v-btn-toggle v-model="customization.model" mandatory divided variant="outlined" color="primary" class="model-toggle">
+      <v-btn-toggle
+        v-model="customization.model"
+        mandatory
+        divided
+        variant="outlined"
+        color="primary"
+        class="model-toggle"
+      >
         <v-btn v-for="m in MODELS" :key="m.value" :value="m.value" class="flex-grow-1">
           <v-icon start>{{ m.icon }}</v-icon>{{ m.label }}
         </v-btn>
@@ -15,7 +22,7 @@
       <h4 class="text-body-medium font-weight-bold mb-2">色</h4>
       <div v-for="field in COLOR_FIELDS" :key="field.key" class="color-row">
         <label :for="`color-${field.key}`" class="text-body-medium">{{ field.label[customization.model] }}</label>
-        <input :id="`color-${field.key}`" v-model="customization[field.key]" type="color" class="color-picker" />
+        <input :id="`color-${field.key}`" v-model="customization[field.key]" type="color" class="color-picker">
         <v-text-field
           v-model="customization[field.key]"
           :aria-label="`${field.label[customization.model]}の色コード`"
@@ -29,7 +36,12 @@
     <section class="mt-5">
       <h4 class="text-body-medium font-weight-bold mb-2">プリセット</h4>
       <div class="preset-grid">
-        <v-btn v-for="preset in TRAIN_COLOR_PRESETS" :key="preset.key" :color="preset.button" @click="applyPreset(preset)">
+        <v-btn
+          v-for="preset in TRAIN_COLOR_PRESETS"
+          :key="preset.key"
+          :color="preset.button"
+          @click="applyPreset(preset)"
+        >
           <v-icon start size="small">{{ preset.key === "default" ? "mdi-restore" : "mdi-palette" }}</v-icon>
           <span class="text-body-small">{{ preset.label }}</span>
         </v-btn>

@@ -5,12 +5,7 @@
     <TresGroup v-if="rail.type === 'straight'" :key="`straight-${rail.id}`" :position="[0, RAIL_HEIGHT / 2, 0]">
       <TresMesh :position="rail.position" :rotation="rail.rotation">
         <TresBoxGeometry :args="[straightLength, RAIL_HEIGHT, RAIL_THICKNESS]" />
-        <TresMeshLambertMaterial
-          :color="railColor"
-          :transparent="ghost"
-          :opacity="ghost ? 0.35 : 1"
-          :side="2"
-        />
+        <TresMeshLambertMaterial :color="railColor" :transparent="ghost" :opacity="ghost ? 0.35 : 1" :side="2" />
       </TresMesh>
     </TresGroup>
 
@@ -37,12 +32,7 @@
     >
       <TresGroup v-if="curveGeometry" :rotation="[0, -Math.PI / 4, 0]">
         <TresMesh :geometry="curveGeometry" :position="[0, 0, 0]" :rotation="[Math.PI / 2, 0, 0]">
-          <TresMeshLambertMaterial
-            :color="railColor"
-            :transparent="ghost"
-            :opacity="ghost ? 0.35 : 1"
-            :side="2"
-          />
+          <TresMeshLambertMaterial :color="railColor" :transparent="ghost" :opacity="ghost ? 0.35 : 1" :side="2" />
         </TresMesh>
       </TresGroup>
     </TresGroup>
@@ -56,12 +46,7 @@
     >
       <TresGroup v-if="curveGeometry" :rotation="[0, Math.PI / 4, 0]">
         <TresMesh :geometry="curveGeometry" :position="[0, 0, 0]" :rotation="[Math.PI / 2, 0, 0]">
-          <TresMeshLambertMaterial
-            :color="railColor"
-            :transparent="ghost"
-            :opacity="ghost ? 0.35 : 1"
-            :side="2"
-          />
+          <TresMeshLambertMaterial :color="railColor" :transparent="ghost" :opacity="ghost ? 0.35 : 1" :side="2" />
         </TresMesh>
       </TresGroup>
     </TresGroup>
@@ -109,30 +94,30 @@
       <TresGroup :position="[0, RAIL_HEIGHT / 2, 0]">
         <TresMesh :position="rail.position" :rotation="rail.rotation">
           <TresBoxGeometry :args="[RAIL_STRAIGHT_FULL_LENGTH, RAIL_HEIGHT, RAIL_THICKNESS]" />
-          <TresMeshLambertMaterial
-            :color="railColor"
-            :transparent="ghost"
-            :opacity="ghost ? 0.35 : 1"
-            :side="2"
-          />
+          <TresMeshLambertMaterial :color="railColor" :transparent="ghost" :opacity="ghost ? 0.35 : 1" :side="2" />
         </TresMesh>
       </TresGroup>
-      <RailStation :position="rail.position" :rotation="rail.rotation" :ghost="ghost" :layout="store.tracksideLayouts.get(rail.id)" />
+      <RailStation
+        :position="rail.position"
+        :rotation="rail.rotation"
+        :ghost="ghost"
+        :layout="store.tracksideLayouts.get(rail.id)"
+      />
     </TresGroup>
 
     <TresGroup v-else-if="rail.type === 'crossing'" :key="`crossing-${rail.id}`">
       <TresGroup :position="[0, RAIL_HEIGHT / 2, 0]">
         <TresMesh :position="rail.position" :rotation="rail.rotation">
           <TresBoxGeometry :args="[RAIL_STRAIGHT_FULL_LENGTH, RAIL_HEIGHT, RAIL_THICKNESS]" />
-          <TresMeshLambertMaterial
-            :color="railColor"
-            :transparent="ghost"
-            :opacity="ghost ? 0.35 : 1"
-            :side="2"
-          />
+          <TresMeshLambertMaterial :color="railColor" :transparent="ghost" :opacity="ghost ? 0.35 : 1" :side="2" />
         </TresMesh>
       </TresGroup>
-      <RailCrossing :position="rail.position" :rotation="rail.rotation" :ghost="ghost" :layout="store.tracksideLayouts.get(rail.id)" />
+      <RailCrossing
+        :position="rail.position"
+        :rotation="rail.rotation"
+        :ghost="ghost"
+        :layout="store.tracksideLayouts.get(rail.id)"
+      />
     </TresGroup>
 
     <!-- S-curve（単線・複線ポイントの分岐側）・Uターンレール（輪郭はワールド座標で作る） -->
@@ -143,12 +128,7 @@
         :position="[0, rail.connections.start[1], 0]"
         :rotation="[Math.PI / 2, 0, 0]"
       >
-        <TresMeshLambertMaterial
-          :color="railColor"
-          :transparent="ghost"
-          :opacity="ghost ? 0.35 : 1"
-          :side="2"
-        />
+        <TresMeshLambertMaterial :color="railColor" :transparent="ghost" :opacity="ghost ? 0.35 : 1" :side="2" />
       </TresMesh>
     </TresGroup>
 
@@ -287,7 +267,7 @@ const buildSlopeGeometry = () => {
       width / 2, // 上右
       x,
       y + height / 2,
-      -width / 2 // 上左
+      -width / 2, // 上左
     );
 
     // 法線ベクトルを追加（簡易）
@@ -515,6 +495,6 @@ watch(
     buildCurveSlopeGeometry();
     buildPathGeometry();
   },
-  { deep: true }
+  { deep: true },
 );
 </script>

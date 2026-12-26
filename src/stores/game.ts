@@ -2,13 +2,7 @@ import { ref, computed, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import type { Rail } from "../types/rail";
 import type { CarPose, GameMode, Vec3 } from "../types/common";
-import type {
-  TreeData,
-  BuildingData,
-  PierData,
-  ToolType,
-  HistoryState,
-} from "../types/gameObjects";
+import type { TreeData, BuildingData, PierData, ToolType, HistoryState } from "../types/gameObjects";
 import type { GhostTrain, Train, TrainPlacement } from "../types/train";
 import {
   CAR_SPACING,
@@ -44,8 +38,17 @@ const makeInitialCarPoses = (cars: number): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
-  const { analyzeTrack, makeStraight, transformRail, railPorts, canPlaceRail, isFullStraight, crossingGroup, tracksideLayout, segmentLength } =
-    useRailsGeometry();
+  const {
+    analyzeTrack,
+    makeStraight,
+    transformRail,
+    railPorts,
+    canPlaceRail,
+    isFullStraight,
+    crossingGroup,
+    tracksideLayout,
+    segmentLength,
+  } = useRailsGeometry();
 
   // ============================
   // ゲームオブジェクト
@@ -84,7 +87,9 @@ export const useGameStore = defineStore("game", () => {
   const selectedTrainId = ref(trains.value[0].id);
   const selectedTrain = computed(() => trains.value.find((t) => t.id === selectedTrainId.value) ?? trains.value[0]);
   /** 列車ごとの全車両の姿勢（先頭から順）。毎フレーム丸ごと差し替える。線路に置かれていない列車は入らない */
-  const trainPoses = shallowRef<Record<string, CarPose[]>>({ [trains.value[0].id]: makeInitialCarPoses(trains.value[0].cars) });
+  const trainPoses = shallowRef<Record<string, CarPose[]>>({
+    [trains.value[0].id]: makeInitialCarPoses(trains.value[0].cars),
+  });
   /** 増やすと、すべての列車を置き直す */
   const trainKey = ref(0);
   /** 分岐レールごとに、start から入ったときに進む側（未設定は end）。保存しない */
@@ -181,8 +186,7 @@ export const useGameStore = defineStore("game", () => {
   const canUndo = computed(() => undoStack.value.length > 0);
   const canRedo = computed(() => redoStack.value.length > 0);
 
-  const captureState = (state: HistoryState): HistoryState =>
-    JSON.parse(JSON.stringify(state)) as HistoryState;
+  const captureState = (state: HistoryState): HistoryState => JSON.parse(JSON.stringify(state)) as HistoryState;
 
   const pushHistory = (currentState: HistoryState) => {
     const snapshot = captureState(currentState);
@@ -438,7 +442,7 @@ export const useGameStore = defineStore("game", () => {
    */
   const planStraightInsertion = (
     x: number,
-    z: number
+    z: number,
   ): { inserted: Rail; moved: Rail[]; piers: PierData[] } | { error: string } => {
     const { ports, partner } = trackGraph.value;
     let joint = -1;
@@ -489,7 +493,7 @@ export const useGameStore = defineStore("game", () => {
     const movedPiers = piers.value.map((pier) =>
       !near(pier.position, fixed.point) && movedPoints.some((q) => near(pier.position, q))
         ? { ...pier, position: [pier.position[0] + dx, pier.position[1], pier.position[2] + dz] as Vec3 }
-        : pier
+        : pier,
     );
     return { inserted, moved, piers: movedPiers };
   };
@@ -498,7 +502,7 @@ export const useGameStore = defineStore("game", () => {
   const convertibleRails = computed(() =>
     gameMode.value === "build" && (selectedTool.value === "station" || selectedTool.value === "crossing")
       ? correctedRails.value.filter(isFullStraight)
-      : []
+      : [],
   );
   const convertibleRailIds = computed(() => new Set(convertibleRails.value.map((r) => r.id)));
 
@@ -580,33 +584,99 @@ export const useGameStore = defineStore("game", () => {
 
   return {
     // ゲームオブジェクト
-    rails, trees, buildings, piers,
+    rails,
+    trees,
+    buildings,
+    piers,
     // ゲーム制御
-    gameMode, selectedTool, isRailsLocked, currentTitle, isRestoring, helpDialog,
+    gameMode,
+    selectedTool,
+    isRailsLocked,
+    currentTitle,
+    isRestoring,
+    helpDialog,
     // 列車
-    trains, selectedTrainId, selectedTrain, trainPoses, trainKey, switchStates,
-    trainPlacement, ghostTrain, trainGrabbed, maxTrains,
+    trains,
+    selectedTrainId,
+    selectedTrain,
+    trainPoses,
+    trainKey,
+    switchStates,
+    trainPlacement,
+    ghostTrain,
+    trainGrabbed,
+    maxTrains,
     // カメラ
-    cameraMode, cameraPosition, cameraRotation, followTarget,
+    cameraMode,
+    cameraPosition,
+    cameraRotation,
+    followTarget,
     // ゴーストプレビュー
-    lastPointer, placementYaw, switchFacing, straightLength, straightPlacement, curveRadius,
-    hoveredRailId, convertibleRailIds, hoveredConversionIds, ghostConversion, tracksideLayouts,
-    ghostRail, ghostMovedRails, ghostTree, ghostBuilding, ghostPier, pierCandidates,
+    lastPointer,
+    placementYaw,
+    switchFacing,
+    straightLength,
+    straightPlacement,
+    curveRadius,
+    hoveredRailId,
+    convertibleRailIds,
+    hoveredConversionIds,
+    ghostConversion,
+    tracksideLayouts,
+    ghostRail,
+    ghostMovedRails,
+    ghostTree,
+    ghostBuilding,
+    ghostPier,
+    pierCandidates,
     // 通知
-    snackbar, snackbarText, snackbarColor,
-    confirmDialog, confirmTitle, confirmMessage,
-    showNotification, showConfirmDialog, executeConfirmAction,
+    snackbar,
+    snackbarText,
+    snackbarColor,
+    confirmDialog,
+    confirmTitle,
+    confirmMessage,
+    showNotification,
+    showConfirmDialog,
+    executeConfirmAction,
     // 履歴
-    canUndo, canRedo,
-    pushHistory, undo, redo,
-    saveCurrentForRedo, saveCurrentForUndo,
-    clearHistory, getCurrentState, saveToHistory, restoreState,
+    canUndo,
+    canRedo,
+    pushHistory,
+    undo,
+    redo,
+    saveCurrentForRedo,
+    saveCurrentForUndo,
+    clearHistory,
+    getCurrentState,
+    saveToHistory,
+    restoreState,
     // セーブ情報
     saveDataInfo,
     // アクション
-    cancelTrainPlacement, setTrainRunning, setAllTrainsRunning, toggleReverse, liftTrain, startAddTrain, addTrain,
-    removeTrain, resetTrains, resetTrainPoses,
-    incrementTrainKey, resetGhosts, resetToOrbit,
-    correctedRails, trackGraph, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain, canRemoveRail, planStraightInsertion, nearestConvertibleRail, convertRail, toggleSwitch,
+    cancelTrainPlacement,
+    setTrainRunning,
+    setAllTrainsRunning,
+    toggleReverse,
+    liftTrain,
+    startAddTrain,
+    addTrain,
+    removeTrain,
+    resetTrains,
+    resetTrainPoses,
+    incrementTrainKey,
+    resetGhosts,
+    resetToOrbit,
+    correctedRails,
+    trackGraph,
+    openPorts,
+    notifyLoopCloseIssue,
+    isLoopComplete,
+    canRunTrain,
+    canRemoveRail,
+    planStraightInsertion,
+    nearestConvertibleRail,
+    convertRail,
+    toggleSwitch,
   };
 });

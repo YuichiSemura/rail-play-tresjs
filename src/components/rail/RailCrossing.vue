@@ -315,9 +315,8 @@ const props = withDefaults(
     gateThickness: 0.1,
     isClosed: true,
     scale: 2 / 3,
-  }
+  },
 );
-
 
 // 色
 const poleYellow = "#ffd04a";

@@ -50,7 +50,8 @@ export function useTrainPlacement({ track, canPlace, placeTrain }: ReturnType<ty
     for (const train of store.trains) {
       for (const car of store.trainPoses[train.id] ?? []) {
         const { distance, depth } = rayDistance(ray, car.position);
-        if (depth <= 0 || depth >= minDepth || distance > Math.max(TRAIN_REACH, depth * REACH_PER_DEPTH * 0.5)) continue;
+        if (depth <= 0 || depth >= minDepth || distance > Math.max(TRAIN_REACH, depth * REACH_PER_DEPTH * 0.5))
+          continue;
         picked = train;
         minDepth = depth;
       }

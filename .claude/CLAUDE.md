@@ -6,7 +6,7 @@
 
 - `pnpm dev` — Vite dev server
 - `pnpm build` — `vue-tsc && vite build`
-- `pnpm lint` — `biome lint src/`
+- `pnpm lint` — `biome lint .`
 - `pnpm format` — `biome format . --write`
 
 ## Conventions

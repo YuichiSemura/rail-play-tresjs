@@ -1,4 +1,4 @@
-# ビルドの成功のみをチェックするGitHub Actions Workflow
+# フォーマット・lint とビルドの成功をチェックするGitHub Actions Workflow
 name: build-check
 
 on:
@@ -22,5 +22,7 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check format and lint
+        run: pnpm exec biome ci .
       - name: Build
         run: pnpm build

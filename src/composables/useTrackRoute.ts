@@ -1,18 +1,8 @@
 import { computed } from "vue";
 import { useGameStore } from "../stores/game";
 import { useRailsGeometry } from "./useRailsGeometry";
-import {
-  CAR_SPACING,
-  HEIGHT_OFFSET,
-  TRAIN_OVERHANG,
-  WHEEL_BASE,
-  trainLength,
-} from "../constants/train";
-import {
-  CURVE_SEGMENT_ANGLE as CURVE_ANGLE,
-  RAIL_CURVE_RADIUS,
-  RAIL_HEIGHT,
-} from "../constants/rail";
+import { CAR_SPACING, HEIGHT_OFFSET, TRAIN_OVERHANG, WHEEL_BASE, trainLength } from "../constants/train";
+import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS, RAIL_HEIGHT } from "../constants/rail";
 import type { CarPose } from "../types/common";
 import type { Rail } from "../types/rail";
 import type { PortSide, RouteStep } from "./useRailsGeometry";
@@ -202,7 +192,12 @@ export function useTrackRoute() {
         exitSide: s.entrySide,
       }))
       .reverse();
-    const reversed = { steps, index: steps.length - 1 - i, dist: route.steps[i].length - Math.max(0, d), cars: route.cars };
+    const reversed = {
+      steps,
+      index: steps.length - 1 - i,
+      dist: route.steps[i].length - Math.max(0, d),
+      cars: route.cars,
+    };
     fitRoute(reversed);
     return reversed;
   };
