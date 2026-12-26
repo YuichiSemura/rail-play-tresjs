@@ -22,7 +22,6 @@ export function useUndoRedo() {
     if (previousState) {
       store.restoreState(previousState);
       store.resetGhosts();
-      store.resetToOrbit();
       store.incrementTrainKey();
       store.showNotification("操作を元に戻しました", "success");
     }
@@ -39,7 +38,6 @@ export function useUndoRedo() {
     if (nextState) {
       store.restoreState(nextState);
       store.resetGhosts();
-      store.resetToOrbit();
       store.incrementTrainKey();
       store.showNotification("操作をやり直しました", "success");
     }

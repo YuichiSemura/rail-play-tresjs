@@ -241,6 +241,20 @@ describe("元に戻す・やり直す", () => {
     expect(store.rails.map((r) => r.id)).toEqual([first.id, second.id]);
   });
 
+  it("カメラを動かさない", () => {
+    const { handleUndo, handleRedo } = useUndoRedo();
+    // 値が同じでも代入し直すと、描画側のカメラが最初の位置に戻るため、参照で比べる
+    const { cameraPosition, cameraRotation } = store;
+    store.saveToHistory();
+
+    handleUndo();
+    expect(store.cameraPosition).toBe(cameraPosition);
+    expect(store.cameraRotation).toBe(cameraRotation);
+    handleRedo();
+    expect(store.cameraPosition).toBe(cameraPosition);
+    expect(store.cameraRotation).toBe(cameraRotation);
+  });
+
   it("運転モードでは何もしない", () => {
     const { handleUndo } = useUndoRedo();
     store.saveToHistory();
