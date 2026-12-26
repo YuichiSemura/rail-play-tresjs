@@ -286,7 +286,7 @@ export function usePresets() {
     store.gameMode = "run";
   };
 
-  // 複線の両端をUターンで折り返す（ループ）。手前の線は単線・複線ポイントで待避線に分かれ、3線の駅になる。複線の踏切つき。列車2編成
+  // 複線の両端をUターンで折り返す（ループ）。両方の線が単線・複線ポイントで待避線に分かれ、4線の駅になる。複線の踏切つき。列車2編成
   const createDoubleTrackPreset = () => {
     store.saveToHistory();
     store.rails = [];
@@ -304,6 +304,20 @@ export function usePresets() {
       const port = railPorts(r).find((p) => p.side === side) as RailPort;
       return { point: port.point, theta: port.heading };
     };
+    // 待避線つきの駅（進行方向の右 = 複線の外側へ分かれ、駅2本の後で戻る）
+    const addPassingLoop = () => {
+      const diverge = makeSwitch(pose, "double-right");
+      add(diverge);
+      add(makeStation(pose));
+      add(makeStation(pose));
+      const mergePose = pose;
+      pose = portPose(diverge, "branch");
+      add(makeStation(pose));
+      add(makeStation(pose));
+      const merge = makeSwitch(mergePose, "double-left", "end");
+      store.rails.push(merge);
+      pose = portPose(merge, "start");
+    };
 
     // 手前の線（東へ）。左へ曲がるところは外側なので複線外側曲線
     add(makeStraight(pose));
@@ -313,26 +327,12 @@ export function usePresets() {
     add(makeStraight(pose));
     add(makeRightCurve(pose));
     add(makeStraight(pose));
-    // 待避線（右 = 外側へ分かれ、駅2本の後で戻る）
-    const diverge = makeSwitch(pose, "double-right");
-    add(diverge);
-    add(makeStation(pose));
-    add(makeStation(pose));
-    const mergePose = pose;
-    pose = portPose(diverge, "branch");
-    add(makeStation(pose));
-    add(makeStation(pose));
-    const merge = makeSwitch(mergePose, "double-left", "end");
-    store.rails.push(merge);
-    pose = portPose(merge, "start");
+    addPassingLoop();
     add(makeStraight(pose));
     add(makeUTurn(pose, "left"));
     // 奥の線（西へ）。手前の線を逆にたどり、手前が内側だったカーブは複線外側曲線にする
     add(makeStraight(pose));
-    add(makeStraight(pose));
-    add(makeStation(pose));
-    add(makeStation(pose));
-    add(makeStraight(pose));
+    addPassingLoop();
     add(makeStraight(pose));
     add(makeLeftCurve(pose, RAIL_DOUBLE_CURVE_RADIUS));
     add(makeStraight(pose));
