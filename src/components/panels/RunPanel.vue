@@ -54,6 +54,9 @@
         <div v-if="train.status === 'waiting'" class="panel-note">
           動かないときは、どれかの列車を逆向きにするか、止めて持ち上げてください
         </div>
+        <div v-if="train.status === 'station'" class="panel-note">
+          駅の「とまれ」を押して「すすめ」にすると発車します
+        </div>
 
         <div class="panel-row train-actions">
           <v-btn
@@ -115,10 +118,11 @@
             @click="train.cars++"
           />
         </div>
-
-        <v-switch v-model="train.stopAtStations" color="success" label="駅に止まる" />
       </v-sheet>
       <div class="panel-note">止まっている列車は、3D の列車をドラッグしても動かせます</div>
+      <div v-if="store.stationPlatforms.length > 0" class="panel-note">
+        駅の「すすめ」を押すと「とまれ」に変わり、列車がその駅で止まります
+      </div>
     </section>
 
     <v-divider />

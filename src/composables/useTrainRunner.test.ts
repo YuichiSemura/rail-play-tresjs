@@ -6,7 +6,7 @@ import * as g from "../geometry";
 import { useTrainRunner } from "./useTrainRunner";
 import { useGameStore } from "../stores/game";
 import { chain, repeat, withSetup } from "../testing/helpers";
-import { RAIL_CURVE_SLOPE_RISE, RAIL_HEIGHT, RAIL_SLOPE_RISE } from "../constants/rail";
+import { RAIL_CURVE_SLOPE_RISE, RAIL_DOUBLE_TRACK_SPACING, RAIL_HEIGHT, RAIL_SLOPE_RISE } from "../constants/rail";
 import { CAR_LENGTH_WORLD, CAR_SPACING, HEIGHT_OFFSET, TRAIN_GAP, WHEEL_BASE, trainLength } from "../constants/train";
 import type { Pose, Vec3 } from "../types/common";
 import type { Train } from "../types/train";
@@ -178,38 +178,75 @@ describe("駅での停車", () => {
     return stops;
   };
 
-  it("連結した駅では、全体の中央に編成の中央を合わせて、1周に1回だけ止まる", async () => {
-    await setRails(stationOval());
-    const train = store.selectedTrain;
-    store.setTrainRunning(train, true);
-    const stops = recordStops(train, 60);
-    expect(stops.length).toBeGreaterThanOrEqual(2);
-    for (const { middle } of stops) {
-      expect(middle[0]).toBeCloseTo(2, 2);
-      expect(middle[2]).toBeCloseTo(0, 2);
-    }
-    // 1周 ≈ 20.6 を最高でも 0.96/秒で走るので、2回目までは20秒以上かかる
-    expect(stops[1].at - stops[0].at).toBeGreaterThan(20);
-  });
+  const toggleStation = () => store.toggleStation(store.stationPlatforms[0]);
 
-  it("3秒停車してから発車する", async () => {
+  it("最初は「すすめ」なので、駅を通過する", async () => {
     await setRails(stationOval());
     const train = store.selectedTrain;
-    store.setTrainRunning(train, true);
-    let stopped = 0;
-    run(15, () => {
-      if (train.status === "station") stopped += DT;
-    });
-    expect(stopped).toBeCloseTo(3, 1);
-    expect(train.status).toBe("running");
-  });
-
-  it("「駅に止まる」を切ると通過する", async () => {
-    await setRails(stationOval());
-    const train = store.selectedTrain;
-    train.stopAtStations = false;
     store.setTrainRunning(train, true);
     expect(recordStops(train, 40)).toHaveLength(0);
+  });
+
+  it.each([2, 3, 8])("「とまれ」の駅では、%i両でも全体の中央に編成の中央を合わせて止まり続ける", async (count) => {
+    await setRails(stationOval());
+    const train = store.selectedTrain;
+    train.cars = count;
+    await nextTick();
+    toggleStation();
+    store.setTrainRunning(train, true);
+    run(60);
+    expect(train.status).toBe("station");
+    const all = cars(train);
+    const middle = [all[Math.floor((count - 1) / 2)], all[Math.ceil((count - 1) / 2)]];
+    expect((middle[0][0] + middle[1][0]) / 2).toBeCloseTo(2, 2);
+    expect(middle[0][2]).toBeCloseTo(0, 2);
+    run(20);
+    expect(cars(train)).toEqual(all);
+  });
+
+  it("「すすめ」にすると発車し、「とまれ」に戻すと次の周で止まる", async () => {
+    await setRails(stationOval());
+    const train = store.selectedTrain;
+    toggleStation();
+    store.setTrainRunning(train, true);
+    run(20);
+    expect(train.status).toBe("station");
+    toggleStation();
+    run(4);
+    expect(train.status).toBe("running");
+    toggleStation();
+    const stops = recordStops(train, 60);
+    expect(stops).toHaveLength(1);
+    expect(stops[0].middle[0]).toBeCloseTo(2, 2);
+  });
+
+  it("停車中に逆向きにしても車両を減らしても、「すすめ」まで発車しない", async () => {
+    await setRails(stationOval());
+    const train = store.selectedTrain;
+    toggleStation();
+    store.setTrainRunning(train, true);
+    run(20);
+    store.toggleReverse(train);
+    run(5);
+    expect(train.reversing).toBe(false);
+    expect(train.status).toBe("station");
+    train.cars = 2;
+    await nextTick();
+    run(5);
+    expect(train.status).toBe("station");
+  });
+
+  it("並んだ線路では、ホームのある線路ごとに切り替わり、間の線路は対象にならない", async () => {
+    const beside = (n: number) => chain([station, station], { point: [0, 0, n * RAIL_DOUBLE_TRACK_SPACING], theta: 0 });
+    const tracks = [beside(0), beside(1), beside(2)];
+    await setRails(tracks.flat());
+    const ids = (rails: Rail[]) => rails.map((r) => r.id);
+    expect(store.stationPlatforms.map((p) => p.railIds)).toEqual([ids(tracks[0]), ids(tracks[2])]);
+    // ボタンは外側のホームの上に出る
+    expect(store.stationPlatforms[0].leverPosition[2]).toBeLessThan(0);
+    expect(store.stationPlatforms[1].leverPosition[2]).toBeGreaterThan(2 * RAIL_DOUBLE_TRACK_SPACING);
+    store.toggleStation(store.stationPlatforms[1]);
+    expect([...store.stopRailIds]).toEqual(ids(tracks[2]));
   });
 });
 
@@ -258,7 +295,6 @@ describe("列車どうしの間隔", () => {
     await nextTick();
     runner.tick(0);
     const first = store.trains[0];
-    first.stopAtStations = false;
     const second = addSecond();
     // 相手は、first の通らない側（branch）から分岐にはみ出している。通り道のほかのレールにはいない
     const fork = store.rails.find((r) => r.type === "switch") as SwitchRail;

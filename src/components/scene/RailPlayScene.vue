@@ -85,6 +85,7 @@
         @pointermove="onRailPointerMove"
       />
       <RailJoints />
+      <StationLevers />
 
       <!-- Station platforms are rendered inside RailSegment component -->
 
@@ -181,6 +182,7 @@ import RailSegment from "../rail/RailSegment.vue";
 import RailStation from "../rail/RailStation.vue";
 import RailCrossing from "../rail/RailCrossing.vue";
 import RailJoints from "../rail/RailJoints.vue";
+import StationLevers from "../rail/StationLevers.vue";
 import TrainFleet from "../train/TrainFleet.vue";
 import SceneryTree from "../scenery/SceneryTree.vue";
 import SceneryBuilding from "../scenery/SceneryBuilding.vue";

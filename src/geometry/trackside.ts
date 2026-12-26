@@ -10,6 +10,7 @@ import {
 import type { Vec3 } from "../types/common";
 import type { CrossingRail, Rail, StationRail } from "../types/rail";
 import { isFullStraight, railPose, segmentLength, switchPath } from "./railPath";
+import type { TrackGraph } from "./trackGraph";
 
 /** 線路の上の点。lateral 等は基準のレールから見た値（trackPointsBeside が返す） */
 type TrackPoint = { along: number; lateral: number; angle: number; rail: Rail };
@@ -120,4 +121,42 @@ export const tracksideLayout = (rail: StationRail | CrossingRail, rails: Rail[])
     return offset - CROSSING_POLE_OFFSET;
   };
   return { type: "crossing", shifts: [shift(-1), shift(1)] };
+};
+
+/** ホームのある駅レールがつながった、ひと続きのホーム。leverPosition は「とまれ／すすめ」を出す場所 */
+export type StationPlatform = { railIds: string[]; leverPosition: Vec3 };
+
+/** 線路ごとのホーム。両側を線路にはさまれてホームのない駅レール（3本以上並んだ真ん中など）は含めない */
+export const stationPlatforms = (
+  { ports, partner }: TrackGraph,
+  layouts: Map<string, TracksideLayout>,
+): StationPlatform[] => {
+  const LEVER_HEIGHT = 0.6;
+  const sidesOf = (rail: Rail): [boolean, boolean] => {
+    const layout = layouts.get(rail.id);
+    return layout?.type === "station" ? layout.platforms : [false, false];
+  };
+  const found = new Set<string>();
+  const platforms: StationPlatform[] = [];
+  for (const { rail: first } of ports) {
+    if (found.has(first.id) || !sidesOf(first).includes(true)) continue;
+    found.add(first.id);
+    const group = [first];
+    for (const rail of group) {
+      ports.forEach((port, i) => {
+        const next = port.rail.id === rail.id ? ports[partner[i]]?.rail : undefined;
+        if (!next || found.has(next.id) || !sidesOf(next).includes(true)) return;
+        found.add(next.id);
+        group.push(next);
+      });
+    }
+    const center = (axis: 0 | 1 | 2) => group.reduce((sum, r) => sum + r.position[axis], 0) / group.length;
+    const offset = sidesOf(first)[1] ? STATION_PLATFORM_OFFSET : -STATION_PLATFORM_OFFSET;
+    const yaw = first.rotation[1];
+    platforms.push({
+      railIds: group.map((r) => r.id),
+      leverPosition: [center(0) + offset * Math.sin(yaw), center(1) + LEVER_HEIGHT, center(2) + offset * Math.cos(yaw)],
+    });
+  }
+  return platforms;
 };
