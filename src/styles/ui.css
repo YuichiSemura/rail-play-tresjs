@@ -1,0 +1,209 @@
+/*
+ * サイドバーとダイアログの寸法はここでまとめて決める（各パネルでは size / density / margin を個別に指定しない）
+ * 文字: 見出し 18px / 小見出し 14px / 本文・ボタン・入力欄 13px / 補足 12px
+ * 余白: 端とセクションの間 16px / 部品の間 8px
+ * Vuetify のスタイルは CSS レイヤーの中にあるので、ここの指定が優先される
+ */
+:root {
+  --control-height: 32px;
+  --control-font-size: 13px;
+  --panel-gap: 16px;
+  --item-gap: 8px;
+}
+
+/* 指で押す端末では少し大きくする */
+@media (hover: none) and (pointer: coarse) {
+  :root {
+    --control-height: 36px;
+  }
+}
+
+/* 並べ方 */
+.sidebar-card .panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+  padding: 12px var(--panel-gap) var(--panel-gap);
+  font-size: var(--control-font-size);
+  line-height: 1.5;
+}
+
+.sidebar-card .panel > *,
+.sidebar-card .panel-section > * {
+  flex: none;
+}
+
+.sidebar-card .panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--item-gap);
+}
+
+.sidebar-card .panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--item-gap);
+}
+
+.sidebar-card .panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--item-gap);
+}
+
+:is(.sidebar-card, .v-dialog) .panel-heading {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.sidebar-card .panel-note {
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ボタン */
+:is(.sidebar-card, .v-dialog) .v-btn {
+  height: var(--control-height);
+  min-width: 0;
+  padding: 0 10px;
+  font-size: var(--control-font-size);
+  letter-spacing: 0;
+}
+
+:is(.sidebar-card, .v-dialog) .v-btn--icon {
+  width: var(--control-height);
+  padding: 0;
+}
+
+:is(.sidebar-card, .v-dialog) .v-btn .v-icon {
+  margin: 0;
+  font-size: 18px;
+}
+
+:is(.sidebar-card, .v-dialog) .v-btn:not(.v-btn--icon, .v-btn--stacked) .v-icon {
+  margin-inline-end: 4px;
+}
+
+:is(.sidebar-card, .v-dialog) .v-btn-group {
+  height: var(--control-height);
+}
+
+:is(.sidebar-card, .v-dialog) .v-btn-group .v-btn {
+  height: 100%;
+}
+
+/* 入力欄・スイッチ・スライダー（Vuetify の既定では 40px 以上になり、上下に余白が残る） */
+.sidebar-card .v-input {
+  --v-input-control-height: var(--control-height);
+  --v-input-padding-top: 4px;
+  font-size: var(--control-font-size);
+}
+
+.sidebar-card .v-field {
+  --v-field-padding-start: 10px;
+  --v-field-padding-end: 10px;
+  font-size: var(--control-font-size);
+}
+
+.sidebar-card .v-field__input {
+  min-height: var(--control-height);
+  padding-block: 4px;
+  font-size: var(--control-font-size);
+}
+
+.sidebar-card .v-selection-control {
+  min-height: var(--control-height);
+}
+
+.sidebar-card .v-label {
+  font-size: var(--control-font-size);
+}
+
+/* つまみが左にはみ出すぶんを戻し、ほかの部品と左端を揃える */
+.sidebar-card .v-switch .v-selection-control {
+  padding-inline-start: 4px;
+}
+
+/* お知らせ */
+.sidebar-card .v-alert {
+  padding: 8px 12px;
+  font-size: var(--control-font-size);
+  line-height: 20px;
+}
+
+.sidebar-card .v-alert .v-icon {
+  font-size: 20px;
+}
+
+.sidebar-card .v-alert__prepend {
+  height: 20px;
+  margin-inline-end: 8px;
+}
+
+/* 開閉できる部分: 白い箱にせず、小見出しと同じ見た目で背景になじませる */
+:is(.sidebar-card, .v-dialog) .v-expansion-panel {
+  background: transparent;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0;
+}
+
+:is(.sidebar-card, .v-dialog) .v-expansion-panel:first-child {
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+:is(.sidebar-card, .v-dialog) .v-expansion-panel::after {
+  display: none;
+}
+
+:is(.sidebar-card, .v-dialog) .v-expansion-panel-title {
+  min-height: 40px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+:is(.sidebar-card, .v-dialog) .v-expansion-panel-title__icon .v-icon {
+  font-size: 18px;
+}
+
+:is(.sidebar-card, .v-dialog) .v-expansion-panel-text__wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+  padding: 8px 0 var(--panel-gap);
+}
+
+/* ダイアログ */
+.v-dialog .v-card-title {
+  padding: var(--panel-gap) var(--panel-gap) 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.v-dialog .v-card-title .v-icon,
+.v-dialog .v-expansion-panel-title .v-icon {
+  font-size: 18px;
+}
+
+.v-dialog .v-card-text {
+  padding: var(--panel-gap);
+  font-size: var(--control-font-size);
+  line-height: 1.6;
+}
+
+.v-dialog .v-card-actions {
+  min-height: 0;
+  padding: 0 var(--panel-gap) var(--panel-gap);
+}
+
+.v-dialog .v-expansion-panel-text__wrapper {
+  display: block;
+}
+
+.v-dialog .v-expansion-panel-text ul {
+  padding-inline-start: 20px;
+}

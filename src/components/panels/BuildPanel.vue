@@ -1,6 +1,6 @@
 <template>
-  <v-card-text class="build-panel">
-    <!-- 編集: スクロールしても上に残し、いつでも使えるようにする -->
+  <div class="build-panel">
+    <!-- 編集: 下をスクロールしても上に残し、いつでも使えるようにする -->
     <section class="edit-bar" aria-label="編集">
       <v-btn
         v-for="tool in EDIT_TOOLS"
@@ -12,289 +12,214 @@
         :aria-pressed="store.selectedTool === tool.value"
         @click="store.selectedTool = tool.value"
       >
-        <v-icon size="small">{{ tool.icon }}</v-icon>
+        <v-icon>{{ tool.icon }}</v-icon>
         {{ tool.label }}
         <kbd v-if="tool.shortcut" class="key">{{ tool.shortcut }}</kbd>
       </v-btn>
-      <v-btn stacked class="edit-btn" color="info" :disabled="!store.canUndo" @click="handleUndo">
-        <v-icon size="small">mdi-undo</v-icon>
+      <v-btn stacked class="edit-btn" variant="outlined" :disabled="!store.canUndo" @click="handleUndo">
+        <v-icon>mdi-undo</v-icon>
         元に戻す
         <kbd class="key">Ctrl+Z</kbd>
       </v-btn>
-      <v-btn stacked class="edit-btn" color="info" :disabled="!store.canRedo" @click="handleRedo">
-        <v-icon size="small">mdi-redo</v-icon>
+      <v-btn stacked class="edit-btn" variant="outlined" :disabled="!store.canRedo" @click="handleRedo">
+        <v-icon>mdi-redo</v-icon>
         やり直す
         <kbd class="key">Ctrl+Y</kbd>
       </v-btn>
     </section>
 
-    <section v-for="group in TOOL_GROUPS" :key="group.title" class="mt-3">
-      <h4 class="text-body-medium font-weight-bold mb-1">{{ group.title }}</h4>
-      <div class="d-flex flex-wrap tool-list">
-        <v-btn
-          v-for="tool in group.tools"
-          :key="tool.value"
-          class="tool-btn"
-          :color="store.selectedTool === tool.value ? 'primary' : undefined"
-          :variant="store.selectedTool === tool.value ? 'elevated' : 'outlined'"
-          :aria-pressed="store.selectedTool === tool.value"
-          :disabled="group.placesRail && store.isRailsLocked"
-          @click="store.selectedTool = tool.value"
-        >
-          <v-icon>{{ tool.icon }}</v-icon>
-          {{ tool.label }}
-          <kbd v-if="tool.shortcut" class="key">{{ tool.shortcut }}</kbd>
+    <div class="panel build-tools">
+      <section v-for="group in TOOL_GROUPS" :key="group.title" class="panel-section">
+        <h4 class="panel-heading">{{ group.title }}</h4>
+        <div class="panel-row">
+          <v-btn
+            v-for="tool in group.tools"
+            :key="tool.value"
+            :color="store.selectedTool === tool.value ? 'primary' : undefined"
+            :variant="store.selectedTool === tool.value ? 'elevated' : 'outlined'"
+            :aria-pressed="store.selectedTool === tool.value"
+            :disabled="group.placesRail && store.isRailsLocked"
+            @click="store.selectedTool = tool.value"
+          >
+            <v-icon>{{ tool.icon }}</v-icon>
+            {{ tool.label }}
+            <kbd v-if="tool.shortcut" class="key">{{ tool.shortcut }}</kbd>
+          </v-btn>
+        </div>
+        <div v-if="group.shortcutHint" class="key-hint panel-note">
+          {{ group.shortcutHint }}
+        </div>
+
+        <!-- 選んだツールのオプションは、そのツールのグループのすぐ下に出す -->
+        <template v-if="group.tools.some((tool) => tool.value === store.selectedTool)">
+          <div v-if="store.selectedTool === 'straight'" class="panel-section">
+            <v-btn-toggle v-model="store.straightLength" mandatory color="primary" variant="outlined">
+              <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH">1</v-btn>
+              <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 2">1/2</v-btn>
+              <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 4">1/4</v-btn>
+            </v-btn-toggle>
+            <v-btn-toggle v-model="store.straightPlacement" mandatory color="primary" variant="outlined">
+              <v-btn value="extend">
+                <v-icon>mdi-arrow-right</v-icon>
+                端につなぐ
+              </v-btn>
+              <v-btn value="insert">
+                <v-icon>mdi-arrow-expand-horizontal</v-icon>
+                間に挿入
+                <kbd class="key">I</kbd>
+              </v-btn>
+            </v-btn-toggle>
+            <div v-if="store.straightPlacement === 'insert'" class="panel-note">
+              カーソルに近いつなぎ目にレールを入れ、レールの少ない側をその長さだけずらします（輪の中には入れられません）
+            </div>
+          </div>
+
+          <div v-if="store.selectedTool === 'curve'" class="panel-section">
+            <v-btn-toggle v-model="store.curveRadius" mandatory color="primary" variant="outlined">
+              <v-btn :value="RAIL_CURVE_RADIUS">通常</v-btn>
+              <v-btn :value="RAIL_DOUBLE_CURVE_RADIUS">複線外側</v-btn>
+            </v-btn-toggle>
+            <div v-if="store.curveRadius === RAIL_DOUBLE_CURVE_RADIUS" class="panel-note">
+              複線の外側に置くカーブです。内側の線路には通常のカーブを置きます
+            </div>
+          </div>
+
+          <div
+            v-if="
+              store.selectedTool === 'switch' ||
+              store.selectedTool === 'switch-y' ||
+              store.selectedTool === 'switch-double'
+            "
+            class="panel-section"
+          >
+            <v-btn-toggle v-model="store.switchFacing" mandatory color="primary" variant="outlined">
+              <v-btn value="diverge">
+                <v-icon>mdi-call-split</v-icon>
+                分かれる
+              </v-btn>
+              <v-btn value="merge">
+                <v-icon>mdi-call-merge</v-icon>
+                合流する
+              </v-btn>
+            </v-btn-toggle>
+            <div class="panel-note">左右はカーソルのある側で決まります</div>
+          </div>
+
+          <div v-if="store.selectedTool === 'u-turn'" class="panel-note">
+            複線の端につなぐと、ループを回って隣の線路へ折り返します。隣の線路がまだなければ、カーソルのある側に折り返します
+          </div>
+
+          <div v-if="store.selectedTool === 'station' || store.selectedTool === 'crossing'" class="panel-note">
+            明るい色の直線レールをクリックすると{{
+              store.selectedTool === "station" ? "駅" : "踏切"
+            }}に変わります。もう一度クリックすると直線に戻ります
+          </div>
+        </template>
+      </section>
+
+      <section class="panel-section">
+        <v-alert v-if="store.isRailsLocked" type="success" density="compact"> 周回線路が完成！ </v-alert>
+        <v-alert v-else-if="store.rails.length > 0" type="info" density="compact">
+          線路: {{ store.rails.length }}本配置済み
+        </v-alert>
+
+        <v-btn color="warning" @click="clearAllRails()" :disabled="isEmpty" block>
+          <v-icon>mdi-delete-sweep</v-icon>
+          すべてクリア
         </v-btn>
-      </div>
-      <div v-if="group.shortcutHint" class="key-hint text-body-small text-medium-emphasis mt-1">
-        {{ group.shortcutHint }}
-      </div>
+      </section>
 
-      <!-- 選んだツールのオプションは、そのツールのグループのすぐ下に出す -->
-      <template v-if="group.tools.some((tool) => tool.value === store.selectedTool)">
-        <div v-if="store.selectedTool === 'straight'" class="mt-2">
-          <v-btn-toggle
-            v-model="store.straightLength"
-            mandatory
-            density="comfortable"
-            color="primary"
-            variant="outlined"
-          >
-            <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH">1</v-btn>
-            <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 2">1/2</v-btn>
-            <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 4">1/4</v-btn>
-          </v-btn-toggle>
-          <v-btn-toggle
-            v-model="store.straightPlacement"
-            mandatory
-            density="comfortable"
-            color="primary"
-            variant="outlined"
-            class="mt-2"
-          >
-            <v-btn value="extend">
-              <v-icon>mdi-arrow-right</v-icon>
-              端につなぐ
-            </v-btn>
-            <v-btn value="insert">
-              <v-icon>mdi-arrow-expand-horizontal</v-icon>
-              間に挿入
-              <kbd class="key">I</kbd>
-            </v-btn>
-          </v-btn-toggle>
-          <div v-if="store.straightPlacement === 'insert'" class="text-body-small text-medium-emphasis mt-1">
-            カーソルに近いつなぎ目にレールを入れ、レールの少ない側をその長さだけずらします（輪の中には入れられません）
-          </div>
-        </div>
-
-        <div v-if="store.selectedTool === 'curve'" class="mt-2">
-          <v-btn-toggle v-model="store.curveRadius" mandatory density="comfortable" color="primary" variant="outlined">
-            <v-btn :value="RAIL_CURVE_RADIUS">通常</v-btn>
-            <v-btn :value="RAIL_DOUBLE_CURVE_RADIUS">複線外側</v-btn>
-          </v-btn-toggle>
-          <div v-if="store.curveRadius === RAIL_DOUBLE_CURVE_RADIUS" class="text-body-small text-medium-emphasis mt-1">
-            複線の外側に置くカーブです。内側の線路には通常のカーブを置きます
-          </div>
-        </div>
-
-        <div
-          v-if="
-            store.selectedTool === 'switch' ||
-            store.selectedTool === 'switch-y' ||
-            store.selectedTool === 'switch-double'
-          "
-          class="mt-2"
-        >
-          <v-btn-toggle v-model="store.switchFacing" mandatory density="comfortable" color="primary" variant="outlined">
-            <v-btn value="diverge">
-              <v-icon>mdi-call-split</v-icon>
-              分かれる
-            </v-btn>
-            <v-btn value="merge">
-              <v-icon>mdi-call-merge</v-icon>
-              合流する
-            </v-btn>
-          </v-btn-toggle>
-          <div class="text-body-small text-medium-emphasis mt-1">左右はカーソルのある側で決まります</div>
-        </div>
-
-        <div v-if="store.selectedTool === 'u-turn'" class="mt-2 text-body-small text-medium-emphasis">
-          複線の端につなぐと、ループを回って隣の線路へ折り返します。隣の線路がまだなければ、カーソルのある側に折り返します
-        </div>
-
-        <div
-          v-if="store.selectedTool === 'station' || store.selectedTool === 'crossing'"
-          class="mt-2 text-body-small text-medium-emphasis"
-        >
-          明るい色の直線レールをクリックすると{{
-            store.selectedTool === "station" ? "駅" : "踏切"
-          }}に変わります。もう一度クリックすると直線に戻ります
-        </div>
-      </template>
-    </section>
-
-    <v-alert v-if="store.isRailsLocked" type="success" density="compact" class="mt-4"> 周回線路が完成！ </v-alert>
-    <v-alert v-else-if="store.rails.length > 0" type="info" density="compact" class="mt-4">
-      線路: {{ store.rails.length }}本配置済み
-    </v-alert>
-
-    <v-btn color="warning" @click="clearAllRails()" :disabled="isEmpty" block>
-      <v-icon>mdi-delete-sweep</v-icon>
-      すべてクリア
-    </v-btn>
-
-    <!-- 線路づくりに直接関係しないもの -->
-    <v-expansion-panels multiple variant="accordion" class="mt-4">
-      <v-expansion-panel title="プリセット線路">
-        <v-expansion-panel-text>
-          <v-row density="compact" class="pa-2">
-            <v-col cols="6">
-              <v-btn
-                color="secondary"
-                @click="createOvalPreset()"
-                :disabled="store.rails.length > 0"
-                block
-                class="mb-2"
-              >
-                <v-icon size="small">mdi-ellipse-outline</v-icon>
-                <span class="text-body-small">オーバル</span>
+      <!-- 線路づくりに直接関係しないもの -->
+      <v-expansion-panels multiple flat variant="accordion">
+        <v-expansion-panel title="プリセット線路">
+          <v-expansion-panel-text>
+            <div class="panel-grid">
+              <v-btn color="secondary" @click="createOvalPreset()" :disabled="store.rails.length > 0">
+                <v-icon>mdi-ellipse-outline</v-icon>
+                オーバル
               </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn
-                color="secondary"
-                @click="createSCurvePreset()"
-                :disabled="store.rails.length > 0"
-                block
-                class="mb-2"
-              >
-                <v-icon size="small">mdi-axis-z-rotate-clockwise</v-icon>
-                <span class="text-body-small">S字</span>
+              <v-btn color="secondary" @click="createSCurvePreset()" :disabled="store.rails.length > 0">
+                <v-icon>mdi-axis-z-rotate-clockwise</v-icon>
+                S字
               </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn
-                color="secondary"
-                @click="createSlopeUpDownCurvesPreset()"
-                :disabled="store.rails.length > 0"
-                block
-                class="mb-2"
-              >
-                <v-icon size="small">mdi-trending-up</v-icon>
-                <span class="text-body-small">スロープ</span>
+              <v-btn color="secondary" @click="createSlopeUpDownCurvesPreset()" :disabled="store.rails.length > 0">
+                <v-icon>mdi-trending-up</v-icon>
+                スロープ
               </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn
-                color="secondary"
-                @click="loadCurveSlopePreset()"
-                :disabled="store.rails.length > 0"
-                block
-                class="mb-2"
-              >
-                <v-icon size="small">mdi-file-document-outline</v-icon>
-                <span class="text-body-small">曲線スロープ</span>
+              <v-btn color="secondary" @click="loadCurveSlopePreset()" :disabled="store.rails.length > 0">
+                <v-icon>mdi-file-document-outline</v-icon>
+                曲線スロープ
               </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn
-                color="secondary"
-                @click="createJunctionStationPreset()"
-                :disabled="store.rails.length > 0"
-                block
-                class="mb-2"
-              >
-                <v-icon size="small">mdi-source-branch</v-icon>
-                <span class="text-body-small">分岐駅と高架</span>
+              <v-btn color="secondary" @click="createJunctionStationPreset()" :disabled="store.rails.length > 0">
+                <v-icon>mdi-source-branch</v-icon>
+                分岐駅と高架
               </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn
-                color="secondary"
-                @click="createDoubleTrackPreset()"
-                :disabled="store.rails.length > 0"
-                block
-                class="mb-2"
-              >
-                <v-icon size="small">mdi-arrow-u-down-left</v-icon>
-                <span class="text-body-small">複線とUターン</span>
+              <v-btn color="secondary" @click="createDoubleTrackPreset()" :disabled="store.rails.length > 0">
+                <v-icon>mdi-arrow-u-down-left</v-icon>
+                複線とUターン
               </v-btn>
-            </v-col>
-          </v-row>
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-      <v-expansion-panel title="タイトル・保存・復元">
-        <v-expansion-panel-text>
-          <v-text-field
-            v-model="store.currentTitle"
-            label="作成中の線路にタイトルを設定"
-            placeholder="例: 山手線、中央線、私の線路..."
-            density="comfortable"
-            variant="outlined"
-            class="mb-2"
-            clearable
-            hide-details
-          />
-          <div class="text-body-small text-medium-emphasis mb-2">
-            ※ タイトルは保存時に記録され、復元時に表示されます
-          </div>
+            </div>
+          </v-expansion-panel-text>
+        </v-expansion-panel>
+        <v-expansion-panel title="タイトル・保存・復元">
+          <v-expansion-panel-text>
+            <section class="panel-section">
+              <v-text-field
+                v-model="store.currentTitle"
+                label="作成中の線路にタイトルを設定"
+                placeholder="例: 山手線、中央線、私の線路..."
+                clearable
+              />
+              <div class="panel-note">※ タイトルは保存時に記録され、復元時に表示されます</div>
+            </section>
 
-          <v-card-subtitle>自動保存状況</v-card-subtitle>
-          <v-row density="compact" class="pa-2">
-            <v-col cols="12">
-              <div v-if="store.saveDataInfo" class="text-body-small text-medium-emphasis mx-2">
+            <section class="panel-section">
+              <h4 class="panel-heading">自動保存状況</h4>
+              <div v-if="store.saveDataInfo" class="panel-note">
                 最終自動保存: {{ new Date(store.saveDataInfo.timestamp).toLocaleString() }}<br>
                 線路{{ store.saveDataInfo.railsCount }}本、木{{ store.saveDataInfo.treesCount }}本、ビル{{
                   store.saveDataInfo.buildingsCount
                 }}本、橋脚{{ store.saveDataInfo.piersCount }}本
               </div>
-              <div v-else class="text-body-small text-medium-emphasis mx-2">まだ自動保存されていません</div>
-            </v-col>
-          </v-row>
+              <div v-else class="panel-note">まだ自動保存されていません</div>
+            </section>
 
-          <v-card-subtitle>手動保存・復元</v-card-subtitle>
-          <v-row density="compact" class="pa-2">
-            <v-col cols="6">
-              <v-btn color="success" @click="handleSaveManual1()" :disabled="isEmpty" block class="mb-2">
-                <v-icon size="small">mdi-content-save</v-icon>
-                <span class="text-body-small">保存1</span>
-              </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn color="success" @click="handleSaveManual2()" :disabled="isEmpty" block class="mb-2">
-                <v-icon size="small">mdi-content-save</v-icon>
-                <span class="text-body-small">保存2</span>
-              </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn color="orange" @click="handleLoadManual1()" :disabled="!storage.hasManual1()" block class="mb-2">
-                <v-icon size="small">mdi-upload</v-icon>
-                <span class="text-body-small">復元1</span>
-              </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn color="orange" @click="handleLoadManual2()" :disabled="!storage.hasManual2()" block class="mb-2">
-                <v-icon size="small">mdi-upload</v-icon>
-                <span class="text-body-small">復元2</span>
-              </v-btn>
-            </v-col>
-            <v-col cols="12">
-              <div v-if="manualSaveInfo1" class="text-body-small text-medium-emphasis mx-2">
+            <section class="panel-section">
+              <h4 class="panel-heading">手動保存・復元</h4>
+              <div class="panel-grid">
+                <v-btn color="success" @click="handleSaveManual1()" :disabled="isEmpty">
+                  <v-icon>mdi-content-save</v-icon>
+                  保存1
+                </v-btn>
+                <v-btn color="success" @click="handleSaveManual2()" :disabled="isEmpty">
+                  <v-icon>mdi-content-save</v-icon>
+                  保存2
+                </v-btn>
+                <v-btn color="warning" @click="handleLoadManual1()" :disabled="!storage.hasManual1()">
+                  <v-icon>mdi-upload</v-icon>
+                  復元1
+                </v-btn>
+                <v-btn color="warning" @click="handleLoadManual2()" :disabled="!storage.hasManual2()">
+                  <v-icon>mdi-upload</v-icon>
+                  復元2
+                </v-btn>
+              </div>
+              <div v-if="manualSaveInfo1" class="panel-note">
                 保存1: {{ new Date(manualSaveInfo1.timestamp).toLocaleString() }}
                 <span v-if="manualSaveInfo1.title">"{{ manualSaveInfo1.title }}"</span>
                 (線路{{ manualSaveInfo1.railsCount }}本)
               </div>
-              <div v-if="manualSaveInfo2" class="text-body-small text-medium-emphasis mx-2">
+              <div v-if="manualSaveInfo2" class="panel-note">
                 保存2: {{ new Date(manualSaveInfo2.timestamp).toLocaleString() }}
                 <span v-if="manualSaveInfo2.title">"{{ manualSaveInfo2.title }}"</span>
                 (線路{{ manualSaveInfo2.railsCount }}本)
               </div>
-            </v-col>
-          </v-row>
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-    </v-expansion-panels>
-  </v-card-text>
+            </section>
+          </v-expansion-panel-text>
+        </v-expansion-panel>
+      </v-expansion-panels>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -401,37 +326,32 @@ watch(
 </script>
 
 <style scoped>
+/* 編集ボタンは固定し、その下だけをスクロールさせる */
 .build-panel {
-  padding-top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .edit-bar {
-  position: sticky;
-  top: 0;
-  z-index: 2; /* 下を流れるボタンより前面 */
+  flex: none;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  padding: 8px 0;
-  background: #fff;
+  gap: var(--item-gap);
+  padding: 12px var(--panel-gap);
   border-bottom: 1px solid rgba(0, 0, 0, 0.12);
 }
 
+.build-tools {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .edit-btn.v-btn {
-  min-width: 0;
   height: 60px;
   padding: 0 2px;
   font-size: 12px;
-  letter-spacing: 0;
-}
-
-.tool-list {
-  gap: 6px;
-}
-
-.tool-btn.v-btn {
-  padding: 0 10px;
-  letter-spacing: 0;
 }
 
 .key {
@@ -459,6 +379,24 @@ watch(
 
   .edit-btn.v-btn {
     height: 48px;
+  }
+}
+
+/* スマホではサイドバー全体がスクロールするので、編集ボタンは上に貼り付ける */
+@media (max-width: 767.98px) {
+  .build-panel {
+    display: block;
+  }
+
+  .edit-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2; /* 下を流れるボタンより前面 */
+    background: #f7fbf7; /* サイドバー（白 95%）に芝生が透けた色。下を流れるボタンは透かさない */
+  }
+
+  .build-tools {
+    overflow: visible;
   }
 }
 </style>

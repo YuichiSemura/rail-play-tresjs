@@ -1,17 +1,17 @@
 <template>
   <v-dialog v-model="model" max-width="800px">
     <v-card>
-      <v-card-title class="text-headline-small">
+      <v-card-title>
         <v-icon class="mr-2">mdi-help-circle</v-icon>
         遊び方ガイド
       </v-card-title>
       <v-card-text>
         <!-- アプリ名タイトル -->
-        <div class="text-title-large mb-4 d-flex align-center">
-          <v-icon class="mr-2" size="20">mdi-train</v-icon>
+        <div class="panel-heading mb-2 d-flex align-center">
+          <v-icon class="mr-2" size="18">mdi-train</v-icon>
           レールあそびアプリ
         </div>
-        <v-expansion-panels variant="accordion">
+        <v-expansion-panels flat variant="accordion">
           <!-- 基本操作 -->
           <v-expansion-panel>
             <v-expansion-panel-title>

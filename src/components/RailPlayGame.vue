@@ -20,37 +20,32 @@
     <!-- 前面オーバーレイのサイドバー -->
     <div v-if="sidebarOpen" class="sidebar-overlay">
       <v-card class="sidebar-card">
-        <v-card-title class="align-center d-flex justify-space-between pr-2">
-          <div class="d-flex flex-column">
-            <div class="mb-2">
-              <v-btn
-                v-if="gameMode !== 'customize'"
-                size="small"
-                class="mr-2"
-                :color="gameMode === 'run' ? 'success' : 'primary'"
-                @click="toggleGameMode"
-                :disabled="gameMode === 'build' && !canRunTrain"
-              >
-                <v-icon>{{ gameMode === "build" ? "mdi-play" : "mdi-wrench" }}</v-icon>
-                {{ gameMode === "build" ? "運転" : "配置" }}
-              </v-btn>
-              <v-btn size="small" color="secondary" @click="toggleCustomizeMode">
-                <v-icon>{{ gameMode === "customize" ? "mdi-arrow-left" : "mdi-palette" }}</v-icon>
-                {{ gameMode === "customize" ? "戻る" : "カスタム" }}
-              </v-btn>
-              <v-btn size="small" color="info" @click="helpDialog = true" class="ml-2">
-                <v-icon>mdi-help-circle</v-icon>
-                ヘルプ
-              </v-btn>
-            </div>
-
-            <v-divider class="my-4" />
-            <h3>{{ getModeTitle(gameMode) }}</h3>
+        <div class="sidebar-header">
+          <div class="panel-row">
+            <v-btn
+              v-if="gameMode !== 'customize'"
+              :color="gameMode === 'run' ? 'success' : 'primary'"
+              @click="toggleGameMode"
+              :disabled="gameMode === 'build' && !canRunTrain"
+            >
+              <v-icon>{{ gameMode === "build" ? "mdi-play" : "mdi-wrench" }}</v-icon>
+              {{ gameMode === "build" ? "運転" : "配置" }}
+            </v-btn>
+            <v-btn color="secondary" @click="toggleCustomizeMode">
+              <v-icon>{{ gameMode === "customize" ? "mdi-arrow-left" : "mdi-palette" }}</v-icon>
+              {{ gameMode === "customize" ? "戻る" : "カスタム" }}
+            </v-btn>
+            <v-btn color="info" @click="helpDialog = true">
+              <v-icon>mdi-help-circle</v-icon>
+              ヘルプ
+            </v-btn>
+            <v-spacer />
+            <v-btn icon variant="text" @click="onRequestClose" :aria-label="'サイドバーを閉じる'">
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
           </div>
-          <v-btn icon size="small" variant="text" @click="onRequestClose" :aria-label="'サイドバーを閉じる'">
-            <v-icon>mdi-close</v-icon>
-          </v-btn>
-        </v-card-title>
+          <h3 class="sidebar-title">{{ getModeTitle(gameMode) }}</h3>
+        </div>
 
         <div class="sidebar-content">
           <BuildPanel v-if="gameMode === 'build'" />
@@ -59,7 +54,7 @@
 
           <CustomizePanel v-else-if="gameMode === 'customize'" />
         </div>
-        <div class="sidebar-footer text-body-small text-medium-emphasis">
+        <div class="sidebar-footer panel-note">
           ソースコードの参照・バグ報告:
           <a href="https://github.com/YuichiSemura/rail-play-tresjs" target="_blank" rel="noopener"
             >YuichiSemura/rail-play-tresjs</a
@@ -849,15 +844,25 @@ onMounted(() => {
   height: 100vh;
   max-height: 100vh;
   pointer-events: all; /* カード内はクリック有効 */
-  padding: 8px;
   background: rgba(255, 255, 255, 0.85); /* より透明な背景 */
   backdrop-filter: blur(2px); /* 背景ぼかし効果 */
 }
 
+.sidebar-header {
+  flex: none;
+  padding: 12px 16px 0;
+}
+
+.sidebar-title {
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 24px;
+}
+
 .sidebar-content {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding-right: 4px; /* スクロールバー余白 */
 }
 
 /* スマホ: 上半分で線路を見ながら置けるよう、画面の下に出す。見出しごとスクロールさせて表示を広く使う */
@@ -874,21 +879,18 @@ onMounted(() => {
     height: 100%;
     max-height: 100%;
     overflow-y: auto;
-    padding: 0 8px;
     background: rgba(255, 255, 255, 0.95);
   }
 
   .sidebar-content {
     overflow: visible;
-    padding-right: 0;
   }
 }
 
 .sidebar-footer {
   flex: 0 0 auto;
-  padding: 8px 4px 4px 4px;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-  background: rgba(255, 255, 255, 0.6);
+  padding: 8px 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
 }
 
 .sidebar-footer a {
