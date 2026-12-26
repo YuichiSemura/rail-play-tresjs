@@ -372,20 +372,22 @@ const onRailClick = (rail: Rail) => {
   }
 
   if (selectedTool.value === "delete") {
-    const index = rails.value.findIndex((r) => r.id === rail.id);
-    if (index > -1) {
-      // 線路が2つに分かれないよう、取り除いても残りがつながったままのレールだけ削除できる
-      if (store.canRemoveRail(rail.id)) {
-        saveToHistory();
-        rails.value.splice(index, 1);
-        if (isRailsLocked.value) {
-          isRailsLocked.value = false;
-          gameMode.value = "build";
-        }
-      } else {
-        store.showNotification("線路が2つに分かれてしまうため、このレールは削除できません", "warning");
-      }
+    // 線路が2つに分かれるレールは、間を詰めて1つのままにする（詰められなければ削除しない）
+    const plan = store.planRemoval(rail.id);
+    if ("error" in plan) {
+      store.showNotification(plan.error, "warning");
+      return;
     }
+    saveToHistory();
+    rails.value = plan.rails;
+    piers.value = plan.piers;
+    if (plan.moved.length === 0) {
+      isRailsLocked.value = false;
+      return;
+    }
+    // 間を詰めたあとも周回のままなら、ロックしたままにする
+    if (!store.isLoopComplete()) isRailsLocked.value = false;
+    store.notifyLoopCloseIssue();
   }
 };
 

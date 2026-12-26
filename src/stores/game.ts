@@ -20,6 +20,7 @@ import {
   isFullStraight,
   layoutTrackside,
   nearestGroundRail,
+  planClosing,
   planInsertion,
   segmentLength,
   stationPlatforms as findStationPlatforms,
@@ -414,6 +415,28 @@ export const useGameStore = defineStore("game", () => {
       z,
     );
 
+  /** レールを取り除いたあとの線路（保存データは変えない）。線路が2つに分かれるなら、間を詰める */
+  const planRemoval = (id: string): { rails: Rail[]; moved: Rail[]; piers: PierData[] } | { error: string } => {
+    const rest = rails.value.filter((r) => r.id !== id);
+    if (canRemoveRail(id)) return { rails: rest, moved: [], piers: piers.value };
+    const plan = planClosing({ rails: rails.value, graph: trackGraph.value, piers: piers.value }, id);
+    if ("error" in plan) return plan;
+    const moved = new Map(plan.moved.map((r) => [r.id, r]));
+    return { ...plan, rails: rest.map((r) => moved.get(r.id) ?? r) };
+  };
+
+  /** 削除ツールの選択中に、クリックすると消えるレール（消せなければ null）と、ずれる線路（移動後の位置） */
+  const removalPreview = computed((): { id: string | null; moved: Rail[] } => {
+    const none = { id: null, moved: [] };
+    const id = hoveredRailId.value;
+    if (gameMode.value !== "build" || selectedTool.value !== "delete") return none;
+    if (id === null || !rails.value.some((r) => r.id === id)) return none;
+    const plan = planRemoval(id);
+    return "error" in plan ? none : { id, moved: plan.moved };
+  });
+  const ghostClosedRails = computed(() => removalPreview.value.moved);
+  const closedRailIds = computed(() => new Set(ghostClosedRails.value.map((r) => r.id)));
+
   /** 駅・踏切ツールの選択中に、変えられるレール（それ以外のときは空） */
   const convertibleRails = computed(() =>
     gameMode.value === "build" && (selectedTool.value === "station" || selectedTool.value === "crossing")
@@ -528,6 +551,9 @@ export const useGameStore = defineStore("game", () => {
     stopRailIds,
     ghostRail,
     ghostMovedRails,
+    removalPreview,
+    ghostClosedRails,
+    closedRailIds,
     ghostTree,
     ghostBuilding,
     ghostPier,
@@ -576,6 +602,7 @@ export const useGameStore = defineStore("game", () => {
     canRunTrain,
     canRemoveRail,
     planStraightInsertion,
+    planRemoval,
     nearestConvertibleRail,
     convertRail,
     toggleSwitch,

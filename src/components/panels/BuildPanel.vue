@@ -243,7 +243,7 @@ type ToolGroup = {
 
 const EDIT_TOOLS: Tool[] = [
   { value: "none", label: "選択解除", icon: "mdi-cursor-default", shortcut: "Esc" },
-  { value: "delete", label: "削除", icon: "mdi-delete" },
+  { value: "delete", label: "削除", icon: "mdi-delete", shortcut: "D" },
 ];
 
 const TOOL_GROUPS: ToolGroup[] = [
