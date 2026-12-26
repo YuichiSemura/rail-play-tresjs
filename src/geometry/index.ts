@@ -29,8 +29,8 @@ export {
 } from "./railPath";
 export { analyzeTrack, railPorts } from "./trackGraph";
 export type { PortSide, RailPort, RouteStep } from "./trackGraph";
-export { crossingGroup, tracksideLayout } from "./trackside";
-export type { TracksideLayout } from "./trackside";
+export { crossingGroup, stationPlatforms, tracksideLayout } from "./trackside";
+export type { StationPlatform, TracksideLayout } from "./trackside";
 export {
   conversionIds,
   layoutTrackside,

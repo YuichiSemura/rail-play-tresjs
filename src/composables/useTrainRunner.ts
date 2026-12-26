@@ -7,7 +7,7 @@ import type { CarPose, Vec3 } from "../types/common";
 import type { Train, TrainStatus } from "../types/train";
 
 /** 1編成の、毎フレーム変わる状態 */
-type Motion = { route: Route; speed: number; dwell: number; occupancy: Occupancy[] };
+type Motion = { route: Route; speed: number; occupancy: Occupancy[] };
 
 /** 先頭のカメラに渡す、選んでいる列車の姿勢 */
 export type TrainPosePayload = {
@@ -40,7 +40,6 @@ export function useTrainRunner() {
   // 加減速: 最高速度からの停止を最大 BRAKE_TIME 秒・最大 BRAKE_DISTANCE の距離に収める
   const BRAKE_TIME = 2.5;
   const BRAKE_DISTANCE = 4;
-  const STATION_DWELL_SEC = 3;
   const STOP_EPS = 1e-3;
   // ほかの列車まであとこれだけの所で、これより遅ければ「待っている」とみなす（遅い列車の後ろを走っている間は含めない）
   const WAITING_DISTANCE = 0.02;
@@ -69,33 +68,39 @@ export function useTrainRunner() {
   };
 
   /**
-   * 次の駅停車点までの距離（BRAKE_DISTANCE 以内に駅がなければ null。それより遠ければ減速の必要はない）
+   * 「とまれ」の駅の停車点までの距離（BRAKE_DISTANCE 以内になければ null。それより遠ければ減速の必要はない）
    * 停車点 = 編成の中央が駅の中心に来るときの先頭車両の位置。今の分岐の向きでたどる
-   * 駅レールが連結していれば1つの駅とみなし、その全体の中央で1回だけ止まる
-   * 停車直後の駅は距離 0 になるため除外する
+   * 駅レールが連結していれば1つの駅とみなし、その全体の中央で止まる
+   * 停車点にいるか、停車点を過ぎても編成の中央が駅の中で止まっているなら 0（「すすめ」になるまで発車しない）
    */
-  const distanceToNextStop = (route: Route): number | null => {
-    // 駅だけで輪になっていても止まるよう、たどる本数に上限を設ける
+  const distanceToStationStop = ({ route, speed }: Motion): number | null => {
+    if (store.stopRailIds.size === 0) return null;
+    const half = trainLength(route.cars) / 2;
+    // 駅だけで輪になっていても終わるよう、たどる本数に上限を設ける
     const maxSteps = store.rails.length;
-    // 連結した駅の途中にいるなら、その先頭の駅までさかのぼる
-    let stationStart: number | null = null;
-    let count = 0;
+    // 長い編成では先頭が駅を出てから中央が駅に来るので、編成の中央のある駅の入口までさかのぼる
+    const sections: { stop: boolean; start: number }[] = [];
     for (const { step, start } of track.stepsBehind(route)) {
-      if (step.rail.type !== "station" || count++ > maxSteps) break;
-      stationStart = start;
+      const stop = store.stopRailIds.has(step.rail.id) && sections.length <= maxSteps;
+      sections.unshift({ stop, start });
+      if (start <= -half && !stop) break;
     }
-    count = 0;
+    let count = 0;
     for (const { step, start } of track.stepsAhead(route)) {
-      if (step.rail.type === "station" && count++ <= maxSteps) {
+      if (count > 0) sections.push({ stop: store.stopRailIds.has(step.rail.id) && count <= maxSteps, start });
+      if (count++ > 0 && start >= BRAKE_DISTANCE && !sections[sections.length - 1].stop) break;
+    }
+
+    let stationStart: number | null = null;
+    for (const { stop, start } of sections) {
+      if (stop) {
         stationStart ??= start;
         continue;
       }
-      if (stationStart !== null) {
-        const d = (stationStart + start) / 2 + trainLength(route.cars) / 2;
-        if (d >= STOP_EPS) return d;
-        stationStart = null;
-      }
-      if (start >= BRAKE_DISTANCE) return null;
+      if (stationStart === null) continue;
+      const d = (stationStart + start) / 2 + half;
+      if (d >= -STOP_EPS || (speed === 0 && start >= -half)) return Math.max(0, d);
+      stationStart = null;
     }
     return null;
   };
@@ -165,17 +170,14 @@ export function useTrainRunner() {
       if (train.id === store.selectedTrain.id) cameraCut = true;
     }
 
-    const dwelling = train.stopAtStations && motion.dwell > 0;
-    motion.dwell = dwelling ? Math.max(0, motion.dwell - dt) : 0;
-
     // 基準は直線1本分の長さ（短い直線を多く使っても遅くならないよう、レールの平均の長さには比例させない）
     const maxSpeed = train.speed * SPEED_PER_SEC * RAIL_STRAIGHT_FULL_LENGTH;
-    const going = train.running && !train.reversing && !dwelling;
+    const going = train.running && !train.reversing;
     // 止まる途中で速度の設定を下げても、減速が弱くならないようにする
     const base = Math.max(maxSpeed, motion.speed);
     const accel = Math.max(base / BRAKE_TIME, (base * base) / (2 * BRAKE_DISTANCE));
 
-    const stopDist = train.stopAtStations ? distanceToNextStop(motion.route) : null;
+    const stopDist = distanceToStationStop(motion);
     const brakingDist = (motion.speed * motion.speed) / (2 * accel);
     const reach = Math.min(going ? Number.POSITIVE_INFINITY : brakingDist, stopDist ?? Number.POSITIVE_INFINITY);
     const trafficDist = distanceToTraffic(train.id, motion, reach);
@@ -191,14 +193,13 @@ export function useTrainRunner() {
     if (motion.speed > 0 && step >= limit - STOP_EPS) {
       moved = move(motion, limit);
       motion.speed = 0;
-      if (limit === stopDist) motion.dwell = STATION_DWELL_SEC;
     } else {
       moved = move(motion, step);
     }
 
     if (train.reversing) setStatus(train, "reversing");
     else if (!train.running) setStatus(train, motion.speed > 0 ? "stopping" : "stopped");
-    else if (motion.dwell > 0) setStatus(train, "station");
+    else if (motion.speed === 0 && limit === stopDist) setStatus(train, "station");
     else setStatus(train, waiting ? "waiting" : "running");
     return moved || turned;
   };
@@ -219,7 +220,7 @@ export function useTrainRunner() {
 
   /** 列車を経路の場所に、止まった状態で置く */
   const placeTrain = (id: string, route: Route) => {
-    const motion: Motion = { route, speed: 0, dwell: 0, occupancy: track.occupiedRails(route) };
+    const motion: Motion = { route, speed: 0, occupancy: track.occupiedRails(route) };
     motions.set(id, motion);
     if (id === store.selectedTrain.id) cameraCut = true;
     publish(id, motion);
@@ -396,7 +397,6 @@ export function useTrainRunner() {
       for (const train of store.trains) setStatus(train, "stopped");
       for (const motion of motions.values()) {
         motion.speed = 0;
-        motion.dwell = 0;
       }
     },
   );

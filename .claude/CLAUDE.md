@@ -51,7 +51,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 - `useGhostPreview()` — ghost preview
 - `useTrackRoute()` — a train's `Route` on the track graph (`store.trackGraph`): move, reverse, place at a point, car poses, occupied rails. No speed or timing
 - `useTrainRunner()` — runs all trains (speed, station stops, spacing between trains), watches `store.trainKey` for reset. `tick(dt)` advances one frame without `requestAnimationFrame` (usable in headless checks)
-  - Station stop: consecutive station rails count as one station; the train stops once with its middle at the center of the whole group
+  - Station stop: at a platform set to とまれ (`store.stopRailIds`) the train stops with its middle at the center of the platform and stays until it is set to すすめ. No dwell time, no per-train setting
 - `useTrainPlacement(runner)` — run-mode pointer input: select / lift / place trains. Gets pointer rays from `RailPlayScene` (`scenePointer`), not Tres events
 - `useCameraController()` — camera modes: orbit / front / follow
 - `useUndoRedo()` — save/undo/redo (build mode only, max 50 states)
@@ -115,6 +115,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 - Stations / crossings are not placed as new rails: the tools convert a full-length straight in place (`store.convertRail`, only `type` changes; same tool again turns it back into a straight). Works after lock too. Targets: `store.convertibleRailIds` (highlighted), `store.hoveredRailId` / `store.ghostConversion` (preview). A floor click picks the nearest ground-level target within 0.6; elevated rails must be hit directly
 - Double-track stations / crossings: no dedicated parts and nothing saved. `tracksideLayout` (`geometry/trackside.ts`) derives each side's shape from the tracks beside the rail; `store.tracksideLayouts` holds it per rail id
   - Station: no platform on a side where a track passes through the platform's place (any shape: offset, curve, switch). Tracks on both sides (middle of 3+) → only a sign between the tracks. Clicking converts one rail
+  - とまれ／すすめ: one setting per `store.stationPlatforms` entry (`stationPlatforms` in `trackside.ts`: connected station rails that have a platform; a station rail without one never stops trains). Default すすめ; lives in `stationStops` (not saved, not in history, like switches). Operated by the DOM buttons of `StationLevers.vue` (run mode)
   - Crossing: a side facing another crossing at double-track spacing draws nothing (so 2+ tracks look like one crossing); a side facing any other track moves its pole / gate outside that track (and its platform). Clicking converts every exactly aligned track together (`crossingGroup`; stations are left alone)
 - Straight insertion (`store.straightPlacement === "insert"`): `store.planStraightInsertion` cuts the joint nearest the cursor, puts a straight (`store.straightLength`) there and translates the side with fewer rails (plus piers under its ports). Refused if the joint is on a loop (cutting doesn't split the track)
 - Trains: `store.trains` holds low-frequency state per train; speed and `Route` live in non-reactive `motions` in `useTrainRunner`; `store.trainPoses` (shallowRef, replaced each frame) is what is drawn. Only `TrainFleet.vue` should read it in a template. Trains are not saved and not in history

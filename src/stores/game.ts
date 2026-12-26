@@ -21,8 +21,10 @@ import {
   nearestGroundRail,
   planInsertion,
   segmentLength,
+  stationPlatforms as findStationPlatforms,
   staysConnectedWithout,
   withType,
+  type StationPlatform,
 } from "../geometry";
 import { RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
@@ -74,7 +76,6 @@ export const useGameStore = defineStore("game", () => {
     customization: { ...customization },
     cars,
     speed: 1,
-    stopAtStations: true,
     running: false,
     reversing: false,
     status: "stopped",
@@ -91,6 +92,8 @@ export const useGameStore = defineStore("game", () => {
   const trainKey = ref(0);
   /** 分岐レールごとに、start から入ったときに進む側（未設定は end）。保存しない */
   const switchStates = ref<Record<string, "end" | "branch">>({});
+  /** 「とまれ」にした駅レール（未設定は「すすめ」）。保存しない */
+  const stationStops = ref<Record<string, boolean>>({});
   /** 列車を線路に置く操作の途中なら、その内容 */
   const trainPlacement = ref<TrainPlacement | null>(null);
   const ghostTrain = shallowRef<GhostTrain | null>(null);
@@ -428,6 +431,25 @@ export const useGameStore = defineStore("game", () => {
   /** 駅・踏切の両側の形（レール id ごと）。保存せず、隣の線路の位置から求める */
   const tracksideLayouts = computed(() => layoutTrackside(correctedRails.value));
 
+  /** 線路ごとのホーム。「とまれ／すすめ」はこの単位で切り替える */
+  const stationPlatforms = computed(() => findStationPlatforms(trackGraph.value, tracksideLayouts.value));
+
+  /** 列車が止まる駅レール（「とまれ」のホームの全レール） */
+  const stopRailIds = computed(
+    () =>
+      new Set(
+        stationPlatforms.value
+          .filter(({ railIds }) => railIds.some((id) => stationStops.value[id]))
+          .flatMap(({ railIds }) => railIds),
+      ),
+  );
+
+  /** ホームの「とまれ／すすめ」を切り替える */
+  const toggleStation = ({ railIds }: StationPlatform) => {
+    const stop = !stopRailIds.value.has(railIds[0]);
+    for (const id of railIds) stationStops.value[id] = stop;
+  };
+
   /** 駅・踏切ツールの選択中に、クリックすると変わるレール（カーソルが指しているレールと、一緒に変わるレール） */
   const hoveredConversionIds = computed(() => {
     const type = selectedTool.value;
@@ -504,6 +526,8 @@ export const useGameStore = defineStore("game", () => {
     hoveredConversionIds,
     ghostConversion,
     tracksideLayouts,
+    stationPlatforms,
+    stopRailIds,
     ghostRail,
     ghostMovedRails,
     ghostTree,
@@ -557,5 +581,6 @@ export const useGameStore = defineStore("game", () => {
     nearestConvertibleRail,
     convertRail,
     toggleSwitch,
+    toggleStation,
   };
 });
