@@ -1,9 +1,8 @@
 <template>
-  <div class="d-flex flex-wrap ga-2">
+  <div class="panel-row">
     <v-btn
       v-for="train in store.trains"
       :key="train.id"
-      size="small"
       :variant="train.id === store.selectedTrain.id ? 'flat' : 'outlined'"
       :color="train.id === store.selectedTrain.id ? 'primary' : undefined"
       :aria-pressed="train.id === store.selectedTrain.id"
