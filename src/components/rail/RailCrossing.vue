@@ -29,12 +29,19 @@
         </TresMesh>
         <!-- ライト -->
         <TresMesh
-          v-for="lightX in [-lightSpan / 2, lightSpan / 2]"
+          v-for="(lightX, i) in [-lightSpan / 2, lightSpan / 2]"
           :key="`light-${lightX}`"
           :position="[lightX, 0, Math.sign(x) * bracketLen]"
         >
           <TresSphereGeometry :args="[lightRadius, 16, 16]" />
-          <TresMeshLambertMaterial v-bind="material('#ff3333', '#aa4444')" />
+          <TresMeshLambertMaterial
+            v-bind="material(flash === i ? '#ff3333' : LIGHT_OFF_COLOR, '#aa4444')"
+            emissive="#ff0000"
+            :emissive-intensity="flash === i ? 0.8 : 0"
+          />
+          <TresSprite v-if="flash === i" :scale="[GLOW_SIZE, GLOW_SIZE, 1]" pointer-events="none">
+            <TresSpriteMaterial :map="LAMP_GLOW" color="#ff2020" :transparent="true" :depth-write="false" />
+          </TresSprite>
         </TresMesh>
       </TresGroup>
 
@@ -85,6 +92,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { CROSSING_POLE_OFFSET, RAIL_STRAIGHT_HALF_LENGTH } from "../../constants/rail";
+import { LAMP_GLOW } from "./lampGlow";
 import type { TracksideLayout } from "../../geometry";
 import type { Vec3 } from "../../types/common";
 
@@ -100,6 +108,8 @@ const props = withDefaults(
     gateLength?: number;
     gateThickness?: number;
     isClosed?: boolean;
+    /** 列車が近づいているとき、2つの赤色灯のうち光っているほう（省略すると両方消灯） */
+    flash?: 0 | 1;
     /**
      * コンポーネント全体のスケール。1で等倍。
      * 既定で約2/3（以前の表示の2倍）。
@@ -146,6 +156,8 @@ const armAngle = computed(() => (props.isClosed ? 0 : -Math.PI / 2 + 0.25));
 // ライトとブラケット
 const lightRadius = 0.08;
 const lightSpan = 0.36; // ライト間隔（X方向）
+const LIGHT_OFF_COLOR = "#8e2626"; // 点滅が分かるよう、消えているときは暗くする
+const GLOW_SIZE = 0.7;
 const bracketLen = 0.04; // ポールからの張り出し
 
 // 基礎・制御箱・クロスバック

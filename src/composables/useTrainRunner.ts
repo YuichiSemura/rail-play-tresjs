@@ -50,6 +50,10 @@ export function useTrainRunner() {
   const TRAFFIC_HORIZON = 2 * BRAKE_DISTANCE + TRAIN_GAP;
   // タブ復帰時などの大きなフレーム間隔で瞬間移動しないための上限
   const MAX_DT = 0.1;
+  // 踏切の赤色灯: 列車が着く CROSSING_WARNING_TIME 秒前（遅くても CROSSING_WARNING_DISTANCE 手前）から点滅する
+  const CROSSING_WARNING_TIME = 3;
+  const CROSSING_WARNING_DISTANCE = 2;
+  const CROSSING_BLINK_INTERVAL = 0.45;
 
   const motions = new Map<string, Motion>();
   /** 分岐レールの id → 予約した列車の id */
@@ -59,6 +63,8 @@ export function useTrainRunner() {
   // カメラが前のフレームから続かないとき true
   let cameraCut = false;
   let lastEmittedId = "";
+  // 赤色灯が今の側で光っている秒数
+  let blinkTime = 0;
 
   /** 編成の姿勢を画面に反映する */
   const publish = (id: string, motion: Motion) => {
@@ -321,11 +327,43 @@ export function useTrainRunner() {
     for (const callback of trainPoseCallbacks) callback(pose);
   };
 
+  /** 列車が近づいているか通っている踏切を点滅させる。手前で止まっている列車には反応しない */
+  const updateCrossings = (dt: number) => {
+    const ringing = new Set<string>();
+    const ring = (railId: string) => {
+      for (const id of store.crossingUnits.get(railId) ?? []) ringing.add(id);
+    };
+    if (store.crossingUnits.size > 0) {
+      for (const { route, speed, occupancy } of motions.values()) {
+        for (const { railId } of occupancy) ring(railId);
+        if (speed === 0) continue;
+        const reach = TRAIN_OVERHANG + Math.max(CROSSING_WARNING_DISTANCE, speed * CROSSING_WARNING_TIME);
+        for (const { step, start } of track.stepsAhead(route)) {
+          if (start > reach) break;
+          ring(step.rail.id);
+        }
+      }
+    }
+    const current = store.ringingCrossingIds;
+    if (ringing.size !== current.size || [...ringing].some((id) => !current.has(id))) {
+      store.ringingCrossingIds = ringing;
+    }
+    if (ringing.size === 0) return;
+    blinkTime += dt;
+    if (blinkTime < CROSSING_BLINK_INTERVAL) return;
+    blinkTime = 0;
+    store.crossingPhase = store.crossingPhase === 0 ? 1 : 0;
+  };
+
+  const stopCrossings = () => {
+    if (store.ringingCrossingIds.size > 0) store.ringingCrossingIds = new Set();
+  };
+
   /** すべての列車を dt 秒だけ進める */
   const tick = (dt: number) => {
-    if (store.correctedRails.length === 0 || !store.canRunTrain) return;
+    if (store.correctedRails.length === 0 || !store.canRunTrain) return stopCrossings();
     syncTrains();
-    if (store.gameMode === "build") return;
+    if (store.gameMode === "build") return stopCrossings();
 
     const updated: Record<string, CarPose[]> = {};
     for (const train of store.trains) {
@@ -333,6 +371,7 @@ export function useTrainRunner() {
       if (motion && advance(train, motion, dt)) updated[train.id] = track.carPoses(motion.route);
     }
     if (Object.keys(updated).length > 0) store.trainPoses = { ...store.trainPoses, ...updated };
+    updateCrossings(dt);
     emitTrainPose(dt);
   };
 

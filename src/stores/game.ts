@@ -25,6 +25,7 @@ import type { FollowPose } from "../utils/followCamera";
 import { uid } from "../utils/id";
 import {
   analyzeTrack,
+  crossingUnits as findCrossingUnits,
   conversionIds,
   isFullStraight,
   layoutTrackside,
@@ -110,6 +111,10 @@ export const useGameStore = defineStore("game", () => {
   const switchStates = ref<Record<string, "end" | "branch">>({});
   /** 「とまれ」にした駅レール（未設定は「すすめ」）。保存しない */
   const stationStops = ref<Record<string, boolean>>({});
+  /** 列車が近づいているか通っていて、赤色灯が点滅している踏切レール。保存しない */
+  const ringingCrossingIds = shallowRef<ReadonlySet<string>>(new Set());
+  /** 赤色灯の2つのうち、今光っているほう */
+  const crossingPhase = ref<0 | 1>(0);
   /** 列車を線路に置く操作の途中なら、その内容 */
   const trainPlacement = ref<TrainPlacement | null>(null);
   const ghostTrain = shallowRef<GhostTrain | null>(null);
@@ -472,6 +477,9 @@ export const useGameStore = defineStore("game", () => {
   /** 駅・踏切の両側の形（レール id ごと）。保存せず、隣の線路の位置から求める */
   const tracksideLayouts = computed(() => layoutTrackside(correctedRails.value));
 
+  /** 踏切レールごとの、1つの踏切に見えるレール */
+  const crossingUnits = computed(() => findCrossingUnits(correctedRails.value));
+
   /** 線路ごとのホーム。「とまれ／すすめ」はこの単位で切り替える */
   const stationPlatforms = computed(() => findStationPlatforms(trackGraph.value, tracksideLayouts.value));
 
@@ -549,6 +557,8 @@ export const useGameStore = defineStore("game", () => {
     trainPoses,
     trainKey,
     switchStates,
+    ringingCrossingIds,
+    crossingPhase,
     trainPlacement,
     ghostTrain,
     trainGrabbed,
@@ -571,6 +581,7 @@ export const useGameStore = defineStore("game", () => {
     ghostConversion,
     tracksideLayouts,
     stationPlatforms,
+    crossingUnits,
     stopRailIds,
     ghostRail,
     ghostMovedRails,

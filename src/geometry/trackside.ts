@@ -70,6 +70,22 @@ const isDoubleTrackPair = (rail: Rail, other: Rail, maxAlong: number): boolean =
   );
 };
 
+/** 前後にずれていても、遮断機どうしが重なる範囲なら1つの踏切にまとめる */
+const isCrossingPair = (rail: Rail, other: Rail) => other.type === "crossing" && isDoubleTrackPair(rail, other, 1.25);
+
+/** 踏切のレールごとの、1つの踏切に見えるレールの id（自分を含む） */
+export const crossingUnits = (rails: Rail[]): Map<string, string[]> => {
+  const units = new Map<string, string[]>();
+  for (const first of rails) {
+    if (first.type !== "crossing" || units.has(first.id)) continue;
+    const unit: Rail[] = [first];
+    for (const rail of unit) unit.push(...rails.filter((r) => isCrossingPair(rail, r) && !unit.includes(r)));
+    const ids = unit.map((r) => r.id);
+    for (const id of ids) units.set(id, ids);
+  }
+  return units;
+};
+
 /** 踏切に変える（戻す）とき一緒に変える、複線の間隔でぴったり並んだレール（rail 自身を含む。3本以上並んでいれば全部） */
 export const crossingGroup = (rail: Rail, rails: Rail[]): Rail[] => {
   const group = [rail];
@@ -102,8 +118,7 @@ export const tracksideLayout = (rail: StationRail | CrossingRail, rails: Rail[])
   }
 
   const POLE_HALF = 0.11; // 柱の土台の半径
-  // 前後にずれていても、遮断機どうしが重なる範囲なら1つの踏切にまとめる
-  const pairs = rails.filter((r) => r.type === "crossing" && isDoubleTrackPair(rail, r, 1.25));
+  const pairs = rails.filter((r) => isCrossingPair(rail, r));
   const shift = (side: number): number | null => {
     if (pairs.some((r) => toLocal(rail, r.position).lateral * side > 0)) return null;
     let offset = CROSSING_POLE_OFFSET;
