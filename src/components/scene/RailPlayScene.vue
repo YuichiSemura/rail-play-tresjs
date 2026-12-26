@@ -122,6 +122,7 @@
         v-for="(b, i) in buildings"
         :key="`building-${i}-${b.position[0]}-${b.position[2]}-${b.color}`"
         :position="b.position"
+        :kind="b.kind"
         :height="b.height"
         :color="b.color"
         :rotation="b.rotation"
@@ -163,6 +164,7 @@
       <SceneryBuilding
         v-if="ghostBuilding"
         :position="ghostBuilding.position"
+        :kind="ghostBuilding.kind"
         :height="ghostBuilding.height"
         :color="ghostBuilding.color"
         :rotation="ghostBuilding.rotation"

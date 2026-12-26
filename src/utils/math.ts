@@ -19,6 +19,10 @@ export const wrapAngle = (rad: number) => {
 /** グリッド（1 単位）に合わせる */
 export const snapToGrid = (position: number) => Math.round(position);
 
+/** 同じ場所にもう置いてあるか */
+export const hasObjectAt = (objects: { position: Vec3 }[], x: number, z: number) =>
+  objects.some(({ position }) => Math.hypot(position[0] - x, position[2] - z) < 0.1);
+
 export const angleLerp = (current: number, target: number, t: number) => {
   const delta = wrapAngle(target - current);
   return current + delta * t;

@@ -111,6 +111,25 @@
             複線の端につなぐと、ループを回って隣の線路へ折り返します。隣の線路がまだなければ、カーソルのある側に折り返します
           </div>
 
+          <div v-if="store.selectedTool === 'building'" class="panel-section">
+            <div class="panel-row">
+              <v-btn
+                v-for="choice in BUILDING_CHOICES"
+                :key="choice.value"
+                :color="store.buildingChoice === choice.value ? 'primary' : undefined"
+                :variant="store.buildingChoice === choice.value ? 'tonal' : 'outlined'"
+                :aria-pressed="store.buildingChoice === choice.value"
+                @click="store.buildingChoice = choice.value"
+              >
+                <v-icon>{{ choice.icon }}</v-icon>
+                {{ choice.label }}
+              </v-btn>
+            </div>
+            <div class="panel-note">
+              正面の向きは、置く前に R / E キーで変えられます。運転モードで夕方か夜にすると、窓に明かりがつきます
+            </div>
+          </div>
+
           <div v-if="store.selectedTool === 'station' || store.selectedTool === 'crossing'" class="panel-note">
             明るい色の直線レールをクリックすると{{
               store.selectedTool === "station" ? "駅" : "踏切"
@@ -227,7 +246,8 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
 import { useGameStore } from "../../stores/game";
-import type { ToolType } from "../../types/gameObjects";
+import type { BuildingKind, ToolType } from "../../types/gameObjects";
+import { BUILDING_KINDS } from "../../constants/scenery";
 import { countObjects } from "../../stores/storage";
 import { useUndoRedo } from "../../composables/useUndoRedo";
 import { usePresets } from "../../composables/usePresets";
@@ -309,6 +329,11 @@ const TOOL_GROUPS: ToolGroup[] = [
       { value: "pier", label: "橋脚", icon: "mdi-pillar" },
     ],
   },
+];
+
+const BUILDING_CHOICES: { value: BuildingKind | "random"; label: string; icon: string }[] = [
+  { value: "random", label: "おまかせ", icon: "mdi-dice-multiple" },
+  ...(Object.keys(BUILDING_KINDS) as BuildingKind[]).map((value) => ({ value, ...BUILDING_KINDS[value] })),
 ];
 
 const store = useGameStore();

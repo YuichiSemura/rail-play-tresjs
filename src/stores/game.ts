@@ -2,7 +2,7 @@ import { ref, computed, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import type { Rail } from "../types/rail";
 import type { CarPose, GameMode, TimeOfDay, Vec3 } from "../types/common";
-import type { TreeData, BuildingData, PierData, ToolType, HistoryState } from "../types/gameObjects";
+import type { TreeData, BuildingData, BuildingKind, PierData, ToolType, HistoryState } from "../types/gameObjects";
 import type { GhostTrain, Train, TrainPlacement } from "../types/train";
 import {
   CAR_SPACING,
@@ -12,6 +12,7 @@ import {
   TRACK_LENGTH_PER_TRAIN,
   nextTrainCustomization,
 } from "../constants/train";
+import { pickBuilding } from "../constants/scenery";
 import type { FollowPose } from "../utils/followCamera";
 import { uid } from "../utils/id";
 import {
@@ -134,12 +135,14 @@ export const useGameStore = defineStore("game", () => {
   /** 挿入でずれる側のレール（移動後の位置） */
   const ghostMovedRails = ref<Rail[]>([]);
   const ghostTree = ref<{ position: Vec3; rotation?: Vec3 } | null>(null);
-  const ghostBuilding = ref<{
-    position: Vec3;
-    height?: number;
-    color?: string;
-    rotation?: Vec3;
-  } | null>(null);
+  const ghostBuilding = ref<BuildingData | null>(null);
+  /** 置くビルの種類（random はおまかせ） */
+  const buildingChoice = ref<BuildingKind | "random">("random");
+  /** 次に置くビル。プレビューと同じものを置くため、置く前に決めておく */
+  const nextBuilding = ref(pickBuilding(buildingChoice.value));
+  const rollNextBuilding = () => {
+    nextBuilding.value = pickBuilding(buildingChoice.value);
+  };
   const ghostPier = ref<{
     position: Vec3;
     height?: number;
@@ -562,6 +565,9 @@ export const useGameStore = defineStore("game", () => {
     closedRailIds,
     ghostTree,
     ghostBuilding,
+    buildingChoice,
+    nextBuilding,
+    rollNextBuilding,
     ghostPier,
     pierCandidates,
     // 通知

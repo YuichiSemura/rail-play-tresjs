@@ -6,8 +6,13 @@ export type TreeData = {
   rotation?: Vec3;
 };
 
+/** ビルの種類 */
+export type BuildingKind = "office" | "apartment" | "shop" | "tower";
+
 export type BuildingData = {
   position: Vec3;
+  /** 省略（種類ができる前の保存データ）はオフィス */
+  kind?: BuildingKind;
   height?: number;
   color?: string;
   rotation?: Vec3;
