@@ -14,7 +14,11 @@
   <Train
     v-if="store.trainPlacement && store.ghostTrain"
     :cars="store.ghostTrain.cars"
-    :colors="store.ghostTrain.valid ? store.trainPlacement.customization : INVALID_COLORS"
+    :colors="
+      store.ghostTrain.valid
+        ? store.trainPlacement.customization
+        : { ...INVALID_COLORS, model: store.trainPlacement.customization.model }
+    "
     :ghost="true"
     :arrow-color="store.ghostTrain.valid ? '#FF9800' : '#D50000'"
   />

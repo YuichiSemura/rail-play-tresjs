@@ -2,51 +2,39 @@
   <v-card-text>
     <TrainSelector v-if="store.trains.length > 1" class="mb-4" />
 
-    <v-card-subtitle>電車の色設定</v-card-subtitle>
+    <section>
+      <h4 class="text-body-medium font-weight-bold mb-2">車両のかたち</h4>
+      <v-btn-toggle v-model="customization.model" mandatory divided variant="outlined" color="primary" class="model-toggle">
+        <v-btn v-for="m in MODELS" :key="m.value" :value="m.value" class="flex-grow-1">
+          <v-icon start>{{ m.icon }}</v-icon>{{ m.label }}
+        </v-btn>
+      </v-btn-toggle>
+    </section>
 
-    <div class="mb-4">
-      <v-label class="mb-2">車体色</v-label>
-      <div class="d-flex align-center">
-        <input type="color" v-model="bodyColor" class="color-picker mr-3" />
-        <v-text-field v-model="bodyColor" hide-details variant="outlined" style="max-width: 120px" />
+    <section class="mt-5">
+      <h4 class="text-body-medium font-weight-bold mb-2">色</h4>
+      <div v-for="field in COLOR_FIELDS" :key="field.key" class="color-row">
+        <label :for="`color-${field.key}`" class="text-body-medium">{{ field.label[customization.model] }}</label>
+        <input :id="`color-${field.key}`" v-model="customization[field.key]" type="color" class="color-picker" />
+        <v-text-field
+          v-model="customization[field.key]"
+          :aria-label="`${field.label[customization.model]}の色コード`"
+          density="compact"
+          hide-details
+          variant="outlined"
+        />
       </div>
-    </div>
+    </section>
 
-    <div class="mb-4">
-      <v-label class="mb-2">屋根色</v-label>
-      <div class="d-flex align-center">
-        <input type="color" v-model="roofColor" class="color-picker mr-3" />
-        <v-text-field v-model="roofColor" hide-details variant="outlined" style="max-width: 120px" />
-      </div>
-    </div>
-
-    <div class="mb-4">
-      <v-label class="mb-2">窓色</v-label>
-      <div class="d-flex align-center">
-        <input type="color" v-model="windowColor" class="color-picker mr-3" />
-        <v-text-field v-model="windowColor" hide-details variant="outlined" style="max-width: 120px" />
-      </div>
-    </div>
-
-    <div class="mb-4">
-      <v-label class="mb-2">車輪色</v-label>
-      <div class="d-flex align-center">
-        <input type="color" v-model="wheelColor" class="color-picker mr-3" />
-        <v-text-field v-model="wheelColor" hide-details variant="outlined" style="max-width: 120px" />
-      </div>
-    </div>
-
-    <v-divider class="my-4" />
-
-    <v-card-subtitle>プリセット</v-card-subtitle>
-    <v-row density="compact">
-      <v-col v-for="preset in TRAIN_COLOR_PRESETS" :key="preset.key" cols="6">
-        <v-btn :color="preset.button" @click="applyPreset(preset)" block class="mb-2">
-          <v-icon size="small">{{ preset.key === "default" ? "mdi-restore" : "mdi-palette" }}</v-icon>
+    <section class="mt-5">
+      <h4 class="text-body-medium font-weight-bold mb-2">プリセット</h4>
+      <div class="preset-grid">
+        <v-btn v-for="preset in TRAIN_COLOR_PRESETS" :key="preset.key" :color="preset.button" @click="applyPreset(preset)">
+          <v-icon start size="small">{{ preset.key === "default" ? "mdi-restore" : "mdi-palette" }}</v-icon>
           <span class="text-body-small">{{ preset.label }}</span>
         </v-btn>
-      </v-col>
-    </v-row>
+      </div>
+    </section>
   </v-card-text>
 </template>
 
@@ -55,39 +43,71 @@ import { computed } from "vue";
 import TrainSelector from "./TrainSelector.vue";
 import { useGameStore } from "../../stores/game";
 import { TRAIN_COLOR_PRESETS } from "../../constants/train";
+import type { TrainCustomization, TrainModel } from "../../types/gameObjects";
 
 const store = useGameStore();
 
-// v-model bridges for each field
-const bodyColor = computed({
-  get: () => store.selectedTrain.customization.bodyColor,
-  set: (v: string) => { store.selectedTrain.customization.bodyColor = v; },
-});
-const roofColor = computed({
-  get: () => store.selectedTrain.customization.roofColor,
-  set: (v: string) => { store.selectedTrain.customization.roofColor = v; },
-});
-const windowColor = computed({
-  get: () => store.selectedTrain.customization.windowColor,
-  set: (v: string) => { store.selectedTrain.customization.windowColor = v; },
-});
-const wheelColor = computed({
-  get: () => store.selectedTrain.customization.wheelColor,
-  set: (v: string) => { store.selectedTrain.customization.wheelColor = v; },
-});
+const customization = computed(() => store.selectedTrain.customization);
+
+const MODELS: { value: TrainModel; label: string; icon: string }[] = [
+  { value: "commuter", label: "通勤電車", icon: "mdi-train" },
+  { value: "shinkansen", label: "新幹線", icon: "mdi-train-variant" },
+];
+
+// 同じ色でも、車両のかたちによって塗る場所が違う
+const COLOR_FIELDS: { key: Exclude<keyof TrainCustomization, "model">; label: Record<TrainModel, string> }[] = [
+  { key: "bodyColor", label: { commuter: "車体", shinkansen: "車体" } },
+  { key: "roofColor", label: { commuter: "屋根", shinkansen: "帯・運転席の窓" } },
+  { key: "windowColor", label: { commuter: "窓", shinkansen: "窓" } },
+  { key: "frontWindowColor", label: { commuter: "運転席の窓", shinkansen: "ライト" } },
+  { key: "wheelColor", label: { commuter: "車輪", shinkansen: "車輪" } },
+];
 
 const applyPreset = (preset: (typeof TRAIN_COLOR_PRESETS)[number]) => {
-  store.selectedTrain.customization = { ...preset.colors };
+  store.selectedTrain.customization = { model: customization.value.model, ...preset.colors };
   store.showNotification(`${preset.label}プリセットを適用しました`, "success");
 };
 </script>
 
 <style scoped>
+.model-toggle {
+  display: flex;
+  width: 100%;
+}
+
+.color-row {
+  display: grid;
+  grid-template-columns: 1fr auto 7.5rem;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-row + .color-row {
+  margin-top: 8px;
+}
+
 .color-picker {
-  width: 40px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.color-picker::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.color-picker::-webkit-color-swatch {
   border: none;
   border-radius: 4px;
-  cursor: pointer;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 </style>
