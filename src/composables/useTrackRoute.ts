@@ -1,10 +1,18 @@
 import { computed } from "vue";
 import { useGameStore } from "../stores/game";
-import { segmentLength, switchPath, curveRadius, pathPose, type PortSide, type RouteStep } from "../geometry";
+import {
+  segmentLength,
+  slopeRise,
+  switchPath,
+  curveRadius,
+  pathPose,
+  type PortSide,
+  type RouteStep,
+} from "../geometry";
 import { CAR_SPACING, HEIGHT_OFFSET, TRAIN_OVERHANG, WHEEL_BASE, trainLength } from "../constants/train";
 import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS, RAIL_HEIGHT } from "../constants/rail";
 import type { CarPose } from "../types/common";
-import type { Rail } from "../types/rail";
+import type { CurveSlopeRail, Rail, SlopeRail } from "../types/rail";
 
 /** 走行中の区間。entry / exit は store.trackGraph のポートの添字 */
 export type RunStep = RouteStep & {
@@ -269,16 +277,10 @@ export function useTrackRoute() {
     return result;
   };
 
-  /**
-   * スロープ用のease-in-outイージング関数
-   * RailSegment.vueのレール描画と同じアルゴリズムを使用
-   */
-  const easeInOutQuad = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-  // 線形寄りにするためのブレンド: 0 = 元の easeInOut, 1 = 完全線形
-  const SLOPE_EASE_LINEAR_BLEND = 0.65;
-  const blendedEase = (t: number) => {
-    const e = easeInOutQuad(t);
-    return e * (1 - SLOPE_EASE_LINEAR_BLEND) + t * SLOPE_EASE_LINEAR_BLEND;
+  /** 坂の傾き（進行度 t あたりの高さの変化） */
+  const slopeRate = (rail: SlopeRail | CurveSlopeRail, t: number): number => {
+    const deltaT = 0.001;
+    return (slopeRise(rail, Math.min(1, t + deltaT)) - slopeRise(rail, Math.max(0, t - deltaT))) / (2 * deltaT);
   };
 
   /**
@@ -311,7 +313,6 @@ export function useTrackRoute() {
       const sy = r.connections.start[1];
       const sz = r.connections.start[2];
       const ex = r.connections.end[0];
-      const ey = r.connections.end[1];
       const ez = r.connections.end[2];
       const dx = ex - sx;
       const dz = ez - sz;
@@ -322,18 +323,10 @@ export function useTrackRoute() {
       const x = sx + nx * len * t;
       const z = sz + nz * len * t;
 
-      const totalRise = ey - sy;
-      const easedT = easeInOutQuad(t);
-      const y = sy + totalRise * easedT + HEIGHT_OFFSET;
+      const y = sy + slopeRise(r, t) + HEIGHT_OFFSET;
 
       const yaw = Math.atan2(nx, nz);
-
-      const deltaT = 0.001;
-      const easedT1 = easeInOutQuad(Math.max(0, t - deltaT));
-      const easedT2 = easeInOutQuad(Math.min(1, t + deltaT));
-      const dydt = ((easedT2 - easedT1) / (2 * deltaT)) * totalRise;
-      const dxdt = len;
-      const pitch = Math.atan2(dydt, dxdt);
+      const pitch = Math.atan2(slopeRate(r, t), len);
 
       return { position: [x, y, z], rotation: [-pitch, yaw, 0] };
     }
@@ -351,19 +344,8 @@ export function useTrackRoute() {
       const tz = Math.cos(phi) * sgn;
       const yaw = Math.atan2(tx, -tz);
 
-      const startY = r.connections.start[1];
-      const endY = r.connections.end[1];
-      const totalRise = endY - startY;
-      const easedT = blendedEase(t);
-      const y = startY + totalRise * easedT + HEIGHT_OFFSET;
-
-      const deltaT = 0.001;
-      const easedT1 = blendedEase(Math.max(0, t - deltaT));
-      const easedT2 = blendedEase(Math.min(1, t + deltaT));
-      const dydt = ((easedT2 - easedT1) / (2 * deltaT)) * totalRise;
-      const arcLength = RAIL_CURVE_RADIUS * CURVE_ANGLE;
-      const dxdt = arcLength;
-      const pitch = Math.atan2(dydt, dxdt);
+      const y = r.connections.start[1] + slopeRise(r, t) + HEIGHT_OFFSET;
+      const pitch = Math.atan2(slopeRate(r, t), RAIL_CURVE_RADIUS * CURVE_ANGLE);
 
       return { position: [x, y, z], rotation: [-pitch, -yaw, 0] };
     }

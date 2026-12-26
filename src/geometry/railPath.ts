@@ -1,7 +1,17 @@
 // レールの通り道（長さ・途中の点・終端の向き）
 import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 import type { Pose } from "../types/common";
-import type { CrossingRail, Rail, SCurveRail, StationRail, StraightRail, SwitchRail, UTurnRail } from "../types/rail";
+import type {
+  CrossingRail,
+  CurveSlopeRail,
+  Rail,
+  SCurveRail,
+  SlopeRail,
+  StationRail,
+  StraightRail,
+  SwitchRail,
+  UTurnRail,
+} from "../types/rail";
 import { S_CURVE_ARC_LENGTH, U_TURN_ARC_LENGTH, offsetPose, sCurvePose, uTurnPose } from "./curveShapes";
 import { makeSwitchPath } from "./makeRail";
 
@@ -49,6 +59,17 @@ export const switchPath = (rail: SwitchRail, to: "end" | "branch"): Rail => {
 export const pathPose = (rail: SCurveRail | UTurnRail, t: number): Pose => {
   const pose: Pose = { point: rail.connections.start, theta: rail.rotation[1] };
   return rail.type === "u-turn" ? uTurnPose(pose, rail.direction, t) : sCurvePose(pose, rail.direction, t);
+};
+
+const easeInOutQuad = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+// 曲線スロープを線形寄りにするためのブレンド: 0 = 元の easeInOut, 1 = 完全線形
+const CURVE_SLOPE_LINEAR_BLEND = 0.65;
+
+/** 坂の進行度 t（0 = start 〜 1 = end）での、start からの高さの差。描画と走行の両方で使う */
+export const slopeRise = (rail: SlopeRail | CurveSlopeRail, t: number): number => {
+  const eased = easeInOutQuad(t);
+  const ratio = rail.type === "slope" ? eased : eased * (1 - CURVE_SLOPE_LINEAR_BLEND) + t * CURVE_SLOPE_LINEAR_BLEND;
+  return (rail.connections.end[1] - rail.connections.start[1]) * ratio;
 };
 
 /** レールの上の点と向き（t は 0 = start 〜 1 = end）。坂の高さは直線で近似する。分岐レールは switchPath で分けてから渡す */

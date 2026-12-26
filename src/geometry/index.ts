@@ -18,7 +18,15 @@ export {
   transformRail,
 } from "./makeRail";
 export { makeSwitch } from "./makeSwitch";
-export { curveRadius, isFullStraight, pathPose, poseFromRailEnd, segmentLength, switchPath } from "./railPath";
+export {
+  curveRadius,
+  isFullStraight,
+  pathPose,
+  poseFromRailEnd,
+  segmentLength,
+  slopeRise,
+  switchPath,
+} from "./railPath";
 export { analyzeTrack, railPorts } from "./trackGraph";
 export type { PortSide, RailPort, RouteStep } from "./trackGraph";
 export { crossingGroup, tracksideLayout } from "./trackside";

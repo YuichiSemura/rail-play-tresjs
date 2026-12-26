@@ -38,7 +38,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 
 - `curveShapes.ts` — S-curve / U-turn shapes (arcs)
 - `makeRail.ts` — `makeStraight` … `makeUTurn`, `transformRail`
-- `railPath.ts` — `segmentLength`, `pathPose`, `railPose`, `switchPath`, `poseFromRailEnd`, `isFullStraight`
+- `railPath.ts` — `segmentLength`, `pathPose`, `railPose`, `slopeRise` (height along a slope / curve-slope; rendering and trains both use it), `switchPath`, `poseFromRailEnd`, `isFullStraight`
 - `trackGraph.ts` — `railPorts`, `analyzeTrack` (connections and joint play)
 - `makeSwitch.ts` — `makeSwitch` (separate because it needs `railPorts`)
 - `trackside.ts` — `tracksideLayout`, `crossingGroup`; `placement.ts` — `canPlaceRail`, `canPlaceSlope`; `piers.ts` — pier candidates
