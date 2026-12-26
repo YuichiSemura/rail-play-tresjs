@@ -138,6 +138,15 @@
         @click="onLampClick(i)"
       />
 
+      <!-- Ferris wheels -->
+      <SceneryFerrisWheel
+        v-for="(f, i) in ferrisWheels"
+        :key="`ferris-wheel-${i}-${f.position[0]}-${f.position[2]}`"
+        :position="f.position"
+        :rotation="f.rotation"
+        @click="onFerrisWheelClick(i)"
+      />
+
       <!-- Piers -->
       <SceneryPier
         v-for="(p, i) in piers"
@@ -182,6 +191,13 @@
 
       <SceneryLamp v-if="ghostLamp" :position="ghostLamp.position" :rotation="ghostLamp.rotation" :ghost="true" />
 
+      <SceneryFerrisWheel
+        v-if="ghostFerrisWheel"
+        :position="ghostFerrisWheel.position"
+        :rotation="ghostFerrisWheel.rotation"
+        :ghost="true"
+      />
+
       <!-- Ghost pier preview -->
       <SceneryPier
         v-if="ghostPier"
@@ -220,6 +236,7 @@ import TrainFleet from "../train/TrainFleet.vue";
 import SceneryTree from "../scenery/SceneryTree.vue";
 import SceneryBuilding from "../scenery/SceneryBuilding.vue";
 import SceneryLamp from "../scenery/SceneryLamp.vue";
+import SceneryFerrisWheel from "../scenery/SceneryFerrisWheel.vue";
 import SceneryPier from "../scenery/SceneryPier.vue";
 import { useGameStore } from "../../stores/game";
 import { type FollowPose, initialFollowCamera, moveFollowCamera } from "../../utils/followCamera";
@@ -245,6 +262,7 @@ const {
   trees,
   buildings,
   lamps,
+  ferrisWheels,
   piers,
   trainPlacement,
   trainGrabbed,
@@ -255,6 +273,7 @@ const {
   ghostTree,
   ghostBuilding,
   ghostLamp,
+  ghostFerrisWheel,
   ghostPier,
   pierCandidates,
 } = storeToRefs(store);
@@ -275,6 +294,7 @@ const emit = defineEmits<{
   treeClick: [index: number];
   buildingClick: [index: number];
   lampClick: [index: number];
+  ferrisWheelClick: [index: number];
   pierClick: [index: number];
   frontLookMove: [dx: number, dy: number];
   scenePointer: [event: ScenePointer];
@@ -399,6 +419,10 @@ const onBuildingClick = (index: number) => {
 
 const onLampClick = (index: number) => {
   emit("lampClick", index);
+};
+
+const onFerrisWheelClick = (index: number) => {
+  emit("ferrisWheelClick", index);
 };
 
 const onPierClick = (index: number) => {

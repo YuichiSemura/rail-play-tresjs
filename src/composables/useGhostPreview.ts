@@ -55,6 +55,7 @@ export function useGhostPreview() {
     store.ghostTree = null;
     store.ghostBuilding = null;
     store.ghostLamp = null;
+    store.ghostFerrisWheel = null;
     store.ghostPier = null;
 
     if (store.gameMode !== "build") return;
@@ -106,6 +107,16 @@ export function useGhostPreview() {
       const pz = snapToGrid(store.lastPointer.z);
       if (hasObjectAt(store.lamps, px, pz)) return;
       store.ghostLamp = { position: [px, 0, pz], rotation: [0, store.placementYaw, 0] };
+      return;
+    }
+
+    // 観覧車のゴースト
+    if (store.selectedTool === "ferris-wheel") {
+      if (!store.lastPointer) return;
+      const px = snapToGrid(store.lastPointer.x);
+      const pz = snapToGrid(store.lastPointer.z);
+      if (hasObjectAt(store.ferrisWheels, px, pz)) return;
+      store.ghostFerrisWheel = { position: [px, 0, pz], rotation: [0, store.placementYaw, 0] };
       return;
     }
 

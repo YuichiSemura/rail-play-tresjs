@@ -2,7 +2,7 @@ import { useGameStore } from "../stores/game";
 import { countObjects, useStorageStore, type ManualSlot, type SaveInfo, type SaveSlot } from "../stores/storage";
 import type { Rail } from "../types/rail";
 import type { GameMode } from "../types/common";
-import type { TreeData, BuildingData, LampData, PierData } from "../types/gameObjects";
+import type { TreeData, BuildingData, FerrisWheelData, LampData, PierData } from "../types/gameObjects";
 
 /** 確認ダイアログは HTML として表示するので、ユーザーが入力した文字はエスケープする */
 const escapeHtml = (text: string) =>
@@ -32,6 +32,7 @@ export function useSaveLoad() {
     store.trees = [];
     store.buildings = [];
     store.lamps = [];
+    store.ferrisWheels = [];
     store.piers = [];
     store.currentTitle = "";
     store.isRailsLocked = false;
@@ -50,6 +51,7 @@ export function useSaveLoad() {
     trees: store.trees,
     buildings: store.buildings,
     lamps: store.lamps,
+    ferrisWheels: store.ferrisWheels,
     piers: store.piers,
     gameMode: store.gameMode,
     isRailsLocked: store.isRailsLocked,
@@ -66,6 +68,7 @@ export function useSaveLoad() {
     message += `・木: ${store.trees.length}本<br>`;
     message += `・ビル: ${store.buildings.length}本<br>`;
     message += `・街灯: ${store.lamps.length}本<br>`;
+    message += `・観覧車: ${store.ferrisWheels.length}基<br>`;
     message += `・橋脚: ${store.piers.length}本<br>`;
 
     if (existingData) {
@@ -74,7 +77,7 @@ export function useSaveLoad() {
       if (existingData.title) {
         message += `・タイトル: "${escapeHtml(existingData.title)}"<br>`;
       }
-      message += `・線路: ${existingData.railsCount}本、木: ${existingData.treesCount}本、ビル: ${existingData.buildingsCount}本、街灯: ${existingData.lampsCount}本、橋脚: ${existingData.piersCount}本`;
+      message += `・線路: ${existingData.railsCount}本、木: ${existingData.treesCount}本、ビル: ${existingData.buildingsCount}本、街灯: ${existingData.lampsCount}本、観覧車: ${existingData.ferrisWheelsCount}基、橋脚: ${existingData.piersCount}本`;
     }
     return message;
   };
@@ -91,6 +94,7 @@ export function useSaveLoad() {
     message += `・木: ${saveInfo.treesCount}本<br>`;
     message += `・ビル: ${saveInfo.buildingsCount}本<br>`;
     message += `・街灯: ${saveInfo.lampsCount}本<br>`;
+    message += `・観覧車: ${saveInfo.ferrisWheelsCount}基<br>`;
     message += `・橋脚: ${saveInfo.piersCount}本<br>`;
 
     if (countObjects(store) > 0) {
@@ -102,6 +106,7 @@ export function useSaveLoad() {
       message += `・木: ${store.trees.length}本<br>`;
       message += `・ビル: ${store.buildings.length}本<br>`;
       message += `・街灯: ${store.lamps.length}本<br>`;
+      message += `・観覧車: ${store.ferrisWheels.length}基<br>`;
       message += `・橋脚: ${store.piers.length}本`;
     }
     return message;
@@ -113,6 +118,7 @@ export function useSaveLoad() {
     trees?: TreeData[];
     buildings?: BuildingData[];
     lamps?: LampData[];
+    ferrisWheels?: FerrisWheelData[];
     piers?: PierData[];
     gameMode?: string;
     isRailsLocked?: boolean;
@@ -122,6 +128,7 @@ export function useSaveLoad() {
     store.trees = (saveData.trees || []) as TreeData[];
     store.buildings = (saveData.buildings || []) as BuildingData[];
     store.lamps = saveData.lamps || [];
+    store.ferrisWheels = saveData.ferrisWheels || [];
     store.piers = (saveData.piers || []) as PierData[];
     store.gameMode = (saveData.gameMode || "build") as GameMode;
     store.isRailsLocked = saveData.isRailsLocked || false;

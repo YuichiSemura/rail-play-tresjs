@@ -10,6 +10,7 @@
         @tree-click="onTreeClick"
         @building-click="onBuildingClick"
         @lamp-click="onLampClick"
+        @ferris-wheel-click="onFerrisWheelClick"
         @pier-click="onPierClick"
         @front-look-move="onFrontLookMove"
         @scene-pointer="onScenePointer"
@@ -146,6 +147,7 @@ const {
   trees,
   buildings,
   lamps,
+  ferrisWheels,
   piers,
   gameMode,
   selectedTool,
@@ -226,6 +228,16 @@ const addLampAt = (x: number, z: number) => {
   if (!hasObjectAt(lamps.value, px, pz)) {
     saveToHistory();
     lamps.value.push({ position: [px, 0, pz], rotation: [0, getPlacementRotation(), 0] });
+    updateGhost();
+  }
+};
+
+const addFerrisWheelAt = (x: number, z: number) => {
+  const px = snapToGrid(x);
+  const pz = snapToGrid(z);
+  if (!hasObjectAt(ferrisWheels.value, px, pz)) {
+    saveToHistory();
+    ferrisWheels.value.push({ position: [px, 0, pz], rotation: [0, getPlacementRotation(), 0] });
     updateGhost();
   }
 };
@@ -349,6 +361,10 @@ const onPlaneClick = (event: ClickEvent) => {
     addLampAt(point.x, point.z);
     return;
   }
+  if (selectedTool.value === "ferris-wheel") {
+    addFerrisWheelAt(point.x, point.z);
+    return;
+  }
   if (selectedTool.value === "pier") {
     addPierAt(point.x, point.z);
     return;
@@ -427,6 +443,14 @@ const onLampClick = (index: number) => {
   if (selectedTool.value === "delete") {
     saveToHistory();
     lamps.value.splice(index, 1);
+  }
+};
+
+const onFerrisWheelClick = (index: number) => {
+  if (gameMode.value !== "build") return;
+  if (selectedTool.value === "delete") {
+    saveToHistory();
+    ferrisWheels.value.splice(index, 1);
   }
 };
 

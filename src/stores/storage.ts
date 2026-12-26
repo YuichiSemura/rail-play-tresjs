@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { watch } from "vue";
 import type { Rail } from "../types/rail";
 import type { Vec3, GameMode } from "../types/common";
-import type { BuildingData, LampData } from "../types/gameObjects";
+import type { BuildingData, FerrisWheelData, LampData } from "../types/gameObjects";
 
 export type SaveData = {
   version: string;
@@ -12,6 +12,7 @@ export type SaveData = {
   trees: Array<{ position: Vec3; rotation?: Vec3 }>;
   buildings: BuildingData[];
   lamps: LampData[];
+  ferrisWheels: FerrisWheelData[];
   piers: Array<{ position: Vec3; height?: number; rotation?: Vec3 }>;
   gameMode?: GameMode;
   isRailsLocked?: boolean;
@@ -33,6 +34,7 @@ export type SaveInfo = {
   treesCount: number;
   buildingsCount: number;
   lampsCount: number;
+  ferrisWheelsCount: number;
   piersCount: number;
 };
 
@@ -55,9 +57,16 @@ const SLOTS: Record<SaveSlot, { key: string; saveTarget: string; dataName: strin
   },
 };
 
-/** 線路・木・ビル・街灯・橋脚の合計 */
-export const countObjects = (data: Pick<SaveData, "rails" | "trees" | "buildings" | "lamps" | "piers">) =>
-  data.rails.length + data.trees.length + data.buildings.length + data.lamps.length + data.piers.length;
+/** 線路・木・ビル・街灯・観覧車・橋脚の合計 */
+export const countObjects = (
+  data: Pick<SaveData, "rails" | "trees" | "buildings" | "lamps" | "ferrisWheels" | "piers">,
+) =>
+  data.rails.length +
+  data.trees.length +
+  data.buildings.length +
+  data.lamps.length +
+  data.ferrisWheels.length +
+  data.piers.length;
 
 const toSaveInfo = (data: SaveData): SaveInfo => ({
   timestamp: data.timestamp,
@@ -67,6 +76,7 @@ const toSaveInfo = (data: SaveData): SaveInfo => ({
   treesCount: data.trees?.length ?? 0,
   buildingsCount: data.buildings?.length ?? 0,
   lampsCount: data.lamps?.length ?? 0,
+  ferrisWheelsCount: data.ferrisWheels?.length ?? 0,
   piersCount: data.piers?.length ?? 0,
 });
 
