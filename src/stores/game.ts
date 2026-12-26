@@ -83,6 +83,8 @@ export const useGameStore = defineStore("game", () => {
   const helpDialog = ref(false);
   /** 選んだ時間帯。保存しない */
   const timeOfDay = ref<TimeOfDay>("day");
+  /** 夜の光のにじみ。保存しない */
+  const bloomEnabled = ref(true);
   /** 描画に使う時間帯。配置とカスタムは、線路や色が見やすいよう常に昼にする */
   const sceneTime = computed<TimeOfDay>(() => (gameMode.value === "run" ? timeOfDay.value : "day"));
 
@@ -557,6 +559,7 @@ export const useGameStore = defineStore("game", () => {
     helpDialog,
     timeOfDay,
     sceneTime,
+    bloomEnabled,
     // 列車
     trains,
     selectedTrainId,
