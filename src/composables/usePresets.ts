@@ -18,7 +18,7 @@ import { BUILDING_KINDS } from "../constants/scenery";
 import { DEFAULT_CAR_COUNT, nextTrainCustomization } from "../constants/train";
 import type { Rail, Pose } from "../types/rail";
 import type { Vec3 } from "../types/common";
-import type { TreeData, BuildingData, BuildingKind, PierData } from "../types/gameObjects";
+import type { TreeData, BuildingData, BuildingKind, LampData, PierData } from "../types/gameObjects";
 
 type RailMaker = (pose: Pose) => Rail;
 
@@ -78,17 +78,19 @@ const presetBuilding = (kind: BuildingKind, i: number) => {
 export function usePresets() {
   const store = useGameStore();
 
-  /** 今の線路・木・ビル・橋脚をプリセットのものに置き換え、運転モードにする（「元に戻す」で戻せる） */
+  /** 今の線路・木・ビル・街灯・橋脚をプリセットのものに置き換え、運転モードにする（「元に戻す」で戻せる） */
   const applyPreset = (preset: {
     rails: Rail[];
     trees?: TreeData[];
     buildings?: BuildingData[];
+    lamps?: LampData[];
     piers?: PierData[];
   }) => {
     store.saveToHistory();
     store.rails = preset.rails;
     store.trees = preset.trees ?? [];
     store.buildings = preset.buildings ?? [];
+    store.lamps = preset.lamps ?? [];
     store.piers = preset.piers ?? [];
     store.isRailsLocked = true;
     store.gameMode = "run";
@@ -181,6 +183,17 @@ export function usePresets() {
       [-4, -1, "shop"],
       [4, -1, "shop"],
     ];
+    // 駅の両脇・踏切の手前・商店の前。腕は線路や店の前の道の側へ向ける
+    const lampSpecs: [number, number, number][] = [
+      [-5, 5, Math.PI],
+      [-1, 5, Math.PI],
+      [4, 4, Math.PI],
+      [8, 4, Math.PI],
+      [-3, 1, 0],
+      [2, 1, 0],
+      [-4, 0, 0],
+      [4, 0, 0],
+    ];
     applyPreset({
       rails,
       trees: treePositions.map(([x, z]) => ({ position: [x, 0, z] })),
@@ -188,6 +201,7 @@ export function usePresets() {
         position: [x, 0, z],
         ...presetBuilding(kind, i),
       })),
+      lamps: lampSpecs.map(([x, z, yaw]) => ({ position: [x, 0, z], rotation: [0, yaw, 0] })),
       piers: generatePierCandidates(rails).map((c) => ({
         position: c.position,
         height: c.railHeight,

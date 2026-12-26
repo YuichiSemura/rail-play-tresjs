@@ -9,6 +9,7 @@
         @rail-pointer-move="onRailPointerMove"
         @tree-click="onTreeClick"
         @building-click="onBuildingClick"
+        @lamp-click="onLampClick"
         @pier-click="onPierClick"
         @front-look-move="onFrontLookMove"
         @scene-pointer="onScenePointer"
@@ -144,6 +145,7 @@ const {
   rails,
   trees,
   buildings,
+  lamps,
   piers,
   gameMode,
   selectedTool,
@@ -214,6 +216,16 @@ const addBuildingAt = (x: number, z: number) => {
     saveToHistory();
     buildings.value.push({ position: [px, 0, pz], ...store.nextBuilding, rotation: [0, getPlacementRotation(), 0] });
     store.rollNextBuilding();
+    updateGhost();
+  }
+};
+
+const addLampAt = (x: number, z: number) => {
+  const px = snapToGrid(x);
+  const pz = snapToGrid(z);
+  if (!hasObjectAt(lamps.value, px, pz)) {
+    saveToHistory();
+    lamps.value.push({ position: [px, 0, pz], rotation: [0, getPlacementRotation(), 0] });
     updateGhost();
   }
 };
@@ -333,6 +345,10 @@ const onPlaneClick = (event: ClickEvent) => {
     addBuildingAt(point.x, point.z);
     return;
   }
+  if (selectedTool.value === "lamp") {
+    addLampAt(point.x, point.z);
+    return;
+  }
   if (selectedTool.value === "pier") {
     addPierAt(point.x, point.z);
     return;
@@ -403,6 +419,14 @@ const onBuildingClick = (index: number) => {
   if (selectedTool.value === "delete") {
     saveToHistory();
     buildings.value.splice(index, 1);
+  }
+};
+
+const onLampClick = (index: number) => {
+  if (gameMode.value !== "build") return;
+  if (selectedTool.value === "delete") {
+    saveToHistory();
+    lamps.value.splice(index, 1);
   }
 };
 

@@ -64,7 +64,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 ### Types
 
 - `types/rail.ts` — `Rail` union: Straight | Slope | Curve | CurveSlope | Station | Crossing | Switch | SCurve | UTurn (SCurve is never saved; only `switchPath` makes it)
-- `types/gameObjects.ts` — `ToolType` (16 values), `HistoryState`, `TreeData`, `BuildingData`, `PierData`
+- `types/gameObjects.ts` — `ToolType` (17 values), `HistoryState`, `TreeData`, `BuildingData`, `LampData`, `PierData`
 - `types/train.ts` — `Train` (per-train state), `TrainStatus`, `TrainPlacement`, `ScenePointer`
 - `types/common.ts` — `Vec3`, `GameMode`, `TimeOfDay`, `Pose`, `CarPose`
 
@@ -133,6 +133,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 - Time of day: `store.timeOfDay` is what the user chose (run mode; not saved, not in history); drawing must use `store.sceneTime`, which is always `day` outside run mode. Scene colors are in `SCENE_LIGHTING`, the sky in `SceneSky.vue`
 - Buildings: `BuildingData.kind` (missing in old saves = `office`); heights / colors per kind in `BUILDING_KINDS` (`constants/scenery.ts`). Geometry in `buildingGeometry.ts`, merged per part and cached by kind / height / lit pattern (`litVariant`, from the position) — shared, so never dispose it. Front is +z
   - `store.nextBuilding` is decided before placement so the preview and the placed building match; call `rollNextBuilding()` after placing
+- Station / street lamp lights: `STATION_LIGHTS` / `STREET_LIGHTS`. No real lights: emissive materials, and the lit ground under a lamp is an additive disc (`LIGHT_POOL`). The platform roof stays below 0.5, the clearance `trackside.ts` gives tracks passing over a station
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 
 ## Constants Reference

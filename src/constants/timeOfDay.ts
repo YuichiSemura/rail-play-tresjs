@@ -65,3 +65,17 @@ export const BUILDING_LIGHTS: Record<TimeOfDay, { window: number; sign: number; 
   evening: { window: 0.6, sign: 0.5, beacon: 0.6 },
   night: { window: 0.9, sign: 0.9, beacon: 0.9 },
 };
+
+/** 時間帯ごとの、駅の明かりの強さ（0 なら消灯）。platform はホームの床 */
+export const STATION_LIGHTS: Record<TimeOfDay, { sign: number; lamp: number; platform: number }> = {
+  day: { sign: 0, lamp: 0, platform: 0 },
+  evening: { sign: 0.5, lamp: 1, platform: 0.12 },
+  night: { sign: 0.9, lamp: 1.5, platform: 0.28 },
+};
+
+/** 時間帯ごとの、街灯の明かりの強さ（0 なら消灯）。pool は足元の明かり */
+export const STREET_LIGHTS: Record<TimeOfDay, { bulb: number; pool: number }> = {
+  day: { bulb: 0, pool: 0 },
+  evening: { bulb: 1.2, pool: 0.25 },
+  night: { bulb: 2, pool: 0.6 },
+};

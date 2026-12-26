@@ -130,6 +130,10 @@
             </div>
           </div>
 
+          <div v-if="store.selectedTool === 'lamp'" class="panel-note">
+            腕の向きは、置く前に R / E キーで変えられます。運転モードで夕方か夜にすると、足元を照らします
+          </div>
+
           <div v-if="store.selectedTool === 'station' || store.selectedTool === 'crossing'" class="panel-note">
             明るい色の直線レールをクリックすると{{
               store.selectedTool === "station" ? "駅" : "踏切"
@@ -200,7 +204,7 @@
                 最終自動保存: {{ new Date(storage.infos.auto.timestamp).toLocaleString() }}<br>
                 線路{{ storage.infos.auto.railsCount }}本、木{{ storage.infos.auto.treesCount }}本、ビル{{
                   storage.infos.auto.buildingsCount
-                }}本、橋脚{{ storage.infos.auto.piersCount }}本
+                }}本、街灯{{ storage.infos.auto.lampsCount }}本、橋脚{{ storage.infos.auto.piersCount }}本
               </div>
               <div v-else class="panel-note">まだ自動保存されていません</div>
             </section>
@@ -326,6 +330,7 @@ const TOOL_GROUPS: ToolGroup[] = [
     tools: [
       { value: "tree", label: "木", icon: "mdi-pine-tree" },
       { value: "building", label: "ビル", icon: "mdi-office-building" },
+      { value: "lamp", label: "街灯", icon: "mdi-outdoor-lamp" },
       { value: "pier", label: "橋脚", icon: "mdi-pillar" },
     ],
   },
