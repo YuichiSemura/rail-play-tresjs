@@ -25,6 +25,7 @@ const isTextField = (target: EventTarget | null): boolean => {
 export function useKeyboardShortcuts(placement: {
   rotatePlacement: (deltaSteps: number) => void;
   resetPlacementRotation: () => void;
+  flipTrainPlacement: () => void;
 }) {
   const store = useGameStore();
   const { handleUndo, handleRedo } = useUndoRedo();
@@ -109,6 +110,13 @@ export function useKeyboardShortcuts(placement: {
     }
     // ブラウザの Ctrl+C / Ctrl+S / Ctrl+R などには反応しない
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    // 列車を線路に置く操作の途中
+    if (store.trainPlacement) {
+      if (key === "r" && !e.repeat) placement.flipTrainPlacement();
+      else if (key === "escape") store.cancelTrainPlacement();
+      return;
+    }
     if (store.gameMode !== "build") return;
 
     if (key === "r") {

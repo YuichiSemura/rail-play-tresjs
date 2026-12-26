@@ -1,5 +1,7 @@
 <template>
   <v-card-text>
+    <TrainSelector v-if="store.trains.length > 1" class="mb-4" />
+
     <v-card-subtitle>電車の色設定</v-card-subtitle>
 
     <div class="mb-4">
@@ -38,22 +40,10 @@
 
     <v-card-subtitle>プリセット</v-card-subtitle>
     <v-row density="compact">
-      <v-col cols="6">
-        <v-btn color="primary" @click="applyPreset('default')" block class="mb-2">
-          <v-icon size="small">mdi-restore</v-icon>
-          <span class="text-body-small">デフォルト</span>
-        </v-btn>
-      </v-col>
-      <v-col cols="6">
-        <v-btn color="secondary" @click="applyPreset('red')" block class="mb-2">
-          <v-icon size="small">mdi-palette</v-icon>
-          <span class="text-body-small">赤い電車</span>
-        </v-btn>
-      </v-col>
-      <v-col cols="6">
-        <v-btn color="success" @click="applyPreset('green')" block class="mb-2">
-          <v-icon size="small">mdi-palette</v-icon>
-          <span class="text-body-small">緑の電車</span>
+      <v-col v-for="preset in TRAIN_COLOR_PRESETS" :key="preset.key" cols="6">
+        <v-btn :color="preset.button" @click="applyPreset(preset)" block class="mb-2">
+          <v-icon size="small">{{ preset.key === "default" ? "mdi-restore" : "mdi-palette" }}</v-icon>
+          <span class="text-body-small">{{ preset.label }}</span>
         </v-btn>
       </v-col>
     </v-row>
@@ -62,62 +52,33 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import TrainSelector from "./TrainSelector.vue";
 import { useGameStore } from "../../stores/game";
+import { TRAIN_COLOR_PRESETS } from "../../constants/train";
 
 const store = useGameStore();
 
 // v-model bridges for each field
 const bodyColor = computed({
-  get: () => store.trainCustomization.bodyColor,
-  set: (v: string) => { store.trainCustomization = { ...store.trainCustomization, bodyColor: v }; },
+  get: () => store.selectedTrain.customization.bodyColor,
+  set: (v: string) => { store.selectedTrain.customization.bodyColor = v; },
 });
 const roofColor = computed({
-  get: () => store.trainCustomization.roofColor,
-  set: (v: string) => { store.trainCustomization = { ...store.trainCustomization, roofColor: v }; },
+  get: () => store.selectedTrain.customization.roofColor,
+  set: (v: string) => { store.selectedTrain.customization.roofColor = v; },
 });
 const windowColor = computed({
-  get: () => store.trainCustomization.windowColor,
-  set: (v: string) => { store.trainCustomization = { ...store.trainCustomization, windowColor: v }; },
+  get: () => store.selectedTrain.customization.windowColor,
+  set: (v: string) => { store.selectedTrain.customization.windowColor = v; },
 });
 const wheelColor = computed({
-  get: () => store.trainCustomization.wheelColor,
-  set: (v: string) => { store.trainCustomization = { ...store.trainCustomization, wheelColor: v }; },
+  get: () => store.selectedTrain.customization.wheelColor,
+  set: (v: string) => { store.selectedTrain.customization.wheelColor = v; },
 });
 
-const applyPreset = (preset: "default" | "red" | "green") => {
-  switch (preset) {
-    case "default":
-      store.trainCustomization = {
-        bodyColor: "#2E86C1",
-        roofColor: "#1B4F72",
-        windowColor: "#85C1E9",
-        frontWindowColor: "#F7DC6F",
-        wheelColor: "#2C2C2C",
-      };
-      break;
-    case "red":
-      store.trainCustomization = {
-        bodyColor: "#E74C3C",
-        roofColor: "#B71C1C",
-        windowColor: "#FFCDD2",
-        frontWindowColor: "#FAD7A0",
-        wheelColor: "#424242",
-      };
-      break;
-    case "green":
-      store.trainCustomization = {
-        bodyColor: "#27AE60",
-        roofColor: "#1B5E20",
-        windowColor: "#C8E6C9",
-        frontWindowColor: "#D5F5E3",
-        wheelColor: "#2E2E2E",
-      };
-      break;
-  }
-  store.showNotification(
-    `${preset === "default" ? "デフォルト" : preset === "red" ? "赤い電車" : "緑の電車"}プリセットを適用しました`,
-    "success"
-  );
+const applyPreset = (preset: (typeof TRAIN_COLOR_PRESETS)[number]) => {
+  store.selectedTrain.customization = { ...preset.colors };
+  store.showNotification(`${preset.label}プリセットを適用しました`, "success");
 };
 </script>
 

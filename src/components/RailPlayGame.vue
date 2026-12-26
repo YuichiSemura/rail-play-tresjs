@@ -13,6 +13,7 @@
         @front-look-start="onFrontLookStart"
         @front-look-move="onFrontLookMove"
         @front-look-end="onFrontLookEnd"
+        @scene-pointer="onScenePointer"
       />
     </div>
 
@@ -54,7 +55,7 @@
         <div class="sidebar-content">
           <BuildPanel v-if="gameMode === 'build'" />
 
-          <RunPanel v-else-if="gameMode === 'run'" />
+          <RunPanel v-else-if="gameMode === 'run'" @flip-placement="flipPlacement" />
 
           <CustomizePanel v-else-if="gameMode === 'customize'" />
         </div>
@@ -102,6 +103,7 @@ import { useGameStore } from "../stores/game";
 import { useRailsGeometry } from "../composables/useRailsGeometry";
 import { useGhostPreview } from "../composables/useGhostPreview";
 import { useTrainRunner } from "../composables/useTrainRunner";
+import { useTrainPlacement } from "../composables/useTrainPlacement";
 import { useCameraController } from "../composables/useCameraController";
 import { useUndoRedo } from "../composables/useUndoRedo";
 import { useKeyboardShortcuts } from "../composables/useKeyboardShortcuts";
@@ -131,7 +133,6 @@ const store = useGameStore();
 const {
   rails, trees, buildings, piers,
   gameMode, selectedTool, isRailsLocked, isRestoring, helpDialog,
-  trainRunning,
   cameraMode, cameraPosition,
   snackbar, snackbarText, snackbarColor,
   confirmDialog, confirmTitle, confirmMessage,
@@ -388,16 +389,19 @@ const {
 } = useGhostPreview(createRail);
 
 // 列車走行ロジック（composable）
-const { onTrainPose: registerTrainPoseCallback } = useTrainRunner();
+const trainRunner = useTrainRunner();
+
+// 列車を選ぶ・持ち上げる・線路に置く操作（composable）
+const { onScenePointer, flipPlacement, consumedClick } = useTrainPlacement(trainRunner);
 
 // Register train pose callback for camera following
-registerTrainPoseCallback(handleTrainPose);
+trainRunner.onTrainPose(handleTrainPose);
 
 // 履歴管理（Undo/Redo）
 const { saveToHistory } = useUndoRedo();
 
 // キーボードショートカット（composable）
-useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation });
+useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation, flipTrainPlacement: flipPlacement });
 
 const addTreeAt = (x: number, z: number) => {
   const px = snapToGridSize(x, 1);
@@ -624,6 +628,7 @@ const onRailPointerMove = (rail: Rail) => {
 const onRailClick = (rail: Rail) => {
   // 運転中は分岐レールをクリックすると進む向きが切り替わる
   if (gameMode.value === "run" && rail.type === "switch") {
+    if (consumedClick()) return; // 列車を持ち上げた・置いたクリック
     store.toggleSwitch(rail.id);
     return;
   }
@@ -682,7 +687,6 @@ const toggleGameMode = () => {
     gameMode.value = "run";
   } else if (gameMode.value === "run") {
     gameMode.value = "build";
-    trainRunning.value = false;
   }
 };
 
@@ -714,10 +718,13 @@ const getModeTitle = (mode: GameMode) => {
   }
 };
 
+// カスタマイズから戻る先（運転中に色を変えても、配置モードに移って列車が止まることがないようにする）
+let modeBeforeCustomize: GameMode = "build";
 const toggleCustomizeMode = () => {
   if (gameMode.value === "customize") {
-    gameMode.value = "build";
+    gameMode.value = modeBeforeCustomize === "run" && canRunTrain.value ? "run" : "build";
   } else {
+    modeBeforeCustomize = gameMode.value;
     gameMode.value = "customize";
   }
 };

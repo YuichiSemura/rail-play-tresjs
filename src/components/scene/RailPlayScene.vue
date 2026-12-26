@@ -1,11 +1,13 @@
 <template>
   <!-- TresCanvas (v5) は DOM のポインタイベントを外へ流さないため、ラッパーで受ける -->
   <div
+    ref="wrapperRef"
     style="width: 100%; height: 100%"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMoveScene"
     @pointerup="onPointerUp"
-    @pointerleave="onPointerUp"
+    @pointercancel="onPointerLeave"
+    @pointerleave="onPointerLeave"
   >
     <TresCanvas :alpha="true">
       <Sky />
@@ -29,6 +31,7 @@
         :maxAzimuthAngle="Infinity"
         :minPolarAngle="0"
         :enablePan="true"
+        :enableRotate="!trainPlacement && !trainGrabbed"
         @change="restrictCameraTarget"
       />
 
@@ -80,7 +83,7 @@
       <!-- Station platforms are rendered inside RailSegment component -->
 
       <!-- Train -->
-      <Train :cars="carTransforms" :customization="trainCustomization" />
+      <TrainFleet />
 
       <!-- Trees -->
       <SceneryTree
@@ -165,6 +168,7 @@
 
 <script setup lang="ts">
 import { TresCanvas } from "@tresjs/core";
+import { Raycaster, Vector2 } from "three";
 import { shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { OrbitControls, Sky } from "@tresjs/cientos";
@@ -172,13 +176,14 @@ import RailSegment from "../rail/RailSegment.vue";
 import RailStation from "../rail/RailStation.vue";
 import RailCrossing from "../rail/RailCrossing.vue";
 import RailJoints from "../rail/RailJoints.vue";
-import Train from "../train/Train.vue";
+import TrainFleet from "../train/TrainFleet.vue";
 import SceneryTree from "../scenery/SceneryTree.vue";
 import SceneryBuilding from "../scenery/SceneryBuilding.vue";
 import SceneryPier from "../scenery/SceneryPier.vue";
 import { useGameStore } from "../../stores/game";
 import { AREA_LIMIT } from "../../constants/area";
 import type { Rail } from "../../types/rail";
+import type { ScenePointer } from "../../types/train";
 
 interface ClickEvent {
   intersections?: Array<{
@@ -198,8 +203,8 @@ const {
   trees,
   buildings,
   piers,
-  carTransforms,
-  trainCustomization,
+  trainPlacement,
+  trainGrabbed,
   ghostRail,
   ghostMovedRails,
   ghostConversion,
@@ -210,6 +215,7 @@ const {
 } = storeToRefs(store);
 
 const cameraRef = shallowRef<any>(null);
+const wrapperRef = shallowRef<HTMLElement | null>(null);
 
 // Emits
 const emit = defineEmits<{
@@ -223,7 +229,28 @@ const emit = defineEmits<{
   frontLookStart: [];
   frontLookMove: [dx: number, dy: number];
   frontLookEnd: [];
+  scenePointer: [event: ScenePointer];
 }>();
+
+// 運転モードのポインタ操作（列車を選ぶ・持ち上げる・置く）。先頭カメラではドラッグを視点操作に使うので送らない
+const raycaster = new Raycaster();
+const emitScenePointer = (type: ScenePointer["type"], e: PointerEvent) => {
+  if (store.gameMode !== "run" || cameraMode.value === "front") return;
+  const camera = cameraRef.value?.instance || cameraRef.value;
+  const rect = wrapperRef.value?.getBoundingClientRect();
+  if (!camera || !rect) return;
+  const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  const y = 1 - ((e.clientY - rect.top) / rect.height) * 2;
+  raycaster.setFromCamera(new Vector2(x, y), camera);
+  emit("scenePointer", {
+    type,
+    ray: { origin: raycaster.ray.origin.toArray(), direction: raycaster.ray.direction.toArray() },
+    x: e.clientX,
+    y: e.clientY,
+    touch: e.pointerType === "touch",
+    primary: e.isPrimary && (type === "move" || e.button === 0),
+  });
+};
 
 // Event handlers
 const onPlaneClick = (event: ClickEvent) => {
@@ -251,6 +278,7 @@ let dragging = false;
 let lastX = 0;
 let lastY = 0;
 const onPointerDown = (e: PointerEvent) => {
+  emitScenePointer("down", e);
   // OrbitControls が無効なとき（= front）だけドラッグで視点操作
   if (cameraMode.value !== "front") return;
   dragging = true;
@@ -259,6 +287,7 @@ const onPointerDown = (e: PointerEvent) => {
   emit("frontLookStart");
 };
 const onPointerMoveScene = (e: PointerEvent) => {
+  emitScenePointer("move", e);
   if (!dragging) return;
   const dx = e.clientX - lastX;
   const dy = e.clientY - lastY;
@@ -266,10 +295,18 @@ const onPointerMoveScene = (e: PointerEvent) => {
   lastY = e.clientY;
   emit("frontLookMove", dx, dy);
 };
-const onPointerUp = () => {
+const endFrontLook = () => {
   if (!dragging) return;
   dragging = false;
   emit("frontLookEnd");
+};
+const onPointerUp = (e: PointerEvent) => {
+  emitScenePointer("up", e);
+  endFrontLook();
+};
+const onPointerLeave = (e: PointerEvent) => {
+  emitScenePointer("cancel", e);
+  endFrontLook();
 };
 
 // three.js の Euler 回転順を YXZ に設定（前後のピッチが進行方向に対して自然になる）

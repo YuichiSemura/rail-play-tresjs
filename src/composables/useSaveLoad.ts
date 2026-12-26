@@ -53,7 +53,7 @@ export function useSaveLoad() {
     store.piers = [];
     store.isRailsLocked = false;
     store.gameMode = "build";
-    store.trainRunning = false;
+    store.resetTrains();
     store.incrementTrainKey();
     store.resetGhosts();
     store.resetToOrbit();

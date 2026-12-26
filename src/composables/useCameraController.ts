@@ -1,5 +1,6 @@
 import { ref, watch } from "vue";
 import { useGameStore, type CameraMode } from "../stores/game";
+import type { TrainPosePayload } from "./useTrainRunner";
 
 export type { CameraMode };
 
@@ -70,15 +71,8 @@ export function useCameraController() {
   // 距離ベース先読み方式: 現在位置から一定距離先の接線方向をサンプリングしてカメラ方向に利用
 
   //　フロントカメラとフォローカメラの処理
-  const handleTrainPose = (payload: {
-    position: [number, number, number];
-    rotation: [number, number, number];
-    railType?: string;
-    curveDirection?: string;
-    secondCarPosition?: [number, number, number];
-    lookAheadYaw?: number;
-    frontCameraPosition?: [number, number, number];
-  }) => {
+  let smoothedYaw: number | null = null;
+  const handleTrainPose = (payload: TrainPosePayload) => {
     // フォローモード: 2両目を注視点として設定
     if (store.cameraMode === "follow" && payload.secondCarPosition) {
       store.followTarget = payload.secondCarPosition;
@@ -108,19 +102,18 @@ export function useCameraController() {
     }
 
     // スムージング（急激な方向変化を抑制）
-    if ((handleTrainPose as any)._smoothedYaw === undefined) {
-      (handleTrainPose as any)._smoothedYaw = blendedYaw;
-    } else {
-      const prev = (handleTrainPose as any)._smoothedYaw as number;
-      let d = blendedYaw - prev;
-      while (d > Math.PI) d -= Math.PI * 2;
-      while (d < -Math.PI) d += Math.PI * 2;
-      (handleTrainPose as any)._smoothedYaw = prev + d * BLENDED_YAW_SMOOTH;
-    }
-    const stabilizedYaw = (handleTrainPose as any)._smoothedYaw as number;
+    smoothedYaw =
+      smoothedYaw === null || payload.cut ? blendedYaw : angleLerp(smoothedYaw, blendedYaw, BLENDED_YAW_SMOOTH);
 
-    const targetYaw = stabilizedYaw + frontLookYaw.value;
+    const targetYaw = smoothedYaw + frontLookYaw.value;
     const targetPitch = -pitch + frontLookPitch.value;
+
+    // 向きを変えたときや別の列車に移ったときは、車両の中を通り抜けないよう、すぐに切り替える
+    if (payload.cut) {
+      store.cameraPosition = targetPos;
+      store.cameraRotation = [targetPitch, targetYaw, 0];
+      return;
+    }
 
     // 現在値から目標へ補間
     store.cameraPosition = lerp3(store.cameraPosition, targetPos, CAM_POS_LERP);
