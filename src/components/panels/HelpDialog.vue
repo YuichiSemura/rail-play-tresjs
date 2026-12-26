@@ -113,7 +113,7 @@
                 <li><strong>S:</strong> 直線。選択中にもう一度押すと、長さが 1 → 1/2 → 1/4 と変わります</li>
                 <li><strong>C:</strong> カーブ。選択中にもう一度押すと、通常 ⇔ 複線外側 が切り替わります</li>
                 <li><strong>Ctrl（単独で押して離す）:</strong> 直線 ⇔ スロープ、カーブ ⇔ 曲線スロープ</li>
-                <li><strong>Shift（単独で押して離す）:</strong> 曲線スロープの上り ⇔ 下り</li>
+                <li><strong>Shift（単独で押して離す）:</strong> カーブの通常 ⇔ 複線外側、曲線スロープの上り ⇔ 下り</li>
                 <li><strong>I:</strong> 直線の「端につなぐ」⇔「間に挿入」</li>
               </ul>
               <h4 class="mb-2">元に戻す・やり直す</h4>
