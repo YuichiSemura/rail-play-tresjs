@@ -118,19 +118,15 @@
       <RailSegment v-for="rail in ghostMovedRails" :key="`ghost-moved-${rail.id}`" :rail="rail" :ghost="true" />
 
       <!-- 駅・踏切に変えたときのプレビュー（クリックとポインタ移動は下のレールに通す） -->
-      <TresGroup v-if="ghostConversion" pointer-events="none">
+      <TresGroup v-for="{ rail, layout } in ghostConversion" :key="`ghost-conversion-${rail.id}`" pointer-events="none">
         <RailStation
-          v-if="ghostConversion.type === 'station'"
-          :position="ghostConversion.rail.position"
-          :rotation="ghostConversion.rail.rotation"
+          v-if="rail.type === 'station'"
+          :position="rail.position"
+          :rotation="rail.rotation"
+          :layout="layout"
           :ghost="true"
         />
-        <RailCrossing
-          v-else
-          :position="ghostConversion.rail.position"
-          :rotation="ghostConversion.rail.rotation"
-          :ghost="true"
-        />
+        <RailCrossing v-else :position="rail.position" :rotation="rail.rotation" :layout="layout" :ghost="true" />
       </TresGroup>
 
       <!-- Ghost tree/building preview -->

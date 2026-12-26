@@ -94,6 +94,9 @@
   - Rendering and train share `pathPose(rail, t)` with the S-curve; `canPlaceRail` also samples the bulge
 - Once locked, must clear all to place new rails
 - Stations / crossings are not placed as new rails: the tools convert a full-length straight in place (`store.convertRail`, only `type` changes; same tool again turns it back into a straight). Works after lock too. Targets: `store.convertibleRailIds` (highlighted), `store.hoveredRailId` / `store.ghostConversion` (preview). A floor click picks the nearest ground-level target within 0.6; elevated rails must be hit directly
+- Double-track stations / crossings: no dedicated parts and nothing saved. `tracksideLayout` (`useRailsGeometry`) derives each side's shape from the tracks beside the rail; `store.tracksideLayouts` holds it per rail id
+  - Station: no platform on a side where a track passes through the platform's place (any shape: offset, curve, switch). Tracks on both sides (middle of 3+) → only a sign between the tracks. Clicking converts one rail
+  - Crossing: a side facing another crossing at double-track spacing draws nothing (so 2+ tracks look like one crossing); a side facing any other track moves its pole / gate outside that track (and its platform). Clicking converts every exactly aligned track together (`crossingGroup`; stations are left alone)
 - Straight insertion (`store.straightPlacement === "insert"`): `store.planStraightInsertion` cuts the joint nearest the cursor, puts a straight (`store.straightLength`) there and translates the side with fewer rails (plus piers under its ports). Refused if the joint is on a loop (cutting doesn't split the track)
 - Slopes: cannot go below Y=0 or above 4.2 (6 × RAIL_SLOPE_RISE)
 
