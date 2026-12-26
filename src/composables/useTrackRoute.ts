@@ -2,12 +2,11 @@ import { computed } from "vue";
 import { useGameStore } from "../stores/game";
 import { useRailsGeometry } from "./useRailsGeometry";
 import {
-  CAR_COUNT,
   CAR_SPACING,
   HEIGHT_OFFSET,
-  TRAIN_LENGTH,
   TRAIN_OVERHANG,
   WHEEL_BASE,
+  trainLength,
 } from "../constants/train";
 import {
   CURVE_SEGMENT_ANGLE as CURVE_ANGLE,
@@ -33,8 +32,9 @@ export type RunStep = RouteStep & {
  * 1編成の線路上の位置。先頭車両の中心は steps[index] を dist だけ進んだ所にある
  * steps には、編成の最後尾の端から先頭の端までがまたがる区間が順に入る
  * （またがっている間に分岐を切り替えても、向きを変えても、編成がちぎれないように決めておく）
+ * cars は車両数
  */
-export type Route = { steps: RunStep[]; index: number; dist: number };
+export type Route = { steps: RunStep[]; index: number; dist: number; cars: number };
 
 /** 編成が使っているレールの範囲（from / to は start からの距離） */
 export type Occupancy = { railId: string; isSwitch: boolean; from: number; to: number; reversed: boolean };
@@ -142,6 +142,7 @@ export function useTrackRoute() {
 
   /** 編成がまたがる区間を steps に入れ、後ろの要らなくなった区間を捨てる */
   const fitRoute = (route: Route) => {
+    const length = trainLength(route.cars);
     let ahead = route.steps.slice(route.index).reduce((sum, s) => sum + s.length, 0) - route.dist;
     while (ahead < TRAIN_OVERHANG) {
       const next = nextStep(route.steps[route.steps.length - 1]);
@@ -150,14 +151,14 @@ export function useTrackRoute() {
       ahead += next.length;
     }
     let behind = route.steps.slice(0, route.index).reduce((sum, s) => sum + s.length, 0) + route.dist;
-    while (behind < TRAIN_LENGTH + TRAIN_OVERHANG) {
+    while (behind < length + TRAIN_OVERHANG) {
       const prev = prevStep(route.steps[0]);
       if (!prev) break;
       route.steps.unshift(prev);
       route.index++;
       behind += prev.length;
     }
-    while (route.index > 0 && behind - route.steps[0].length >= TRAIN_LENGTH + TRAIN_OVERHANG) {
+    while (route.index > 0 && behind - route.steps[0].length >= length + TRAIN_OVERHANG) {
       behind -= route.steps[0].length;
       route.steps.shift();
       route.index--;
@@ -186,7 +187,7 @@ export function useTrackRoute() {
   /** 今の場所のまま向きを変える（最後尾だった車両が先頭になる）。またがっている区間は来た道を戻る */
   const reverseRoute = (route: Route): Route => {
     let i = route.index;
-    let d = route.dist - TRAIN_LENGTH;
+    let d = route.dist - trainLength(route.cars);
     while (d < 0 && i > 0) {
       i--;
       d += route.steps[i].length;
@@ -201,30 +202,37 @@ export function useTrackRoute() {
         exitSide: s.entrySide,
       }))
       .reverse();
-    const reversed = { steps, index: steps.length - 1 - i, dist: route.steps[i].length - Math.max(0, d) };
+    const reversed = { steps, index: steps.length - 1 - i, dist: route.steps[i].length - Math.max(0, d), cars: route.cars };
     fitRoute(reversed);
     return reversed;
   };
 
   /** ポート entry から入って exit へ抜けるレールの、入口から dist の所に先頭車両を置いた経路 */
-  const makeRoute = (entry: number, exit: number, dist: number): Route => {
-    const route = { steps: [makeStep(entry, exit)], index: 0, dist };
+  const makeRoute = (entry: number, exit: number, dist: number, cars: number): Route => {
+    const route = { steps: [makeStep(entry, exit)], index: 0, dist, cars };
     fitRoute(route);
     return route;
   };
 
   /** 最初の列車の初期位置: 先頭車両を rails[0] の start に置く */
-  const makeInitialRoute = (): Route => makeRoute(0, siblingPort(0, passSide(0)), 0);
+  const makeInitialRoute = (cars: number): Route => makeRoute(0, siblingPort(0, passSide(0)), 0, cars);
 
   /** 編成の中央が sample に来るように置いた経路。flipped なら逆向き */
-  const makeRouteAt = (sample: TrackSample, flipped: boolean): Route => {
+  const makeRouteAt = (sample: TrackSample, flipped: boolean, cars: number): Route => {
     const step = makeStep(sample.entry, sample.exit);
     const route = flipped
-      ? { steps: [makeStep(sample.exit, sample.entry)], index: 0, dist: step.length - sample.dist }
-      : { steps: [step], index: 0, dist: sample.dist };
+      ? { steps: [makeStep(sample.exit, sample.entry)], index: 0, dist: step.length - sample.dist, cars }
+      : { steps: [step], index: 0, dist: sample.dist, cars };
     fitRoute(route);
-    moveRoute(route, TRAIN_LENGTH / 2);
+    moveRoute(route, trainLength(cars) / 2);
     return route;
+  };
+
+  /** 車両数を変えた経路（先頭車両はそのままで、後ろが伸び縮みする） */
+  const resizeRoute = (route: Route, cars: number): Route => {
+    const resized = { steps: [...route.steps], index: route.index, dist: route.dist, cars };
+    fitRoute(resized);
+    return resized;
   };
 
   /**
@@ -242,13 +250,13 @@ export function useTrackRoute() {
       if (steps.length > 0 && partner[steps[steps.length - 1].exit] !== entry) return null;
       steps.push(makeStep(entry, exit));
     }
-    return { steps, index: route.index, dist: Math.min(route.dist, steps[route.index].length) };
+    return { steps, index: route.index, dist: Math.min(route.dist, steps[route.index].length), cars: route.cars };
   };
 
   /** 編成が使っているレールの範囲（両端を margin だけ延ばして求める） */
   const occupiedRails = (route: Route, margin = 0): Occupancy[] => {
     const front = TRAIN_OVERHANG + margin;
-    const rear = -(TRAIN_LENGTH + TRAIN_OVERHANG + margin);
+    const rear = -(trainLength(route.cars) + TRAIN_OVERHANG + margin);
     const result: Occupancy[] = [];
     const add = (step: RunStep, start: number) => {
       const a = Math.max(0, rear - start);
@@ -410,7 +418,7 @@ export function useTrackRoute() {
 
   /** 全車両の姿勢（先頭から順） */
   const carPoses = (route: Route): CarPose[] =>
-    Array.from({ length: CAR_COUNT }, (_, i) => {
+    Array.from({ length: route.cars }, (_, i) => {
       const center = -i * CAR_SPACING;
       const pose = poseAt(route, center);
 
@@ -448,6 +456,7 @@ export function useTrackRoute() {
     reverseRoute,
     makeInitialRoute,
     makeRouteAt,
+    resizeRoute,
     remapRoute,
     occupiedRails,
     getPoseOnStep,

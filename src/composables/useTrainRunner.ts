@@ -1,7 +1,7 @@
 import { watch, onUnmounted } from "vue";
 import { useGameStore } from "../stores/game";
 import { useTrackRoute, type Occupancy, type Route } from "./useTrackRoute";
-import { TRAIN_GAP, TRAIN_LENGTH, TRAIN_OVERHANG } from "../constants/train";
+import { TRAIN_GAP, TRAIN_OVERHANG, trainLength } from "../constants/train";
 import { RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 import type { CarPose, Vec3 } from "../types/common";
 import type { Train, TrainStatus } from "../types/train";
@@ -94,7 +94,7 @@ export function useTrainRunner() {
         continue;
       }
       if (stationStart !== null) {
-        const d = (stationStart + start) / 2 + TRAIN_LENGTH / 2;
+        const d = (stationStart + start) / 2 + trainLength(route.cars) / 2;
         if (d >= STOP_EPS) return d;
         stationStart = null;
       }
@@ -244,8 +244,8 @@ export function useTrainRunner() {
     const failed: Train[] = [];
     for (const train of store.trains) {
       if (motions.has(train.id)) continue;
-      const initial = track.makeInitialRoute();
-      const route = canPlace(initial, null) ? initial : findFreeRoute();
+      const initial = track.makeInitialRoute(train.cars);
+      const route = canPlace(initial, null) ? initial : findFreeRoute(train.cars);
       if (route) placeTrain(train.id, route);
       else failed.push(train);
     }
@@ -255,14 +255,31 @@ export function useTrainRunner() {
     }
   };
 
-  const findFreeRoute = (): Route | null => {
+  const findFreeRoute = (cars: number): Route | null => {
     const INTERVAL = 10; // 点を飛ばす間隔（0.5 ごとに調べる）
     const samples = track.trackSamples.value;
     for (let i = 0; i < samples.length; i += INTERVAL) {
-      const route = track.makeRouteAt(samples[i], false);
+      const route = track.makeRouteAt(samples[i], false, cars);
       if (canPlace(route, null)) return route;
     }
     return null;
+  };
+
+  /** 車両数を変えた列車の編成を伸び縮みさせる（先頭はそのまま）。後ろのほかの列車にぶつかるなら元に戻す */
+  const resizeTrains = () => {
+    for (const train of store.trains) {
+      const motion = motions.get(train.id);
+      if (!motion || motion.route.cars === train.cars) continue;
+      const route = track.resizeRoute(motion.route, train.cars);
+      if (train.cars > motion.route.cars && !canPlace(route, train.id)) {
+        train.cars = motion.route.cars;
+        store.showNotification("後ろのほかの列車に近すぎるため、車両を増やせません", "warning");
+        continue;
+      }
+      motion.route = route;
+      motion.occupancy = track.occupiedRails(route);
+      publish(train.id, motion);
+    }
   };
 
   // カメラ追従のコールバック
@@ -375,6 +392,8 @@ export function useTrainRunner() {
       }
     }
   });
+
+  watch(() => store.trains.map((t) => t.cars), resizeTrains);
 
   // 配置モードでは、すべての列車をその場で止める
   watch(() => store.gameMode, (mode) => {

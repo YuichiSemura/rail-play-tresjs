@@ -14,6 +14,8 @@ export type Train = {
   /** 画面に出す番号（列車1、列車2 …） */
   number: number;
   customization: TrainCustomization;
+  /** 車両数 */
+  cars: number;
   /** 速度の倍率 */
   speed: number;
   /** 走らせるか（false にすると減速して止まる） */
@@ -24,7 +26,7 @@ export type Train = {
 };
 
 /** 列車を線路に置く操作の途中（trainId が null なら新しい列車を足す） */
-export type TrainPlacement = { trainId: string | null; customization: TrainCustomization };
+export type TrainPlacement = { trainId: string | null; customization: TrainCustomization; cars: number };
 
 /** 置いた後の姿のプレビュー */
 export type GhostTrain = { cars: CarPose[]; valid: boolean };
