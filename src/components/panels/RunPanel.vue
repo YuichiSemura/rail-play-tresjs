@@ -3,7 +3,9 @@
     <!-- 列車を線路に置く操作の途中 -->
     <v-alert v-if="store.trainPlacement" type="info" variant="tonal" density="compact" :icon="false">
       <div class="placement-text">
-        {{ store.trainPlacement.trainId ? "持ち上げた列車" : "新しい列車" }}を置く場所の線路をクリックしてください（スマホは、線路をなぞって離した所に置きます）
+        {{
+          store.trainPlacement.trainId ? "持ち上げた列車" : "新しい列車"
+        }}を置く場所の線路をクリックしてください（スマホは、線路をなぞって離した所に置きます）
       </div>
       <div class="panel-row">
         <v-btn variant="outlined" @click="emit('flipPlacement')">
@@ -116,9 +118,7 @@
 
         <v-switch v-model="train.stopAtStations" color="success" label="駅に止まる" />
       </v-sheet>
-      <div class="panel-note">
-        止まっている列車は、3D の列車をドラッグしても動かせます
-      </div>
+      <div class="panel-note">止まっている列車は、3D の列車をドラッグしても動かせます</div>
     </section>
 
     <v-divider />
@@ -170,9 +170,7 @@ const STATUS_TEXT: Record<TrainStatus, string> = {
 
 const isLifted = (train: Train) => store.trainPlacement?.trainId === train.id;
 const anyRunning = computed(() => store.trains.some((t) => t.running));
-const canAdd = computed(
-  () => store.canRunTrain && !store.trainPlacement && store.trains.length < store.maxTrains,
-);
+const canAdd = computed(() => store.canRunTrain && !store.trainPlacement && store.trains.length < store.maxTrains);
 </script>
 
 <style scoped>

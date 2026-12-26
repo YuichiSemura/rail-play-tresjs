@@ -135,7 +135,7 @@ export const useStorageStore = defineStore("storage", {
       const stop = watch(
         () => getPayload(),
         (payload) => schedule(payload),
-        { deep: true, immediate }
+        { deep: true, immediate },
       );
 
       return { stop };

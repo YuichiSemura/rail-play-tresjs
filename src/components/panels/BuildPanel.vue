@@ -58,12 +58,7 @@
               <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 2">1/2</v-btn>
               <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 4">1/4</v-btn>
             </v-btn-toggle>
-            <v-btn-toggle
-              v-model="store.straightPlacement"
-              mandatory
-              color="primary"
-              variant="outlined"
-            >
+            <v-btn-toggle v-model="store.straightPlacement" mandatory color="primary" variant="outlined">
               <v-btn value="extend">
                 <v-icon>mdi-arrow-right</v-icon>
                 端につなぐ
@@ -90,7 +85,11 @@
           </div>
 
           <div
-            v-if="store.selectedTool === 'switch' || store.selectedTool === 'switch-y' || store.selectedTool === 'switch-double'"
+            v-if="
+              store.selectedTool === 'switch' ||
+              store.selectedTool === 'switch-y' ||
+              store.selectedTool === 'switch-double'
+            "
             class="panel-section"
           >
             <v-btn-toggle v-model="store.switchFacing" mandatory color="primary" variant="outlined">
@@ -110,11 +109,10 @@
             複線の端につなぐと、ループを回って隣の線路へ折り返します。隣の線路がまだなければ、カーソルのある側に折り返します
           </div>
 
-          <div
-            v-if="store.selectedTool === 'station' || store.selectedTool === 'crossing'"
-            class="panel-note"
-          >
-            明るい色の直線レールをクリックすると{{ store.selectedTool === "station" ? "駅" : "踏切" }}に変わります。もう一度クリックすると直線に戻ります
+          <div v-if="store.selectedTool === 'station' || store.selectedTool === 'crossing'" class="panel-note">
+            明るい色の直線レールをクリックすると{{
+              store.selectedTool === "station" ? "駅" : "踏切"
+            }}に変わります。もう一度クリックすると直線に戻ります
           </div>
         </template>
       </section>
@@ -178,7 +176,7 @@
             <section class="panel-section">
               <h4 class="panel-heading">自動保存状況</h4>
               <div v-if="store.saveDataInfo" class="panel-note">
-                最終自動保存: {{ new Date(store.saveDataInfo.timestamp).toLocaleString() }}<br />
+                最終自動保存: {{ new Date(store.saveDataInfo.timestamp).toLocaleString() }}<br>
                 線路{{ store.saveDataInfo.railsCount }}本、木{{ store.saveDataInfo.treesCount }}本、ビル{{
                   store.saveDataInfo.buildingsCount
                 }}本、橋脚{{ store.saveDataInfo.piersCount }}本
@@ -302,18 +300,12 @@ const {
   createDoubleTrackPreset,
   loadCurveSlopePreset,
 } = usePresets();
-const {
-  storage,
-  clearAllRails,
-  handleSaveManual1,
-  handleSaveManual2,
-  handleLoadManual1,
-  handleLoadManual2,
-} = useSaveLoad();
+const { storage, clearAllRails, handleSaveManual1, handleSaveManual2, handleLoadManual1, handleLoadManual2 } =
+  useSaveLoad();
 
 const isEmpty = computed(
   () =>
-    store.rails.length === 0 && store.trees.length === 0 && store.buildings.length === 0 && store.piers.length === 0
+    store.rails.length === 0 && store.trees.length === 0 && store.buildings.length === 0 && store.piers.length === 0,
 );
 const manualSaveInfo1 = computed(() => storageStore.getManualInfo1());
 const manualSaveInfo2 = computed(() => storageStore.getManualInfo2());
@@ -323,11 +315,13 @@ watch(
   () => store.isRailsLocked,
   (isLocked) => {
     if (isLocked) {
-      if (TOOL_GROUPS.some((group) => group.placesRail && group.tools.some((tool) => tool.value === store.selectedTool))) {
+      if (
+        TOOL_GROUPS.some((group) => group.placesRail && group.tools.some((tool) => tool.value === store.selectedTool))
+      ) {
         store.selectedTool = "tree";
       }
     }
-  }
+  },
 );
 </script>
 

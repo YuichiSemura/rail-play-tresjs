@@ -5,7 +5,7 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const lerp3 = (
   a: [number, number, number],
   b: [number, number, number],
-  t: number
+  t: number,
 ): [number, number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
 export const wrapAngle = (rad: number) => {

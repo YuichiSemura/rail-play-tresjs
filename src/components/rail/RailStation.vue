@@ -18,10 +18,7 @@
         </TresMesh>
 
         <!-- ベンチ -->
-        <TresMesh
-          :position="[0, PLATFORM_HEIGHT + BENCH_HEIGHT / 2, -RAIL_LENGTH / 4]"
-          :rotation="[0, Math.PI / 2, 0]"
-        >
+        <TresMesh :position="[0, PLATFORM_HEIGHT + BENCH_HEIGHT / 2, -RAIL_LENGTH / 4]" :rotation="[0, Math.PI / 2, 0]">
           <TresBoxGeometry :args="[BENCH_WIDTH, BENCH_HEIGHT, BENCH_DEPTH]" />
           <TresMeshLambertMaterial :color="BENCH_COLOR" :transparent="ghost" :opacity="ghost ? 0.25 : 1" />
         </TresMesh>
@@ -77,7 +74,7 @@ const props = withDefaults(
     /** 両側の形（隣に線路がある側はホームを出さない）。省略すると両側ともホームを出す */
     layout?: TracksideLayout;
   }>(),
-  { rotation: () => [0, 0, 0], scale: () => [1, 1, 1], ghost: false }
+  { rotation: () => [0, 0, 0], scale: () => [1, 1, 1], ghost: false },
 );
 
 // ホームの中心の X 座標。中の group は 90° 回しているので、-Z 側のホームが +X になる

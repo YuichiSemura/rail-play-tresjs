@@ -2,7 +2,7 @@
   <!-- TresCanvas (v5) は DOM のポインタイベントを外へ流さないため、ラッパーで受ける -->
   <div
     ref="wrapperRef"
-    style="width: 100%; height: 100%"
+    style="width: 100%; height: 100%;"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMoveScene"
     @pointerup="onPointerUp"
@@ -77,7 +77,13 @@
       </TresMesh>
 
       <!-- Rails -->
-      <RailSegment v-for="rail in correctedRails" :key="rail.id" :rail="rail" @click="onRailClick" @pointermove="onRailPointerMove" />
+      <RailSegment
+        v-for="rail in correctedRails"
+        :key="rail.id"
+        :rail="rail"
+        @click="onRailClick"
+        @pointermove="onRailPointerMove"
+      />
       <RailJoints />
 
       <!-- Station platforms are rendered inside RailSegment component -->
@@ -161,7 +167,6 @@
         :rotation="candidate.rotation"
         :candidate="true"
       />
-
     </TresCanvas>
   </div>
 </template>

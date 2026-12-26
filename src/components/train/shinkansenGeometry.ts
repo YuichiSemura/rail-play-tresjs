@@ -39,11 +39,7 @@ const noseSection = (t: number): Section => {
 };
 
 /** 断面上の角度 theta（+x から反時計回り）の点。offset だけ外へずらす */
-const sectionPoint = (
-  sec: Section,
-  theta: number,
-  offset = 0,
-): [number, number, number] => {
+const sectionPoint = (sec: Section, theta: number, offset = 0): [number, number, number] => {
   const c = Math.cos(theta);
   const s = Math.sin(theta);
   const e = 2 / sec.n;
@@ -60,26 +56,14 @@ const sectionPoint = (
  */
 const loft = (
   sections: Section[],
-  {
-    theta0 = 0,
-    theta1 = Math.PI * 2,
-    closed = true,
-    offset = 0,
-    caps = [] as ("back" | "front")[],
-  } = {},
+  { theta0 = 0, theta1 = Math.PI * 2, closed = true, offset = 0, caps = [] as ("back" | "front")[] } = {},
 ) => {
   const cols = closed ? RING : RING / 4 + 1;
   const positions: number[] = [];
   const indices: number[] = [];
   for (const sec of sections) {
     for (let j = 0; j < cols; j++) {
-      positions.push(
-        ...sectionPoint(
-          sec,
-          theta0 + ((theta1 - theta0) * j) / (closed ? cols : cols - 1),
-          offset,
-        ),
-      );
+      positions.push(...sectionPoint(sec, theta0 + ((theta1 - theta0) * j) / (closed ? cols : cols - 1), offset));
     }
   }
   const quads = closed ? cols : cols - 1;
@@ -97,8 +81,7 @@ const loft = (
     const sec = cap === "back" ? sections[0] : sections[sections.length - 1];
     const center = positions.length / 3;
     positions.push(0, sec.cy, sec.z);
-    for (let j = 0; j < cols; j++)
-      positions.push(...sectionPoint(sec, (Math.PI * 2 * j) / cols));
+    for (let j = 0; j < cols; j++) positions.push(...sectionPoint(sec, (Math.PI * 2 * j) / cols));
     for (let j = 0; j < cols; j++) {
       const p = center + 1 + j;
       const q = center + 1 + ((j + 1) % cols);
@@ -107,31 +90,20 @@ const loft = (
     }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3),
-  );
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
 };
 
 const noseSections = (t0: number, t1: number, steps: number) =>
-  Array.from({ length: steps + 1 }, (_, i) =>
-    noseSection(t0 + ((t1 - t0) * i) / steps),
-  );
+  Array.from({ length: steps + 1 }, (_, i) => noseSection(t0 + ((t1 - t0) * i) / steps));
 
 /** 中間車の車体 */
-export const MIDDLE_BODY = loft(
-  [bodySection(CAR_BACK), bodySection(-CAR_BACK)],
-  { caps: ["back", "front"] },
-);
+export const MIDDLE_BODY = loft([bodySection(CAR_BACK), bodySection(-CAR_BACK)], { caps: ["back", "front"] });
 
 /** 先頭車の車体（+z に鼻） */
-export const END_BODY = loft(
-  [bodySection(CAR_BACK), ...noseSections(0, 1, NOSE_STEPS)],
-  { caps: ["back"] },
-);
+export const END_BODY = loft([bodySection(CAR_BACK), ...noseSections(0, 1, NOSE_STEPS)], { caps: ["back"] });
 
 /** 運転台の窓（鼻の上の面に少し浮かせて貼る） */
 export const WINDSHIELD = loft(noseSections(0.06, 0.34, 8), {
@@ -142,6 +114,4 @@ export const WINDSHIELD = loft(noseSections(0.06, 0.34, 8), {
 });
 
 /** 前照灯の位置（鼻の先寄りの左右） */
-export const HEADLIGHTS = [Math.PI * 0.12, Math.PI * 0.88].map((theta) =>
-  sectionPoint(noseSection(0.72), theta),
-);
+export const HEADLIGHTS = [Math.PI * 0.12, Math.PI * 0.88].map((theta) => sectionPoint(noseSection(0.72), theta));

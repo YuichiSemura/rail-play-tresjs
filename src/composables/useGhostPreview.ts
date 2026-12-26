@@ -20,11 +20,12 @@ export function useGhostPreview(
       | "switch"
       | "switch-y"
       | "switch-double"
-      | "u-turn"
-  ) => Rail
+      | "u-turn",
+  ) => Rail,
 ) {
   const store = useGameStore();
-  const { makeLeftCurve, makeRightCurve, makeLeftCurveSlope, makeRightCurveSlope, generatePierCandidates } = useRailsGeometry();
+  const { makeLeftCurve, makeRightCurve, makeLeftCurveSlope, makeRightCurveSlope, generatePierCandidates } =
+    useRailsGeometry();
 
   // Helper functions
   const snapToGridSize = (position: number, size: number): number => {
@@ -59,10 +60,10 @@ export function useGhostPreview(
     }
 
     const candidates = generatePierCandidates(store.correctedRails);
-    store.pierCandidates = candidates.map(candidate => ({
+    store.pierCandidates = candidates.map((candidate) => ({
       position: candidate.position,
       height: Math.max(0.7, candidate.railHeight),
-      rotation: [0, candidate.rotation, 0] as [number, number, number]
+      rotation: [0, candidate.rotation, 0] as [number, number, number],
     }));
   };
 
@@ -113,7 +114,7 @@ export function useGhostPreview(
             | "switch"
             | "switch-y"
             | "switch-double"
-            | "u-turn"
+            | "u-turn",
         );
         if (gr.type === "straight" || gr.type === "slope") {
           gr.rotation = [gr.rotation[0], desired, gr.rotation[2]];

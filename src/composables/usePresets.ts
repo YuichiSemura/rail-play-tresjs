@@ -33,9 +33,7 @@ export function usePresets() {
     store.gameMode = "build";
 
     const straightL =
-      typeof straightLength === "number" && !Number.isNaN(straightLength)
-        ? straightLength
-        : RAIL_STRAIGHT_FULL_LENGTH;
+      typeof straightLength === "number" && !Number.isNaN(straightLength) ? straightLength : RAIL_STRAIGHT_FULL_LENGTH;
     let theta = 0;
     let current: [number, number, number] = [0, 0, 0];
 
@@ -266,14 +264,30 @@ export function usePresets() {
       rotation: [0, c.rotation, 0],
     }));
     const treePositions: [number, number][] = [
-      [-6, 7], [-3, 6], [0, 7], [3, 6], [6, 7],
-      [-12, 0], [12, 0], [-9, 6], [9, 6], [11, 5], [-7, -1], [7, -1],
+      [-6, 7],
+      [-3, 6],
+      [0, 7],
+      [3, 6],
+      [6, 7],
+      [-12, 0],
+      [12, 0],
+      [-9, 6],
+      [9, 6],
+      [11, 5],
+      [-7, -1],
+      [7, -1],
     ];
     store.trees = treePositions.map(([x, z]) => ({ position: [x, 0, z] }));
     // 初期カメラから駅が隠れないよう、街並みは高架の奥に置く
     const buildingSpecs: [number, number, number][] = [
-      [-6, -8, 1.5], [-4, -7, 2.1], [-2, -8, 2.7], [0, -7, 1.5], [2, -8, 2.1], [4, -7, 2.7],
-      [-4, -1, 1.5], [4, -1, 2.1],
+      [-6, -8, 1.5],
+      [-4, -7, 2.1],
+      [-2, -8, 2.7],
+      [0, -7, 1.5],
+      [2, -8, 2.1],
+      [4, -7, 2.7],
+      [-4, -1, 1.5],
+      [4, -1, 2.1],
     ];
     const colors = ["#7FB3D5", "#85C1E9", "#5DADE2", "#A9CCE3", "#5499C7"];
     store.buildings = buildingSpecs.map(([x, z, height], idx) => ({
@@ -345,10 +359,8 @@ export function usePresets() {
     // 2編成目（色は1編成目と違うもの）
     if (store.trains.length < 2) {
       const used = store.trains.map((t) => t.customization.bodyColor);
-      const preset =
-        TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ??
-        TRAIN_COLOR_PRESETS[1];
-      store.addTrain({ ...preset.colors }, DEFAULT_CAR_COUNT);
+      const preset = TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ?? TRAIN_COLOR_PRESETS[1];
+      store.addTrain({ model: "commuter", ...preset.colors }, DEFAULT_CAR_COUNT);
     }
 
     store.isRailsLocked = true;
@@ -391,9 +403,7 @@ export function usePresets() {
       store.resetToOrbit();
       store.incrementTrainKey();
 
-      const totalItems =
-        store.rails.length + store.trees.length +
-        store.buildings.length + store.piers.length;
+      const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
       store.showNotification(`曲線スローププリセットを読み込みました（${totalItems}個のオブジェクト）`, "success");
       store.clearHistory();
     } catch (error) {
