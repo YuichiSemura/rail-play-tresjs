@@ -65,7 +65,7 @@
 ### createRail
 
 - Placement (`onPlaneClick`) and preview (`updateGhost`) must use the result of `createRail` as is. Don't adjust the rail afterwards, or the two drift apart
-- It doesn't check the area; `onPlaneClick` does that with `canPlaceRail`
+- It checks the height of slopes / curve-slopes (no preview, reason shown on click), but not the area; `onPlaneClick` does that with `canPlaceRail`
 - First rail: straight / slope are made at yaw 0 and turned around their **center** to `placementYaw`; curves turn to the side closer to `placementYaw`; switches / U-turn start at the cursor heading `placementYaw`
 - Tools that place rails are listed once, in `RAIL_TOOLS` (`types/gameObjects.ts`, `isRailTool`)
 

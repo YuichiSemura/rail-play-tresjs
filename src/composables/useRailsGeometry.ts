@@ -170,6 +170,7 @@ export function useRailsGeometry() {
    *
    * @param pose 配置起点と向き
    * @param ascending 上り坂かどうか
+   * @param height 上り下りする高さ（デフォルト: スロープ。曲線スロープは RAIL_CURVE_SLOPE_RISE）
    * @returns 配置可能かどうか
    *
    * 【チェック項目】
@@ -180,11 +181,11 @@ export function useRailsGeometry() {
    * - 浮動小数点演算の誤差を考慮してEPSILONを使用
    * - 下り坂の場合、終点が地下に潜る可能性がある
    */
-  const canPlaceSlope = (pose: Pose, ascending = true): boolean => {
+  const canPlaceSlope = (pose: Pose, ascending = true, height = RAIL_SLOPE_RISE): boolean => {
     const start = pose.point;
     const dirx = Math.cos(pose.theta);
     const dirz = Math.sin(pose.theta);
-    const rise = ascending ? RAIL_SLOPE_RISE : -RAIL_SLOPE_RISE;
+    const rise = ascending ? height : -height;
     const EPSILON = 1e-10; // 浮動小数点誤差対策
     const end: Vec3 = [start[0] + dirx * RAIL_SLOPE_RUN, start[1] + rise, start[2] + dirz * RAIL_SLOPE_RUN];
 

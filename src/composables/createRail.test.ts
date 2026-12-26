@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+import { MAX_RAIL_HEIGHT } from "../constants/rail";
 import { useGameStore } from "../stores/game";
 import { chain } from "../testing/helpers";
 import { RAIL_TOOLS, type RailTool } from "../types/gameObjects";
@@ -51,15 +52,19 @@ describe("最初の1本", () => {
     expectPoint(rail.connections.end, [0, 0.7, 0]);
   });
 
-  it.each(["curve", "curve-slope-up", "curve-slope-down"] as const)(
-    "%s は、曲がった先が置く向きに近い側へ曲がる",
-    (tool) => {
-      store.placementYaw = Math.PI / 4;
-      expect(sideOf(create(tool, 0, 0))).toBe("left");
-      store.placementYaw = (7 * Math.PI) / 4;
-      expect(sideOf(create(tool, 0, 0))).toBe("right");
-    },
-  );
+  it("下りの曲線スロープは地面より下がるので、理由を返し、プレビューも出さない", () => {
+    expect(createRail(store, "curve-slope-down", 0, 0)).toEqual({ error: expect.stringContaining("地面より下がる") });
+    store.selectedTool = "curve-slope-down";
+    useGhostPreview().updatePointer(0, 0);
+    expect(store.ghostRail).toBeNull();
+  });
+
+  it.each(["curve", "curve-slope-up"] as const)("%s は、曲がった先が置く向きに近い側へ曲がる", (tool) => {
+    store.placementYaw = Math.PI / 4;
+    expect(sideOf(create(tool, 0, 0))).toBe("left");
+    store.placementYaw = (7 * Math.PI) / 4;
+    expect(sideOf(create(tool, 0, 0))).toBe("right");
+  });
 
   it.each(["switch", "switch-y", "switch-double", "u-turn"] as const)("%s は、置く向きに延びる", (tool) => {
     store.placementYaw = Math.PI / 2;
@@ -77,9 +82,10 @@ describe("2本目以降", () => {
   });
 
   it.each(SIDED_TOOLS)("%s の左右は、カーソルのある側になる", (tool) => {
-    store.rails = chain([straight]); // 端 (2, 0) から +X へ。左は -Z 側
-    expect(sideOf(create(tool, 4, -2))).toBe("left");
-    expect(sideOf(create(tool, 4, 2))).toBe("right");
+    // 端 (4, 0) から +X へ。左は -Z 側。下りも置けるように、高さのある端につなぐ
+    store.rails = chain([(pose) => g.makeSlope(pose)]);
+    expect(sideOf(create(tool, 6, -2))).toBe("left");
+    expect(sideOf(create(tool, 6, 2))).toBe("right");
   });
 
   it("スロープは、カーソルがつなぐ端よりカメラから遠ければ上り、近ければ下り", () => {
@@ -95,6 +101,14 @@ describe("2本目以降", () => {
     expect(createRail(store, "slope", 1.4, 0)).toHaveProperty("error");
   });
 
+  it("曲線スロープも、地面より下がる・高さ制限を超えるなら理由を返す", () => {
+    store.rails = chain([straight]);
+    expect(createRail(store, "curve-slope-down", 4, 0)).toHaveProperty("error");
+    store.rails = [g.makeStraight({ point: [0, MAX_RAIL_HEIGHT, 0], theta: 0 })];
+    expect(createRail(store, "curve-slope-up", 4, 0)).toHaveProperty("error");
+    expect(createRail(store, "curve-slope-down", 4, 0)).not.toHaveProperty("error");
+  });
+
   it("空いている端がなければ、理由を返す", () => {
     const left = (pose: Pose) => g.makeLeftCurve(pose);
     store.rails = chain(Array.from({ length: 8 }, () => left));
@@ -106,9 +120,9 @@ describe("プレビューと設置が同じになる", () => {
   const withoutId = (rail: Rail) => ({ ...rail, id: "" });
   const cases = RAIL_TOOLS.flatMap((tool) =>
     (["最初の1本", "2本目"] as const).flatMap((nth) => (["左", "右"] as const).map((side) => ({ tool, nth, side }))),
-  );
+  ).filter(({ tool, nth }) => !(tool === "curve-slope-down" && nth === "最初の1本")); // 地面より下がるので置けない
 
-  it.each(cases)("$tool（$nth・$side）", ({ tool, nth, side }) => {
+  it.each(cases)("$tool / $nth / $side", ({ tool, nth, side }) => {
     // 2本目は高さのある端につなぐ（下りも置けるように）
     if (nth === "2本目") store.rails = chain([(pose) => g.makeSlope(pose)]);
     store.placementYaw = side === "左" ? Math.PI / 4 : (7 * Math.PI) / 4;

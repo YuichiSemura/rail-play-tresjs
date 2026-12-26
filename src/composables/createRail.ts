@@ -1,5 +1,5 @@
 // カーソルの位置と状態から、次に置くレールを決める（設置とプレビューの両方が使う）
-import { CURVE_SEGMENT_ANGLE } from "../constants/rail";
+import { CURVE_SEGMENT_ANGLE, RAIL_CURVE_SLOPE_RISE } from "../constants/rail";
 import type { Pose, Vec3 } from "../types/common";
 import type { RailTool } from "../types/gameObjects";
 import type { Rail } from "../types/rail";
@@ -31,6 +31,8 @@ const {
   railPorts,
   canPlaceSlope,
 } = useRailsGeometry();
+
+const SLOPE_HEIGHT_ERROR = "スロープが地面より下がるか、高さ制限を超えるため配置できません";
 
 const snapToGrid = (position: number): number => Math.round(position);
 
@@ -155,14 +157,13 @@ export const createRail = (
         isFirst ||
         Math.hypot(snappedX - cameraX, snappedZ - cameraZ) >
           Math.hypot(pose.point[0] - cameraX, pose.point[2] - cameraZ);
-      if (!canPlaceSlope(pose, ascending)) {
-        return { error: "スロープが地面より下がるか、高さ制限を超えるため配置できません" };
-      }
+      if (!canPlaceSlope(pose, ascending)) return { error: SLOPE_HEIGHT_ERROR };
       return turnFirst(makeSlope(pose, ascending));
     }
     case "curve-slope-up":
     case "curve-slope-down": {
       const ascending = tool === "curve-slope-up";
+      if (!canPlaceSlope(pose, ascending, RAIL_CURVE_SLOPE_RISE)) return { error: SLOPE_HEIGHT_ERROR };
       return turnsLeft() ? makeLeftCurveSlope(pose, ascending) : makeRightCurveSlope(pose, ascending);
     }
     default:
