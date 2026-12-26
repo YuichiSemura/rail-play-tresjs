@@ -231,9 +231,7 @@ const emit = defineEmits<{
   treeClick: [index: number];
   buildingClick: [index: number];
   pierClick: [index: number];
-  frontLookStart: [];
   frontLookMove: [dx: number, dy: number];
-  frontLookEnd: [];
   scenePointer: [event: ScenePointer];
 }>();
 
@@ -289,7 +287,6 @@ const onPointerDown = (e: PointerEvent) => {
   dragging = true;
   lastX = e.clientX;
   lastY = e.clientY;
-  emit("frontLookStart");
 };
 const onPointerMoveScene = (e: PointerEvent) => {
   emitScenePointer("move", e);
@@ -301,9 +298,7 @@ const onPointerMoveScene = (e: PointerEvent) => {
   emit("frontLookMove", dx, dy);
 };
 const endFrontLook = () => {
-  if (!dragging) return;
   dragging = false;
-  emit("frontLookEnd");
 };
 const onPointerUp = (e: PointerEvent) => {
   emitScenePointer("up", e);

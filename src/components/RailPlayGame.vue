@@ -10,9 +10,7 @@
         @tree-click="onTreeClick"
         @building-click="onBuildingClick"
         @pier-click="onPierClick"
-        @front-look-start="onFrontLookStart"
         @front-look-move="onFrontLookMove"
-        @front-look-end="onFrontLookEnd"
         @scene-pointer="onScenePointer"
       />
     </div>
@@ -149,7 +147,7 @@ let lastClickTime = 0;
 const CLICK_DEBOUNCE_MS = 100;
 
 // カメラ制御（composable）
-const { handleTrainPose, startFrontLook, updateFrontLook, endFrontLook } = useCameraController();
+const { handleTrainPose, updateFrontLook } = useCameraController();
 
 // 幾何ロジック（切り出し）
 const {
@@ -689,14 +687,8 @@ const toggleGameMode = () => {
 };
 
 // 先頭カメラ視点 微調整ドラッグ
-const onFrontLookStart = () => {
-  if (cameraMode.value === "front") startFrontLook();
-};
 const onFrontLookMove = (dx: number, dy: number) => {
   if (cameraMode.value === "front") updateFrontLook(dx, dy);
-};
-const onFrontLookEnd = () => {
-  if (cameraMode.value === "front") endFrontLook();
 };
 
 // セーブ/ロード/クリア（composable）
@@ -765,30 +757,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.position-relative {
-  position: relative;
-}
-
-.position-absolute {
-  position: absolute;
-}
-
-.bottom-4 {
-  bottom: 1rem;
-}
-
-.right-4 {
-  right: 1rem;
-}
-
-.color-picker {
-  width: 40px;
-  height: 32px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
 /* 新しいレイアウト用のスタイル */
 .rail-play-container {
   position: relative;

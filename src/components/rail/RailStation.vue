@@ -106,5 +106,3 @@ const SIGN_DEPTH = 0.05;
 const SIGN_COLOR = "#FFFFFF";
 const SIGN_TOP = PLATFORM_HEIGHT + SIGN_POLE_HEIGHT; // 地面から看板の上端まで
 </script>
-
-<style scoped></style>

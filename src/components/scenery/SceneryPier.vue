@@ -59,5 +59,3 @@ const H = computed(() => props.height ?? RAIL_SLOPE_RISE - (RAIL_HEIGHT / 2) * M
 const LEG_HEIGHT = computed(() => Math.max(0.1, H.value - TOP_THICK));
 const rotation = computed<[number, number, number]>(() => (props.rotation ?? [0, 0, 0]) as [number, number, number]);
 </script>
-
-<style scoped></style>

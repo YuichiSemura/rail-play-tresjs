@@ -250,9 +250,7 @@ export function useRailsGeometry() {
   interface PierCandidate {
     position: Vec3;
     railHeight: number;
-    railId: string;
     rotation: number;
-    connectionType: "start" | "end";
   }
 
   // 橋脚配置候補点を生成
@@ -266,9 +264,7 @@ export function useRailsGeometry() {
         const startCandidate: PierCandidate = {
           position: [rail.connections.start[0], 0, rail.connections.start[2]],
           railHeight: rail.connections.start[1],
-          railId: rail.id,
           rotation: getRailRotationAtConnection(rail, "start"),
-          connectionType: "start",
         };
 
         // 重複チェック（同じ位置に複数の候補がある場合は統合）
@@ -292,9 +288,7 @@ export function useRailsGeometry() {
         const endCandidate: PierCandidate = {
           position: [rail.connections.end[0], 0, rail.connections.end[2]],
           railHeight: rail.connections.end[1],
-          railId: rail.id,
           rotation: getRailRotationAtConnection(rail, "end"),
-          connectionType: "end",
         };
 
         // 重複チェック
@@ -323,9 +317,7 @@ export function useRailsGeometry() {
           candidates.push({
             position: [branch[0], 0, branch[2]],
             railHeight: branch[1],
-            railId: rail.id,
             rotation: railPorts(rail)[2].heading + Math.PI / 2,
-            connectionType: "end",
           });
         }
       }
@@ -376,96 +368,6 @@ export function useRailsGeometry() {
     }
 
     return nearest;
-  };
-
-  // 橋脚が配置可能かチェックする関数（従来版・互換性維持）
-  const canPlacePier = (
-    position: Vec3,
-    rails: Rail[],
-  ): {
-    canPlace: boolean;
-    error?: string;
-    rotation?: number;
-    railHeight?: number;
-    correctPosition?: Vec3;
-  } => {
-    const [x, , z] = position;
-
-    // 最も近い接続点を探す
-    let nearestConnection: Vec3 | null = null;
-    let minDistance = Infinity;
-    let nearestRail: Rail | null = null;
-
-    for (const rail of rails) {
-      const checkPoints = [rail.connections.start, rail.connections.end];
-
-      for (const point of checkPoints) {
-        const distance = Math.hypot(point[0] - x, point[2] - z);
-
-        if (distance < minDistance) {
-          minDistance = distance;
-          nearestConnection = point;
-          nearestRail = rail;
-        }
-      }
-    }
-
-    // 接続点に十分近いかチェック（グリッド許容範囲内）
-    if (!nearestConnection || minDistance > 0.1) {
-      return { canPlace: false, error: "橋脚は線路の接続点にのみ配置できます" };
-    }
-
-    const railHeight = nearestConnection[1];
-
-    // 高さが1個分以上必要
-    if (railHeight < MIN_PIER_HEIGHT) {
-      return { canPlace: false, error: `橋脚の配置には線路の高さが${MIN_PIER_HEIGHT.toFixed(1)}以上必要です` };
-    }
-
-    // 橋脚の最大数制限（高さに応じて）
-    const maxPierCount = Math.floor(railHeight / RAIL_SLOPE_RISE);
-    if (maxPierCount > 6) {
-      return { canPlace: false, error: "橋脚は6個分の高さまでしか配置できません" };
-    }
-
-    // 正しい橋脚の配置位置（線路の下の地面）
-    const correctPosition: Vec3 = [nearestConnection[0], 0, nearestConnection[2]];
-
-    // レールの向きを取得（橋脚は線路に垂直）
-    let railDirection = 0;
-    if (nearestRail) {
-      // レールの種類に応じて方向を計算
-      if (nearestRail.type === "curve") {
-        // カーブの場合、接続点での接線方向を計算
-        const isStart =
-          Math.hypot(
-            nearestConnection[0] - nearestRail.connections.start[0],
-            nearestConnection[2] - nearestRail.connections.start[2],
-          ) < 0.1;
-
-        if (isStart) {
-          railDirection = -nearestRail.rotation[1];
-        } else {
-          // 終点の場合は、カーブの終端での方向
-          const baseRotation = nearestRail.rotation[1];
-          const curveAngle = nearestRail.direction === "right" ? -CURVE_ANGLE : CURVE_ANGLE;
-          railDirection = -(baseRotation + curveAngle);
-        }
-      } else {
-        // 直線レール、スロープ、駅、踏切の場合
-        railDirection = -nearestRail.rotation[1];
-      }
-
-      // 橋脚は線路に垂直なので90度回転
-      railDirection += Math.PI / 2;
-    }
-
-    return {
-      canPlace: true,
-      rotation: railDirection,
-      railHeight: railHeight,
-      correctPosition: correctPosition,
-    };
   };
 
   /**
@@ -1251,10 +1153,7 @@ export function useRailsGeometry() {
     analyzeTrack,
     canPlaceSlope,
     canPlaceRail,
-    isWithinArea,
-    canPlacePier,
     generatePierCandidates,
     findNearestPierCandidate,
-    getRailRotationAtConnection,
   } as const;
 }

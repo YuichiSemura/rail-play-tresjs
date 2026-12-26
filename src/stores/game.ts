@@ -630,7 +630,6 @@ export const useGameStore = defineStore("game", () => {
     // 履歴
     canUndo,
     canRedo,
-    pushHistory,
     undo,
     redo,
     saveCurrentForRedo,
