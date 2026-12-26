@@ -173,7 +173,7 @@
 
 <script setup lang="ts">
 import { TresCanvas } from "@tresjs/core";
-import { type PerspectiveCamera, Raycaster, Vector2, type Vector3 } from "three";
+import { type Camera, type PerspectiveCamera, Raycaster, Vector2, type Vector3 } from "three";
 import { shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { OrbitControls, Sky } from "@tresjs/cientos";
@@ -315,15 +315,14 @@ watch(cameraRef, (camera) => {
   if (camera) camera.rotation.order = "YXZ";
 });
 
-const restrictCameraTarget = (controls: { target: Vector3 }) => {
-  // Y方向の移動を禁止（Y=0に固定）
-  if (controls.target.y !== 0) {
-    controls.target.y = 0;
-  }
-
-  // X/Z方向をエリア内に制限
-  controls.target.x = Math.max(-AREA_LIMIT * 0.8, Math.min(AREA_LIMIT * 0.8, controls.target.x));
-  controls.target.z = Math.max(-AREA_LIMIT * 0.8, Math.min(AREA_LIMIT * 0.8, controls.target.z));
+const restrictCameraTarget = ({ target, object: camera }: { target: Vector3; object: Camera }) => {
+  const before = target.clone();
+  // Y方向の移動を禁止（Y=0に固定）、X/Z方向はエリア内に制限
+  const limit = AREA_LIMIT * 0.8;
+  target.set(Math.max(-limit, Math.min(limit, target.x)), 0, Math.max(-limit, Math.min(limit, target.z)));
+  // 注視点を戻した分だけカメラも戻す（注視点だけ止めると、カメラが離れて向きも変わる）
+  // follow では注視点が毎フレーム列車の高さに戻るため、カメラも動かすと沈み続ける
+  if (cameraMode.value === "orbit") camera.position.add(target).sub(before);
 };
 
 const onBuildingClick = (index: number) => {
