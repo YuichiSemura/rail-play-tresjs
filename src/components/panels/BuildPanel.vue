@@ -183,6 +183,18 @@
                 <span class="text-body-small">分岐駅と高架</span>
               </v-btn>
             </v-col>
+            <v-col cols="6">
+              <v-btn
+                color="secondary"
+                @click="createDoubleTrackPreset()"
+                :disabled="store.rails.length > 0"
+                block
+                class="mb-2"
+              >
+                <v-icon size="small">mdi-arrow-u-down-left</v-icon>
+                <span class="text-body-small">複線とUターン</span>
+              </v-btn>
+            </v-col>
           </v-row>
         </v-expansion-panel-text>
       </v-expansion-panel>
@@ -345,6 +357,7 @@ const {
   createSCurvePreset,
   createSlopeUpDownCurvesPreset,
   createJunctionStationPreset,
+  createDoubleTrackPreset,
   loadCurveSlopePreset,
 } = usePresets();
 const {
