@@ -4,7 +4,20 @@ import type { Pose, Vec3 } from "../types/common";
 import type { RailTool } from "../types/gameObjects";
 import type { Rail } from "../types/rail";
 import { wrapAngle } from "../utils/math";
-import { useRailsGeometry, type RailPort } from "./useRailsGeometry";
+import {
+  makeStraight,
+  makeSlope,
+  makeLeftCurve,
+  makeRightCurve,
+  makeLeftCurveSlope,
+  makeRightCurveSlope,
+  makeSwitch,
+  makeUTurn,
+  transformRail,
+  railPorts,
+  canPlaceSlope,
+  type RailPort,
+} from "../geometry";
 
 /** レールの置き方を決める状態（useGameStore のストアをそのまま渡せる） */
 export interface RailPlacementState {
@@ -17,20 +30,6 @@ export interface RailPlacementState {
   switchFacing: "diverge" | "merge";
   cameraPosition: Vec3;
 }
-
-const {
-  makeStraight,
-  makeSlope,
-  makeLeftCurve,
-  makeRightCurve,
-  makeLeftCurveSlope,
-  makeRightCurveSlope,
-  makeSwitch,
-  makeUTurn,
-  transformRail,
-  railPorts,
-  canPlaceSlope,
-} = useRailsGeometry();
 
 const SLOPE_HEIGHT_ERROR = "スロープが地面より下がるか、高さ制限を超えるため配置できません";
 

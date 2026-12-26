@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
 import { usePresets } from "./usePresets";
-import { useRailsGeometry } from "./useRailsGeometry";
+import * as g from "../geometry";
 import { useTrainRunner } from "./useTrainRunner";
 import { useGameStore } from "../stores/game";
 import { chain, repeat, withSetup } from "../testing/helpers";
@@ -11,7 +11,6 @@ import type { Pose, Vec3 } from "../types/common";
 import type { Train } from "../types/train";
 import type { Rail, SwitchRail } from "../types/rail";
 
-const g = useRailsGeometry();
 const straight = (pose: Pose) => g.makeStraight(pose);
 const station = (pose: Pose) => g.makeStation(pose);
 const left = (pose: Pose) => g.makeLeftCurve(pose);

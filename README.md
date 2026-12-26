@@ -133,8 +133,8 @@ src/
       scenery/SceneryTree.vue
       scenery/SceneryBuilding.vue
       scenery/SceneryPier.vue
+   geometry/                   # レールの幾何計算（生成・通り道・つながり・配置可能性判定・橋脚の候補）
    composables/
-      useRailsGeometry.ts      # レール幾何計算・配置可能性判定・スマートスナップ
       useGhostPreview.ts       # ゴーストプレビュー・橋脚候補表示
       useTrackRoute.ts         # 線路上の列車の経路・姿勢（逆向き・スロープ補間を含む）
       useTrainRunner.ts        # 列車の運行（加減速・駅停車・列車どうしの間隔）

@@ -8,9 +8,8 @@ import type { Pose, Vec3 } from "../types/common";
 import type { Rail } from "../types/rail";
 import { createRail } from "./createRail";
 import { useGhostPreview } from "./useGhostPreview";
-import { useRailsGeometry } from "./useRailsGeometry";
+import * as g from "../geometry";
 
-const g = useRailsGeometry();
 const straight = (pose: Pose) => g.makeStraight(pose);
 
 let store: ReturnType<typeof useGameStore>;

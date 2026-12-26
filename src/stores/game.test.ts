@@ -2,12 +2,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useGameStore } from "./game";
 import { usePresets } from "../composables/usePresets";
-import { useRailsGeometry } from "../composables/useRailsGeometry";
+import * as g from "../geometry";
 import { useUndoRedo } from "../composables/useUndoRedo";
 import { chain, repeat } from "../testing/helpers";
 import type { Pose } from "../types/common";
 
-const g = useRailsGeometry();
 const straight = (pose: Pose) => g.makeStraight(pose);
 const left = (pose: Pose) => g.makeLeftCurve(pose);
 const oval = () => chain([straight, ...repeat(4, left), straight, ...repeat(4, left)]);

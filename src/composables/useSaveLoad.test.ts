@@ -2,13 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
 import { useSaveLoad } from "./useSaveLoad";
-import { useRailsGeometry } from "./useRailsGeometry";
+import * as g from "../geometry";
 import { useGameStore } from "../stores/game";
 import { useStorageStore } from "../stores/storage";
 import { chain, repeat } from "../testing/helpers";
 import type { Pose } from "../types/common";
 
-const g = useRailsGeometry();
 const straight = (pose: Pose) => g.makeStraight(pose);
 const left = (pose: Pose) => g.makeLeftCurve(pose);
 

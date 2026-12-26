@@ -62,7 +62,7 @@ import {
   STATION_PLATFORM_OFFSET,
   STATION_PLATFORM_WIDTH,
 } from "../../constants/rail";
-import type { TracksideLayout } from "../../composables/useRailsGeometry";
+import type { TracksideLayout } from "../../geometry";
 
 defineEmits<{ (e: "click"): void }>();
 const props = withDefaults(

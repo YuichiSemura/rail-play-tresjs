@@ -148,7 +148,7 @@ import * as THREE from "three";
 import RailStation from "./RailStation.vue";
 import RailCrossing from "./RailCrossing.vue";
 import { useGameStore } from "../../stores/game";
-import { useRailsGeometry } from "../../composables/useRailsGeometry";
+import { switchPath, curveRadius, pathPose } from "../../geometry";
 import {
   RAIL_STRAIGHT_FULL_LENGTH,
   CURVE_SEGMENT_ANGLE,
@@ -181,7 +181,6 @@ const onPointerMove = () => {
 };
 
 const store = useGameStore();
-const { switchPath, curveRadius, pathPose } = useRailsGeometry();
 
 // 直線レールの長さ（1 / ½ / ¼ 本分）
 const straightLength = computed(() => {

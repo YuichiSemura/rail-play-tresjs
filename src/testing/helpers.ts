@@ -1,17 +1,15 @@
 // テスト用の補助関数
 import { createRenderer } from "vue";
-import { useRailsGeometry } from "../composables/useRailsGeometry";
+import { poseFromRailEnd } from "../geometry";
 import type { Pose } from "../types/common";
 import type { Rail } from "../types/rail";
-
-const geometry = useRailsGeometry();
 
 /** 前のレールの終端に、次のレールを順につなぐ */
 export const chain = (makers: ((pose: Pose) => Rail)[], start: Pose = { point: [0, 0, 0], theta: 0 }): Rail[] => {
   let pose = start;
   return makers.map((make) => {
     const rail = make(pose);
-    pose = geometry.poseFromRailEnd(rail);
+    pose = poseFromRailEnd(rail);
     return rail;
   });
 };
