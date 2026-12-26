@@ -18,6 +18,8 @@ export type Train = {
   cars: number;
   /** 速度の倍率 */
   speed: number;
+  /** 駅に止まるか */
+  stopAtStations: boolean;
   /** 走らせるか（false にすると減速して止まる） */
   running: boolean;
   /** 逆向きにする操作を受け付けて、まだ止まっていない */

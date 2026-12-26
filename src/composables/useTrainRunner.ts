@@ -168,7 +168,7 @@ export function useTrainRunner() {
       if (train.id === store.selectedTrain.id) cameraCut = true;
     }
 
-    const dwelling = store.stopAtStations && motion.dwell > 0;
+    const dwelling = train.stopAtStations && motion.dwell > 0;
     motion.dwell = dwelling ? Math.max(0, motion.dwell - dt) : 0;
 
     // 基準は直線1本分の長さ（短い直線を多く使っても遅くならないよう、レールの平均の長さには比例させない）
@@ -178,7 +178,7 @@ export function useTrainRunner() {
     const base = Math.max(maxSpeed, motion.speed);
     const accel = Math.max(base / BRAKE_TIME, (base * base) / (2 * BRAKE_DISTANCE));
 
-    const stopDist = store.stopAtStations ? distanceToNextStop(motion.route) : null;
+    const stopDist = train.stopAtStations ? distanceToNextStop(motion.route) : null;
     const brakingDist = (motion.speed * motion.speed) / (2 * accel);
     const reach = Math.min(going ? Number.POSITIVE_INFINITY : brakingDist, stopDist ?? Number.POSITIVE_INFINITY);
     const trafficDist = distanceToTraffic(train.id, motion, reach);

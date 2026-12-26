@@ -120,6 +120,8 @@
           @click="train.cars++"
         />
       </div>
+
+      <v-switch v-model="train.stopAtStations" color="success" label="駅に止まる" hide-details density="compact" />
     </v-sheet>
     <div class="text-body-small text-medium-emphasis mb-3">
       止まっている列車は、3D の列車をドラッグしても動かせます
@@ -150,8 +152,6 @@
         {{ anyRunning ? "すべて停止" : "すべて走らせる" }}
       </v-btn>
     </div>
-
-    <v-switch v-model="store.stopAtStations" color="success" label="駅に止まる" hide-details density="compact" />
   </v-card-text>
 </template>
 

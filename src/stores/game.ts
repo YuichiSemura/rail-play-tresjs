@@ -74,6 +74,7 @@ export const useGameStore = defineStore("game", () => {
     customization: { ...customization },
     cars,
     speed: 1,
+    stopAtStations: true,
     running: false,
     reversing: false,
     status: "stopped",
@@ -84,7 +85,6 @@ export const useGameStore = defineStore("game", () => {
   const selectedTrain = computed(() => trains.value.find((t) => t.id === selectedTrainId.value) ?? trains.value[0]);
   /** 列車ごとの全車両の姿勢（先頭から順）。毎フレーム丸ごと差し替える。線路に置かれていない列車は入らない */
   const trainPoses = shallowRef<Record<string, CarPose[]>>({ [trains.value[0].id]: makeInitialCarPoses(trains.value[0].cars) });
-  const stopAtStations = ref(true);
   /** 増やすと、すべての列車を置き直す */
   const trainKey = ref(0);
   /** 分岐レールごとに、start から入ったときに進む側（未設定は end）。保存しない */
@@ -584,7 +584,7 @@ export const useGameStore = defineStore("game", () => {
     // ゲーム制御
     gameMode, selectedTool, isRailsLocked, currentTitle, isRestoring, helpDialog,
     // 列車
-    trains, selectedTrainId, selectedTrain, trainPoses, stopAtStations, trainKey, switchStates,
+    trains, selectedTrainId, selectedTrain, trainPoses, trainKey, switchStates,
     trainPlacement, ghostTrain, trainGrabbed, maxTrains,
     // カメラ
     cameraMode, cameraPosition, cameraRotation, followTarget,
