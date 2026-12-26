@@ -1,11 +1,7 @@
 import { onMounted, onUnmounted } from "vue";
 import { useGameStore } from "../stores/game";
 import { useUndoRedo } from "./useUndoRedo";
-import {
-  RAIL_CURVE_RADIUS,
-  RAIL_DOUBLE_CURVE_RADIUS,
-  RAIL_STRAIGHT_FULL_LENGTH,
-} from "../constants/rail";
+import { RAIL_CURVE_RADIUS, RAIL_DOUBLE_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
 type SoloModifier = "Control" | "Shift";
 

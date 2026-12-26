@@ -117,10 +117,7 @@ import type { RailPort } from "../composables/useRailsGeometry";
 import type { GameMode } from "../types/common";
 import HelpDialog from "./panels/HelpDialog.vue";
 // 共通定数
-import {
-  CURVE_SEGMENT_ANGLE as CURVE_ANGLE,
-  RAIL_SLOPE_RUN,
-} from "../constants/rail";
+import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_SLOPE_RUN } from "../constants/rail";
 
 // Props
 const { sidebarOpen } = defineProps<{ sidebarOpen: boolean }>();
@@ -131,11 +128,23 @@ const onRequestClose = () => emit("closeSidebar");
 // ストア
 const store = useGameStore();
 const {
-  rails, trees, buildings, piers,
-  gameMode, selectedTool, isRailsLocked, isRestoring, helpDialog,
-  cameraMode, cameraPosition,
-  snackbar, snackbarText, snackbarColor,
-  confirmDialog, confirmTitle, confirmMessage,
+  rails,
+  trees,
+  buildings,
+  piers,
+  gameMode,
+  selectedTool,
+  isRailsLocked,
+  isRestoring,
+  helpDialog,
+  cameraMode,
+  cameraPosition,
+  snackbar,
+  snackbarText,
+  snackbarColor,
+  confirmDialog,
+  confirmTitle,
+  confirmMessage,
   canRunTrain,
 } = storeToRefs(store);
 
@@ -144,12 +153,7 @@ let lastClickTime = 0;
 const CLICK_DEBOUNCE_MS = 100;
 
 // カメラ制御（composable）
-const {
-  handleTrainPose,
-  startFrontLook,
-  updateFrontLook,
-  endFrontLook,
-} = useCameraController();
+const { handleTrainPose, startFrontLook, updateFrontLook, endFrontLook } = useCameraController();
 
 // 幾何ロジック（切り出し）
 const {
@@ -205,7 +209,7 @@ const createRail = (
     | "switch"
     | "switch-y"
     | "switch-double"
-    | "u-turn"
+    | "u-turn",
 ): Rail => {
   // カーソルに最も近い未接続の端から外向きに延ばす（なければ原点+X）
   let pose: Pose = { point: [0, 0, 0], theta: 0 };
@@ -340,8 +344,8 @@ const createRail = (
           (o) =>
             Math.hypot(o.point[0] - p.point[0], o.point[2] - p.point[2]) < 1e-2 &&
             Math.abs(o.point[1] - p.point[1]) < 1e-3 &&
-            Math.cos(o.heading - p.heading) + 1 < 1e-6
-        )
+            Math.cos(o.heading - p.heading) + 1 < 1e-6,
+        ),
       );
     // Uターン: 並んだ2本の端が空いていれば両方につなぎ、なければもう片方の出入口をカーソル側に置く
     if (type === "u-turn") {
@@ -435,7 +439,7 @@ const addPierAt = (x: number, z: number) => {
   }
 
   const existing = piers.value.find(
-    (p) => Math.hypot(p.position[0] - nearestCandidate.position[0], p.position[2] - nearestCandidate.position[2]) < 0.1
+    (p) => Math.hypot(p.position[0] - nearestCandidate.position[0], p.position[2] - nearestCandidate.position[2]) < 0.1,
   );
 
   if (existing) {
@@ -459,7 +463,7 @@ const convertRail = (rail: Rail | null) => {
   if (!rail || !isFullStraight(rail)) {
     store.showNotification(
       `${selectedTool.value === "station" ? "駅" : "踏切"}にできるのは、長さ1の直線レールだけです`,
-      "warning"
+      "warning",
     );
     return;
   }
@@ -513,7 +517,7 @@ const onPlaneClick = (event: ClickEvent) => {
     if (isRailsLocked.value) {
       store.showNotification(
         "周回線路が完成しています。新しい線路を配置するには「すべてクリア」を実行してください。",
-        "warning"
+        "warning",
       );
       return;
     }
@@ -738,7 +742,10 @@ watch(gameMode, () => {
   updateGhost();
   updatePierCandidates();
 });
-watch(() => store.switchFacing, () => updateGhost());
+watch(
+  () => store.switchFacing,
+  () => updateGhost(),
+);
 watch([() => store.straightLength, () => store.straightPlacement, () => store.curveRadius], () => updateGhost());
 watch(
   () => rails.value.length,
@@ -746,7 +753,7 @@ watch(
     if (isRestoring.value) return;
     updateGhost();
     updatePierCandidates();
-  }
+  },
 );
 
 // 運転モード → 配置モードに切り替わったらカメラを自由視点へ戻す

@@ -43,8 +43,7 @@ type TrackPoint = { along: number; lateral: number; angle: number; rail: Rail };
  * - crossing: その側の柱・遮断機を、標準の位置からどれだけ外へずらすか（null なら出さない）
  */
 export type TracksideLayout =
-  | { type: "station"; platforms: [boolean, boolean] }
-  | { type: "crossing"; shifts: [number | null, number | null] };
+  { type: "station"; platforms: [boolean, boolean] } | { type: "crossing"; shifts: [number | null, number | null] };
 
 export type TrackAnalysis = {
   /** 描画・走行用のレール（並びは入力と同じ）。完成時は結合部のあそびで補正したもの、それ以外は入力そのもの */
@@ -276,7 +275,7 @@ export function useRailsGeometry() {
         const existing = candidates.find(
           (c) =>
             Math.hypot(c.position[0] - startCandidate.position[0], c.position[2] - startCandidate.position[2]) <
-            SNAP_THRESHOLD
+            SNAP_THRESHOLD,
         );
 
         if (!existing) {
@@ -302,7 +301,7 @@ export function useRailsGeometry() {
         const existing = candidates.find(
           (c) =>
             Math.hypot(c.position[0] - endCandidate.position[0], c.position[2] - endCandidate.position[2]) <
-            SNAP_THRESHOLD
+            SNAP_THRESHOLD,
         );
 
         if (!existing) {
@@ -318,7 +317,7 @@ export function useRailsGeometry() {
       if (rail.type === "switch" && rail.connections.branch[1] >= MIN_PIER_HEIGHT) {
         const branch = rail.connections.branch;
         const exists = candidates.some(
-          (c) => Math.hypot(c.position[0] - branch[0], c.position[2] - branch[2]) < SNAP_THRESHOLD
+          (c) => Math.hypot(c.position[0] - branch[0], c.position[2] - branch[2]) < SNAP_THRESHOLD,
         );
         if (!exists) {
           candidates.push({
@@ -382,7 +381,7 @@ export function useRailsGeometry() {
   // 橋脚が配置可能かチェックする関数（従来版・互換性維持）
   const canPlacePier = (
     position: Vec3,
-    rails: Rail[]
+    rails: Rail[],
   ): {
     canPlace: boolean;
     error?: string;
@@ -441,7 +440,7 @@ export function useRailsGeometry() {
         const isStart =
           Math.hypot(
             nearestConnection[0] - nearestRail.connections.start[0],
-            nearestConnection[2] - nearestRail.connections.start[2]
+            nearestConnection[2] - nearestRail.connections.start[2],
           ) < 0.1;
 
         if (isStart) {
@@ -705,7 +704,13 @@ export function useRailsGeometry() {
     if (rail.type === "curve" || rail.type === "curve-slope") {
       const turn = CURVE_ANGLE * t;
       const r = curveRadius(rail);
-      const pose = offsetPose({ point: start, theta }, rail.direction, r * Math.sin(turn), r * (1 - Math.cos(turn)), turn);
+      const pose = offsetPose(
+        { point: start, theta },
+        rail.direction,
+        r * Math.sin(turn),
+        r * (1 - Math.cos(turn)),
+        turn,
+      );
       return { point: [pose.point[0], y, pose.point[2]], theta: pose.theta };
     }
     return { point: [start[0] + (end[0] - start[0]) * t, y, start[2] + (end[2] - start[2]) * t], theta };
@@ -1145,7 +1150,7 @@ export function useRailsGeometry() {
           const P = connectionPoint(moved[owner[pa]], ports[pa].side);
           const Q = connectionPoint(moved[owner[pb]], ports[pb].side);
           return Math.hypot(P[0] - Q[0], P[2] - Q[2]);
-        })
+        }),
       );
 
     const K = order.length;

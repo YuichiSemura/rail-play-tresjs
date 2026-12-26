@@ -38,9 +38,7 @@ export function useSaveLoad() {
     store.resetGhosts();
     store.resetToOrbit();
 
-    const totalItems =
-      store.rails.length + store.trees.length +
-      store.buildings.length + store.piers.length;
+    const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
     store.showNotification(`ゲームデータを復元しました（${totalItems}個のオブジェクト）`, "success");
     store.saveDataInfo = storage.info;
     return true;
@@ -74,7 +72,14 @@ export function useSaveLoad() {
   /** 保存確認メッセージの組み立て */
   const buildSaveMessage = (
     slotLabel: string,
-    existingData: { timestamp: number; title?: string; railsCount: number; treesCount: number; buildingsCount: number; piersCount: number } | null,
+    existingData: {
+      timestamp: number;
+      title?: string;
+      railsCount: number;
+      treesCount: number;
+      buildingsCount: number;
+      piersCount: number;
+    } | null,
   ) => {
     let message = `現在のデータを${slotLabel}に保存しますか？<br><br>`;
     message += "<strong>保存予定のデータ:</strong><br>";
@@ -100,11 +105,16 @@ export function useSaveLoad() {
   /** ロード確認メッセージの組み立て */
   const buildLoadMessage = (
     slotLabel: string,
-    saveInfo: { timestamp: number; title?: string; railsCount: number; treesCount: number; buildingsCount: number; piersCount: number },
+    saveInfo: {
+      timestamp: number;
+      title?: string;
+      railsCount: number;
+      treesCount: number;
+      buildingsCount: number;
+      piersCount: number;
+    },
   ) => {
-    const currentItems =
-      store.rails.length + store.trees.length +
-      store.buildings.length + store.piers.length;
+    const currentItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
 
     let message = `${slotLabel}データを復元しますか？<br><br>`;
     message += "<strong>復元予定のデータ:</strong><br>";
@@ -154,9 +164,7 @@ export function useSaveLoad() {
   };
 
   const handleSaveManual1 = () => {
-    const totalItems =
-      store.rails.length + store.trees.length +
-      store.buildings.length + store.piers.length;
+    const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
     if (totalItems === 0) {
       store.showNotification("保存するデータがありません", "warning");
       return;
@@ -171,9 +179,7 @@ export function useSaveLoad() {
   };
 
   const handleSaveManual2 = () => {
-    const totalItems =
-      store.rails.length + store.trees.length +
-      store.buildings.length + store.piers.length;
+    const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
     if (totalItems === 0) {
       store.showNotification("保存するデータがありません", "warning");
       return;
@@ -204,9 +210,7 @@ export function useSaveLoad() {
 
       restoreFromSaveData(res.data);
 
-      const totalItems =
-        store.rails.length + store.trees.length +
-        store.buildings.length + store.piers.length;
+      const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
       store.showNotification(`保存1データを復元しました（${totalItems}個のオブジェクト）`, "success");
     });
   };
@@ -228,9 +232,7 @@ export function useSaveLoad() {
 
       restoreFromSaveData(res.data);
 
-      const totalItems =
-        store.rails.length + store.trees.length +
-        store.buildings.length + store.piers.length;
+      const totalItems = store.rails.length + store.trees.length + store.buildings.length + store.piers.length;
       store.showNotification(`保存2データを復元しました（${totalItems}個のオブジェクト）`, "success");
     });
   };

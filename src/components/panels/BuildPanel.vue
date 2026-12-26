@@ -53,7 +53,13 @@
       <!-- 選んだツールのオプションは、そのツールのグループのすぐ下に出す -->
       <template v-if="group.tools.some((tool) => tool.value === store.selectedTool)">
         <div v-if="store.selectedTool === 'straight'" class="mt-2">
-          <v-btn-toggle v-model="store.straightLength" mandatory density="comfortable" color="primary" variant="outlined">
+          <v-btn-toggle
+            v-model="store.straightLength"
+            mandatory
+            density="comfortable"
+            color="primary"
+            variant="outlined"
+          >
             <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH">1</v-btn>
             <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 2">1/2</v-btn>
             <v-btn :value="RAIL_STRAIGHT_FULL_LENGTH / 4">1/4</v-btn>
@@ -92,7 +98,11 @@
         </div>
 
         <div
-          v-if="store.selectedTool === 'switch' || store.selectedTool === 'switch-y' || store.selectedTool === 'switch-double'"
+          v-if="
+            store.selectedTool === 'switch' ||
+            store.selectedTool === 'switch-y' ||
+            store.selectedTool === 'switch-double'
+          "
           class="mt-2"
         >
           <v-btn-toggle v-model="store.switchFacing" mandatory density="comfortable" color="primary" variant="outlined">
@@ -116,7 +126,9 @@
           v-if="store.selectedTool === 'station' || store.selectedTool === 'crossing'"
           class="mt-2 text-body-small text-medium-emphasis"
         >
-          明るい色の直線レールをクリックすると{{ store.selectedTool === "station" ? "駅" : "踏切" }}に変わります。もう一度クリックすると直線に戻ります
+          明るい色の直線レールをクリックすると{{
+            store.selectedTool === "station" ? "駅" : "踏切"
+          }}に変わります。もう一度クリックすると直線に戻ります
         </div>
       </template>
     </section>
@@ -126,12 +138,7 @@
       線路: {{ store.rails.length }}本配置済み
     </v-alert>
 
-    <v-btn
-      color="warning"
-      @click="clearAllRails()"
-      :disabled="isEmpty"
-      block
-    >
+    <v-btn color="warning" @click="clearAllRails()" :disabled="isEmpty" block>
       <v-icon>mdi-delete-sweep</v-icon>
       すべてクリア
     </v-btn>
@@ -142,13 +149,25 @@
         <v-expansion-panel-text>
           <v-row density="compact" class="pa-2">
             <v-col cols="6">
-              <v-btn color="secondary" @click="createOvalPreset()" :disabled="store.rails.length > 0" block class="mb-2">
+              <v-btn
+                color="secondary"
+                @click="createOvalPreset()"
+                :disabled="store.rails.length > 0"
+                block
+                class="mb-2"
+              >
                 <v-icon size="small">mdi-ellipse-outline</v-icon>
                 <span class="text-body-small">オーバル</span>
               </v-btn>
             </v-col>
             <v-col cols="6">
-              <v-btn color="secondary" @click="createSCurvePreset()" :disabled="store.rails.length > 0" block class="mb-2">
+              <v-btn
+                color="secondary"
+                @click="createSCurvePreset()"
+                :disabled="store.rails.length > 0"
+                block
+                class="mb-2"
+              >
                 <v-icon size="small">mdi-axis-z-rotate-clockwise</v-icon>
                 <span class="text-body-small">S字</span>
               </v-btn>
@@ -166,7 +185,13 @@
               </v-btn>
             </v-col>
             <v-col cols="6">
-              <v-btn color="secondary" @click="loadCurveSlopePreset()" :disabled="store.rails.length > 0" block class="mb-2">
+              <v-btn
+                color="secondary"
+                @click="loadCurveSlopePreset()"
+                :disabled="store.rails.length > 0"
+                block
+                class="mb-2"
+              >
                 <v-icon size="small">mdi-file-document-outline</v-icon>
                 <span class="text-body-small">曲線スロープ</span>
               </v-btn>
@@ -210,13 +235,15 @@
             clearable
             hide-details
           />
-          <div class="text-body-small text-medium-emphasis mb-2">※ タイトルは保存時に記録され、復元時に表示されます</div>
+          <div class="text-body-small text-medium-emphasis mb-2">
+            ※ タイトルは保存時に記録され、復元時に表示されます
+          </div>
 
           <v-card-subtitle>自動保存状況</v-card-subtitle>
           <v-row density="compact" class="pa-2">
             <v-col cols="12">
               <div v-if="store.saveDataInfo" class="text-body-small text-medium-emphasis mx-2">
-                最終自動保存: {{ new Date(store.saveDataInfo.timestamp).toLocaleString() }}<br />
+                最終自動保存: {{ new Date(store.saveDataInfo.timestamp).toLocaleString() }}<br>
                 線路{{ store.saveDataInfo.railsCount }}本、木{{ store.saveDataInfo.treesCount }}本、ビル{{
                   store.saveDataInfo.buildingsCount
                 }}本、橋脚{{ store.saveDataInfo.piersCount }}本
@@ -228,25 +255,13 @@
           <v-card-subtitle>手動保存・復元</v-card-subtitle>
           <v-row density="compact" class="pa-2">
             <v-col cols="6">
-              <v-btn
-                color="success"
-                @click="handleSaveManual1()"
-                :disabled="isEmpty"
-                block
-                class="mb-2"
-              >
+              <v-btn color="success" @click="handleSaveManual1()" :disabled="isEmpty" block class="mb-2">
                 <v-icon size="small">mdi-content-save</v-icon>
                 <span class="text-body-small">保存1</span>
               </v-btn>
             </v-col>
             <v-col cols="6">
-              <v-btn
-                color="success"
-                @click="handleSaveManual2()"
-                :disabled="isEmpty"
-                block
-                class="mb-2"
-              >
+              <v-btn color="success" @click="handleSaveManual2()" :disabled="isEmpty" block class="mb-2">
                 <v-icon size="small">mdi-content-save</v-icon>
                 <span class="text-body-small">保存2</span>
               </v-btn>
@@ -360,18 +375,12 @@ const {
   createDoubleTrackPreset,
   loadCurveSlopePreset,
 } = usePresets();
-const {
-  storage,
-  clearAllRails,
-  handleSaveManual1,
-  handleSaveManual2,
-  handleLoadManual1,
-  handleLoadManual2,
-} = useSaveLoad();
+const { storage, clearAllRails, handleSaveManual1, handleSaveManual2, handleLoadManual1, handleLoadManual2 } =
+  useSaveLoad();
 
 const isEmpty = computed(
   () =>
-    store.rails.length === 0 && store.trees.length === 0 && store.buildings.length === 0 && store.piers.length === 0
+    store.rails.length === 0 && store.trees.length === 0 && store.buildings.length === 0 && store.piers.length === 0,
 );
 const manualSaveInfo1 = computed(() => storageStore.getManualInfo1());
 const manualSaveInfo2 = computed(() => storageStore.getManualInfo2());
@@ -381,11 +390,13 @@ watch(
   () => store.isRailsLocked,
   (isLocked) => {
     if (isLocked) {
-      if (TOOL_GROUPS.some((group) => group.placesRail && group.tools.some((tool) => tool.value === store.selectedTool))) {
+      if (
+        TOOL_GROUPS.some((group) => group.placesRail && group.tools.some((tool) => tool.value === store.selectedTool))
+      ) {
         store.selectedTool = "tree";
       }
     }
-  }
+  },
 );
 </script>
 

@@ -82,7 +82,11 @@ import { TRAIN_SCALE } from "../../constants/train";
 import type { CarPose } from "../../types/common";
 import type { TrainCustomization } from "../../types/gameObjects";
 
-const { cars, colors, ghost = false } = defineProps<{
+const {
+  cars,
+  colors,
+  ghost = false,
+} = defineProps<{
   /** 先頭から順の、全車両の姿勢 */
   cars: CarPose[];
   colors: TrainCustomization;

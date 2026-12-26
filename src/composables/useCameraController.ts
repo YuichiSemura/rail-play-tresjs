@@ -27,11 +27,11 @@ export function useCameraController() {
   // Helper functions
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-  const lerp3 = (
-    a: [number, number, number],
-    b: [number, number, number],
-    t: number,
-  ): [number, number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const lerp3 = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [
+    lerp(a[0], b[0], t),
+    lerp(a[1], b[1], t),
+    lerp(a[2], b[2], t),
+  ];
 
   const angleLerp = (current: number, target: number, t: number) => {
     let delta = target - current;
@@ -47,11 +47,7 @@ export function useCameraController() {
   };
   const updateFrontLook = (dx: number, dy: number) => {
     frontLookYaw.value = clamp(frontLookYaw.value + dx * LOOK_SENSITIVITY_X, -MAX_LOOK, MAX_LOOK);
-    frontLookPitch.value = clamp(
-      frontLookPitch.value + dy * LOOK_SENSITIVITY_Y,
-      -MAX_LOOK,
-      MAX_LOOK,
-    );
+    frontLookPitch.value = clamp(frontLookPitch.value + dy * LOOK_SENSITIVITY_Y, -MAX_LOOK, MAX_LOOK);
   };
   const endFrontLook = () => {
     isFrontLookActive.value = false;

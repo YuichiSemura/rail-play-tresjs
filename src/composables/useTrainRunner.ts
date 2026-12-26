@@ -317,7 +317,9 @@ export function useTrainRunner() {
       // 逆向きに通るカーブは、進行方向から見て左右が入れ替わる
       curveDirection:
         "direction" in currentRail
-          ? currentStep.reversed !== (currentRail.direction === "left") ? "left" : "right"
+          ? currentStep.reversed !== (currentRail.direction === "left")
+            ? "left"
+            : "right"
           : undefined,
       secondCarPosition: poses[1]?.position,
       lookAheadYaw: track.poseAt(route, LOOK_AHEAD_DIST).rotation[1] - Math.PI,
@@ -378,34 +380,40 @@ export function useTrainRunner() {
   watch(() => store.trainKey, reset);
 
   // 線路が変わったら、経路のポートの添字が使えなくなるので作り直す。同じ場所に残れない列車は、線路が完成した後に置き直す
-  watch(() => store.trackGraph, () => {
-    store.cancelTrainPlacement();
-    reservations.clear();
-    for (const [id, motion] of motions) {
-      const route = track.remapRoute(motion.route);
-      if (route) {
-        motion.route = route;
-        motion.occupancy = track.occupiedRails(route);
-        publish(id, motion);
-      } else {
-        motions.delete(id);
+  watch(
+    () => store.trackGraph,
+    () => {
+      store.cancelTrainPlacement();
+      reservations.clear();
+      for (const [id, motion] of motions) {
+        const route = track.remapRoute(motion.route);
+        if (route) {
+          motion.route = route;
+          motion.occupancy = track.occupiedRails(route);
+          publish(id, motion);
+        } else {
+          motions.delete(id);
+        }
       }
-    }
-  });
+    },
+  );
 
   watch(() => store.trains.map((t) => t.cars), resizeTrains);
 
   // 配置モードでは、すべての列車をその場で止める
-  watch(() => store.gameMode, (mode) => {
-    if (mode !== "run") store.cancelTrainPlacement();
-    if (mode !== "build") return;
-    store.setAllTrainsRunning(false);
-    for (const train of store.trains) setStatus(train, "stopped");
-    for (const motion of motions.values()) {
-      motion.speed = 0;
-      motion.dwell = 0;
-    }
-  });
+  watch(
+    () => store.gameMode,
+    (mode) => {
+      if (mode !== "run") store.cancelTrainPlacement();
+      if (mode !== "build") return;
+      store.setAllTrainsRunning(false);
+      for (const train of store.trains) setStatus(train, "stopped");
+      for (const motion of motions.values()) {
+        motion.speed = 0;
+        motion.dwell = 0;
+      }
+    },
+  );
 
   // Auto-start if window is available
   start();
