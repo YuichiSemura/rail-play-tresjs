@@ -7,11 +7,14 @@ import {
   RAIL_SLOPE_RISE,
   RAIL_CURVE_SLOPE_RISE,
   RAIL_DOUBLE_TRACK_SPACING,
+  RAIL_THICKNESS,
+  RAIL_U_TURN_LENGTH,
+  RAIL_U_TURN_WIDTH,
   MAX_RAIL_HEIGHT,
   MIN_PIER_HEIGHT,
 } from "../constants/rail";
 import { AREA_LIMIT } from "../constants/area";
-import type { Rail, SCurveRail, SwitchRail, StraightRail, StationRail, CrossingRail } from "../types/rail";
+import type { Rail, SCurveRail, SwitchRail, StraightRail, StationRail, CrossingRail, UTurnRail } from "../types/rail";
 import type { Pose, Vec3, Euler } from "../types/common";
 
 export type PortSide = "start" | "end" | "branch";
@@ -55,6 +58,18 @@ export function useRailsGeometry() {
   const S_CURVE_ANGLE = 2 * Math.atan(RAIL_DOUBLE_TRACK_SPACING / RAIL_STRAIGHT_FULL_LENGTH);
   const S_CURVE_RADIUS = RAIL_STRAIGHT_FULL_LENGTH / (2 * Math.sin(S_CURVE_ANGLE)); // ≈ 1.94
 
+  // Uターンレール: 外へ開く円弧 → 奥を大きく回る円弧 → 戻る円弧、の3つがなめらかにつながるしずく形
+  // 出入口の間隔と、外形の全長・幅（レールの太さを含む）から、円弧の半径と角度を決める
+  const U_TURN_LOOP_RADIUS = (RAIL_U_TURN_WIDTH - RAIL_THICKNESS) / 2; // 奥の円弧の半径 ≈ 1.22
+  const U_TURN_LOOP_CENTER = RAIL_U_TURN_LENGTH - RAIL_THICKNESS / 2 - U_TURN_LOOP_RADIUS; // 出入口から奥の円の中心まで ≈ 2.49
+  // 2つの円が接する条件 (R + r)² = d² + (R + w/2)² を R について解く（R ≈ 2.56）
+  const U_TURN_FLARE_RADIUS =
+    (U_TURN_LOOP_CENTER ** 2 + (RAIL_DOUBLE_TRACK_SPACING / 2) ** 2 - U_TURN_LOOP_RADIUS ** 2) /
+    (2 * U_TURN_LOOP_RADIUS - RAIL_DOUBLE_TRACK_SPACING);
+  const U_TURN_FLARE_ANGLE = Math.asin(U_TURN_LOOP_CENTER / (U_TURN_FLARE_RADIUS + U_TURN_LOOP_RADIUS)); // ≈ 41°
+  const U_TURN_ARC_LENGTH =
+    2 * U_TURN_FLARE_RADIUS * U_TURN_FLARE_ANGLE + U_TURN_LOOP_RADIUS * (Math.PI + 2 * U_TURN_FLARE_ANGLE); // ≈ 9.26
+
   /** カーブの半径（複線外側曲線以外は RAIL_CURVE_RADIUS） */
   const curveRadius = (r: Rail): number => (r.type === "curve" && r.radius) || RAIL_CURVE_RADIUS;
 
@@ -67,7 +82,7 @@ export function useRailsGeometry() {
    * 【計算方法】
    * - 直線系（直線、スロープ、駅、踏切）: start-end間の直線距離
    * - 曲線系（カーブ、カーブスロープ）: 弧長 = 半径 × 角度
-   * - S 字: 円弧2つ分の弧長
+   * - S 字・Uターン: 円弧2つ分・3つ分の弧長
    */
   const segmentLength = (r: Rail): number =>
     r.type === "switch"
@@ -76,7 +91,9 @@ export function useRailsGeometry() {
         ? Math.hypot(r.connections.end[0] - r.connections.start[0], r.connections.end[2] - r.connections.start[2])
         : r.type === "s-curve"
           ? 2 * S_CURVE_RADIUS * S_CURVE_ANGLE
-          : curveRadius(r) * CURVE_ANGLE;
+          : r.type === "u-turn"
+            ? U_TURN_ARC_LENGTH
+            : curveRadius(r) * CURVE_ANGLE;
 
   /**
    * 直線レールを生成
@@ -177,6 +194,13 @@ export function useRailsGeometry() {
     if (rail.type === "switch") {
       const branch = rail.connections.branch;
       if (!isWithinArea(branch) || branch[1] > MAX_RAIL_HEIGHT || branch[1] < -1e-10) return false;
+    }
+
+    // Uターンレールは出入口から大きくふくらむので、途中の点もチェック
+    if (rail.type === "u-turn") {
+      for (let i = 1; i < 32; i++) {
+        if (!isWithinArea(pathPose(rail, i / 32).point)) return false;
+      }
     }
 
     // エリア内チェック
@@ -596,6 +620,16 @@ export function useRailsGeometry() {
     };
   };
 
+  /** pose から前へ f・direction の側へ l 進み、その側へ turn だけ向きを変えた点と向き */
+  const offsetPose = (pose: Pose, direction: "left" | "right", f: number, l: number, turn: number): Pose => {
+    const sgn = direction === "left" ? 1 : -1;
+    const theta = pose.theta;
+    const [sx, sy, sz] = pose.point;
+    const x = sx + f * Math.cos(theta) - sgn * l * Math.sin(theta);
+    const z = sz - f * Math.sin(theta) - sgn * l * Math.cos(theta);
+    return { point: [x, sy, z], theta: theta + sgn * turn };
+  };
+
   /**
    * S 字の上の点と向き
    *
@@ -603,21 +637,67 @@ export function useRailsGeometry() {
    * @param t 0（start）〜 1（end）。2つの円弧は同じ半径なので、t は弧長に比例する
    */
   const sCurvePose = (pose: Pose, direction: SCurveRail["direction"], t: number): Pose => {
-    const sgn = direction === "left" ? 1 : -1;
-    // 前半の円弧を phi だけ曲がった点の、前への進み f と横へのずれ l
-    const arc = (phi: number) => [S_CURVE_RADIUS * Math.sin(phi), S_CURVE_RADIUS * (1 - Math.cos(phi))];
     const phi = 2 * S_CURVE_ANGLE * t;
     // 後半は終点から見て前半と点対称
     const back = phi > S_CURVE_ANGLE;
     const turn = back ? 2 * S_CURVE_ANGLE - phi : phi;
-    const [af, al] = arc(turn);
-    const f = back ? RAIL_STRAIGHT_FULL_LENGTH - af : af;
-    const l = back ? RAIL_DOUBLE_TRACK_SPACING - al : al;
-    const theta = pose.theta;
-    const [sx, sy, sz] = pose.point;
-    const x = sx + f * Math.cos(theta) - sgn * l * Math.sin(theta);
-    const z = sz - f * Math.sin(theta) - sgn * l * Math.cos(theta);
-    return { point: [x, sy, z], theta: theta + sgn * turn };
+    // 円弧を turn だけ曲がった点の、前への進み f と横へのずれ l
+    const f = S_CURVE_RADIUS * Math.sin(turn);
+    const l = S_CURVE_RADIUS * (1 - Math.cos(turn));
+    return back
+      ? offsetPose(pose, direction, RAIL_STRAIGHT_FULL_LENGTH - f, RAIL_DOUBLE_TRACK_SPACING - l, turn)
+      : offsetPose(pose, direction, f, l, turn);
+  };
+
+  /**
+   * Uターンレールの上の点と向き
+   *
+   * @param pose start と、そこから入る向き
+   * @param t 0（start）〜 1（end）。弧長に比例する
+   */
+  const uTurnPose = (pose: Pose, direction: UTurnRail["direction"], t: number): Pose => {
+    const s = U_TURN_ARC_LENGTH * t;
+    const flare = U_TURN_FLARE_RADIUS * U_TURN_FLARE_ANGLE;
+    // 出入口の円弧: end とは反対の側へ開く。出ていく側は、入る側を鏡に映した形
+    if (s < flare || s > U_TURN_ARC_LENGTH - flare) {
+      const exiting = s >= flare;
+      const phi = (exiting ? U_TURN_ARC_LENGTH - s : s) / U_TURN_FLARE_RADIUS;
+      const f = U_TURN_FLARE_RADIUS * Math.sin(phi);
+      const l = U_TURN_FLARE_RADIUS * (1 - Math.cos(phi));
+      return exiting
+        ? offsetPose(pose, direction, f, RAIL_DOUBLE_TRACK_SPACING + l, Math.PI + phi)
+        : offsetPose(pose, direction, f, -l, -phi);
+    }
+    // 奥の大きな円弧: 向きが -U_TURN_FLARE_ANGLE から π + U_TURN_FLARE_ANGLE まで変わる
+    const turn = (s - flare) / U_TURN_LOOP_RADIUS - U_TURN_FLARE_ANGLE;
+    const f = U_TURN_LOOP_CENTER + U_TURN_LOOP_RADIUS * Math.sin(turn);
+    const l = RAIL_DOUBLE_TRACK_SPACING / 2 - U_TURN_LOOP_RADIUS * Math.cos(turn);
+    return offsetPose(pose, direction, f, l, turn);
+  };
+
+  /** S 字・Uターンレールの上の点と向き（t は弧長に比例する）。描画と走行の両方で使う */
+  const pathPose = (rail: SCurveRail | UTurnRail, t: number): Pose => {
+    const pose: Pose = { point: rail.connections.start, theta: rail.rotation[1] };
+    return rail.type === "u-turn" ? uTurnPose(pose, rail.direction, t) : sCurvePose(pose, rail.direction, t);
+  };
+
+  /**
+   * Uターンレールを生成
+   *
+   * @param pose 配置起点（start）と、そこから入る向き
+   * @param direction 入る向きから見て、もう片方の出入口（end）のある側
+   */
+  const makeUTurn = (pose: Pose, direction: UTurnRail["direction"]): Rail => {
+    const start = pose.point;
+    const end = uTurnPose(pose, direction, 1).point;
+    return {
+      id: `u-turn-${direction}-${Date.now()}-${Math.random()}`,
+      type: "u-turn",
+      position: [(start[0] + end[0]) / 2, start[1], (start[2] + end[2]) / 2],
+      rotation: [0, pose.theta, 0],
+      connections: { start, end },
+      direction,
+    };
   };
 
   /** 分岐レールの start から end / branch への通り道を、直線・カーブ・S 字として作る */
@@ -693,6 +773,7 @@ export function useRailsGeometry() {
       const theta = rail.rotation[1];
       return { point: end, theta };
     }
+    if (rail.type === "u-turn") return { point: end, theta: rail.rotation[1] + Math.PI };
     // curve or curve-slope
     const base = rail.rotation[1];
     const theta = rail.direction === "right" ? base - CURVE_ANGLE : base + CURVE_ANGLE;
@@ -885,7 +966,7 @@ export function useRailsGeometry() {
     const visit = (r: number) => {
       for (const p of portsOf[r]) {
         const q = partner[p];
-        if (p === entry[r] || q === -1) continue;
+        if (q === -1 || (r !== root && p === entry[r])) continue;
         const c = owner[q];
         if (entry[c] === -1) {
           entry[c] = q;
@@ -901,7 +982,7 @@ export function useRailsGeometry() {
     // 1つにつながっていない（通常は起こらない）
     if (order.length < n - 1) return asIs(partner, issue);
     constraints.push(...closing);
-    const complete = n >= 3 && linked.every((v) => v !== -1);
+    const complete = n >= 2 && linked.every((v) => v !== -1);
     const finish = (corrected: Rail[]): TrackAnalysis => {
       const result = complete ? corrected : rails;
       return {
@@ -979,27 +1060,34 @@ export function useRailsGeometry() {
     return finish(moved);
   };
 
-  // 連立一次方程式を部分ピボット付きガウスの消去法で解く（特異なら null）
+  /**
+   * 対称な半正定値行列 m の連立一次方程式を、対角成分の大きい順に消去して解く
+   *
+   * 短い輪（分岐レールに直接つないだUターンレールなど）では、結合部の数より拘束が多く m が特異になる。
+   * 余った式は、ほかの式と矛盾しなければ無視し、矛盾すれば null を返す
+   */
   const solveLinear = (m: number[][], b: number[]): number[] | null => {
     const size = b.length;
     const a = m.map((row, i) => [...row, b[i]]);
-    for (let col = 0; col < size; col++) {
-      let pivot = col;
-      for (let r = col + 1; r < size; r++) {
-        if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) pivot = r;
-      }
-      if (Math.abs(a[pivot][col]) < 1e-12) return null;
-      [a[col], a[pivot]] = [a[pivot], a[col]];
-      for (let r = col + 1; r < size; r++) {
-        const f = a[r][col] / a[col][col];
-        for (let k = col; k <= size; k++) a[r][k] -= f * a[col][k];
+    const rest = new Set(b.keys());
+    const pivots: number[] = [];
+    const eps = 1e-12 * Math.max(1, ...m.map((row, i) => row[i]));
+    while (rest.size > 0) {
+      const p = [...rest].reduce((best, i) => (a[i][i] > a[best][best] ? i : best));
+      if (a[p][p] < eps) break;
+      rest.delete(p);
+      pivots.push(p);
+      for (const r of rest) {
+        const f = a[r][p] / a[p][p];
+        for (let k = 0; k <= size; k++) a[r][k] -= f * a[p][k];
       }
     }
+    if ([...rest].some((r) => Math.abs(a[r][size]) > 1e-6)) return null;
     const x = new Array<number>(size).fill(0);
-    for (let r = size - 1; r >= 0; r--) {
-      let sum = a[r][size];
-      for (let k = r + 1; k < size; k++) sum -= a[r][k] * x[k];
-      x[r] = sum / a[r][r];
+    for (const p of pivots.reverse()) {
+      let sum = a[p][size];
+      for (let k = 0; k < size; k++) if (k !== p) sum -= a[p][k] * x[k];
+      x[p] = sum / a[p][p];
     }
     return x;
   };
@@ -1007,7 +1095,7 @@ export function useRailsGeometry() {
   return {
     segmentLength,
     curveRadius,
-    sCurvePose,
+    pathPose,
     makeStraight,
     makeSlope,
     makeLeftCurve,
@@ -1018,6 +1106,7 @@ export function useRailsGeometry() {
     makeCrossing,
     isFullStraight,
     makeSwitch,
+    makeUTurn,
     switchPath,
     poseFromRailEnd,
     transformRail,

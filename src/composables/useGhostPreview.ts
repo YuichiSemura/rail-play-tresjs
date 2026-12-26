@@ -20,6 +20,7 @@ export function useGhostPreview(
       | "switch"
       | "switch-y"
       | "switch-double"
+      | "u-turn"
   ) => Rail
 ) {
   const store = useGameStore();
@@ -84,7 +85,8 @@ export function useGhostPreview(
       store.selectedTool === "curve-slope-down" ||
       store.selectedTool === "switch" ||
       store.selectedTool === "switch-y" ||
-      store.selectedTool === "switch-double"
+      store.selectedTool === "switch-double" ||
+      store.selectedTool === "u-turn"
     ) {
       // 挿入: つなぎ目に入れるレールと、ずれる側の線路を表示する
       if (store.selectedTool === "straight" && store.straightPlacement === "insert") {
@@ -111,6 +113,7 @@ export function useGhostPreview(
             | "switch"
             | "switch-y"
             | "switch-double"
+            | "u-turn"
         );
         if (gr.type === "straight" || gr.type === "slope") {
           gr.rotation = [gr.rotation[0], desired, gr.rotation[2]];
@@ -198,7 +201,8 @@ export function useGhostPreview(
       } else if (
         store.selectedTool === "switch" ||
         store.selectedTool === "switch-y" ||
-        store.selectedTool === "switch-double"
+        store.selectedTool === "switch-double" ||
+        store.selectedTool === "u-turn"
       ) {
         if (!store.lastPointer) return;
         store.ghostRail = createRail(store.lastPointer.x, store.lastPointer.z, store.selectedTool);

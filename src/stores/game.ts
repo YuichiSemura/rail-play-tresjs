@@ -309,7 +309,7 @@ export const useGameStore = defineStore("game", () => {
     return isConnected;
   };
 
-  const canRunTrain = computed(() => rails.value.length > 2 && isLoopComplete());
+  const canRunTrain = computed(() => isLoopComplete());
 
   /** レールを取り除いても、残りが1つにつながったままか（線路が2つに分かれないようにする） */
   const canRemoveRail = (id: string): boolean => {

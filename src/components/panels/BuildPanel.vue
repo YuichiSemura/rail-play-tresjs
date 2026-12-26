@@ -122,6 +122,17 @@
           分岐（単線・複線）
         </v-btn>
       </v-item>
+      <v-item value="u-turn" v-slot="{ isSelected, toggle }">
+        <v-btn
+          :color="isSelected ? 'primary' : undefined"
+          :variant="isSelected ? 'elevated' : 'outlined'"
+          @click="toggle"
+          :disabled="store.isRailsLocked"
+        >
+          <v-icon>mdi-arrow-u-down-left</v-icon>
+          Uターン
+        </v-btn>
+      </v-item>
       <v-item value="tree" v-slot="{ isSelected, toggle }">
         <v-btn
           :color="isSelected ? 'primary' : undefined"
@@ -217,6 +228,10 @@
         </v-btn>
       </v-btn-toggle>
       <div class="text-body-small text-medium-emphasis mt-1">左右はカーソルのある側で決まります</div>
+    </div>
+
+    <div v-if="store.selectedTool === 'u-turn'" class="px-2 pb-2 text-body-small text-medium-emphasis">
+      複線の端につなぐと、ループを回って隣の線路へ折り返します。隣の線路がまだなければ、カーソルのある側に折り返します
     </div>
 
     <div
@@ -440,6 +455,7 @@ watch(
         "switch",
         "switch-y",
         "switch-double",
+        "u-turn",
       ];
       if (railTools.includes(store.selectedTool)) {
         store.selectedTool = "tree";
