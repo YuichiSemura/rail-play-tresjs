@@ -108,11 +108,11 @@
             </v-expansion-panel-text>
           </v-expansion-panel>
 
-          <!-- 建物・装飾 -->
+          <!-- 景観 -->
           <v-expansion-panel>
             <v-expansion-panel-title>
               <v-icon class="mr-2">mdi-home-city</v-icon>
-              建物・装飾
+              景観
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <h4 class="mb-2">景観アイテム</h4>
@@ -130,7 +130,7 @@
               <h4 class="mb-2">操作方法</h4>
               <ul>
                 <li>クリックで配置、配置済みアイテムをクリックで削除</li>
-                <li>配置方向の回転は R/E キーで行えます（レール初回配置や装飾の向き調整）。</li>
+                <li>配置方向の回転は R/E キーで行えます（レール初回配置や景観の向き調整）。</li>
               </ul>
             </v-expansion-panel-text>
           </v-expansion-panel>
