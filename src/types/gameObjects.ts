@@ -27,9 +27,12 @@ export type TrainCustomization = {
   bodyColor: string;
   /** 通勤電車は屋根、新幹線は車体の上部と鼻 */
   roofColor: string;
-  /** 新幹線の帯（通勤電車にはない） */
-  stripeColor?: string;
+  /** 新幹線の帯、通勤電車のラインカラー（戸袋・窓の上の帯・前面の縁） */
+  stripeColor: string;
+  /** 通勤電車の前面（新幹線にはない） */
+  faceColor?: string;
   windowColor: string;
+  /** 前照灯（通勤電車は行先表示も） */
   frontWindowColor: string;
   wheelColor: string;
 };

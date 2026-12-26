@@ -1,53 +1,16 @@
 <template>
   <TresGroup v-for="(car, i) in cars" :key="i" :position="car.position" :rotation="[0, car.rotation[1], 0]">
     <TresGroup :rotation="[car.rotation[0], 0, 0]" :scale="[TRAIN_SCALE, TRAIN_SCALE, TRAIN_SCALE]">
-      <ShinkansenCar
-        v-if="colors.model === 'shinkansen'"
-        :nose="i === 0 ? 'front' : i === cars.length - 1 ? 'back' : null"
-        :colors="colors"
-        :material="material"
-      />
-      <template v-else>
-        <TresMesh>
-          <TresBoxGeometry :args="[0.8, 0.8, 2.2]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.bodyColor" />
-        </TresMesh>
-        <TresMesh :position="[0, 0.5, 0]">
-          <TresBoxGeometry :args="[0.9, 0.2, 2.3]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.roofColor" />
-        </TresMesh>
-        <TresMesh :position="[0, 0.2, 1.0]">
-          <TresBoxGeometry :args="[0.6, 0.4, 0.05]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
-        </TresMesh>
-        <TresMesh :position="[0, 0.2, -1.0]">
-          <TresBoxGeometry :args="[0.6, 0.4, 0.05]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
-        </TresMesh>
-        <TresMesh :position="[0.42, 0.2, 0.5]">
-          <TresBoxGeometry :args="[0.05, 0.3, 0.4]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
-        </TresMesh>
-        <TresMesh :position="[0.42, 0.2, -0.5]">
-          <TresBoxGeometry :args="[0.05, 0.3, 0.4]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
-        </TresMesh>
-        <TresMesh :position="[-0.42, 0.2, 0.5]">
-          <TresBoxGeometry :args="[0.05, 0.3, 0.4]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
-        </TresMesh>
-        <TresMesh :position="[-0.42, 0.2, -0.5]">
-          <TresBoxGeometry :args="[0.05, 0.3, 0.4]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.windowColor" />
-        </TresMesh>
-        <!-- 運転席の窓: 両端の車両の外側だけに付け、どちらへ走っても先頭車に見えるようにする -->
-        <TresMesh v-if="i === 0" :position="[0, 0.2, 1.1]">
-          <TresBoxGeometry :args="[0.5, 0.3, 0.05]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.frontWindowColor" />
-        </TresMesh>
-        <TresMesh v-if="i === cars.length - 1" :position="[0, 0.2, -1.1]">
-          <TresBoxGeometry :args="[0.5, 0.3, 0.05]" />
-          <TresMeshLambertMaterial v-bind="material" :color="colors.frontWindowColor" />
+      <ShinkansenCar v-if="colors.model === 'shinkansen'" :nose="carEnd(i)" :colors="colors" :material="material" />
+      <CommuterCar v-else :face="carEnd(i)" :colors="colors" :material="material" />
+      <!-- 連結部の幌: 隣の車両の幌と、すき間の真ん中で重なる -->
+      <template v-for="side in [1, -1]" :key="side">
+        <TresMesh
+          v-if="side === 1 ? i > 0 : i < cars.length - 1"
+          :position="[0, -0.03, side * (CAR_BODY_LENGTH / TRAIN_SCALE / 2 + GANGWAY_LENGTH / 2)]"
+        >
+          <TresBoxGeometry :args="[0.5, 0.62, GANGWAY_LENGTH]" />
+          <TresMeshLambertMaterial v-bind="material" color="#2B3036" />
         </TresMesh>
       </template>
       <!-- 進む向きの矢印 -->
@@ -55,19 +18,19 @@
         <TresConeGeometry :args="[0.4, 1.2, 16]" />
         <TresMeshBasicMaterial :color="arrowColor" />
       </TresMesh>
-      <TresMesh :position="[wheelX, -0.5, wheelZ(i === 0)]" :rotation="[0, 0, Math.PI / 2]">
+      <TresMesh :position="[WHEEL_X, -0.5, wheelZ(i === 0)]" :rotation="[0, 0, Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
         <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
-      <TresMesh :position="[-wheelX, -0.5, wheelZ(i === 0)]" :rotation="[0, 0, -Math.PI / 2]">
+      <TresMesh :position="[-WHEEL_X, -0.5, wheelZ(i === 0)]" :rotation="[0, 0, -Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
         <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
-      <TresMesh :position="[wheelX, -0.5, -wheelZ(i === cars.length - 1)]" :rotation="[0, 0, Math.PI / 2]">
+      <TresMesh :position="[WHEEL_X, -0.5, -wheelZ(i === cars.length - 1)]" :rotation="[0, 0, Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
         <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
-      <TresMesh :position="[-wheelX, -0.5, -wheelZ(i === cars.length - 1)]" :rotation="[0, 0, -Math.PI / 2]">
+      <TresMesh :position="[-WHEEL_X, -0.5, -wheelZ(i === cars.length - 1)]" :rotation="[0, 0, -Math.PI / 2]">
         <TresCylinderGeometry :args="[0.2, 0.2, 0.1]" />
         <TresMeshLambertMaterial v-bind="material" :color="colors.wheelColor" />
       </TresMesh>
@@ -77,8 +40,9 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import CommuterCar from "./CommuterCar.vue";
 import ShinkansenCar from "./ShinkansenCar.vue";
-import { TRAIN_SCALE } from "../../constants/train";
+import { CAR_BODY_GAP, CAR_BODY_LENGTH, TRAIN_SCALE } from "../../constants/train";
 import type { CarPose } from "../../types/common";
 import type { TrainCustomization } from "../../types/gameObjects";
 
@@ -97,8 +61,12 @@ const {
 }>();
 
 const material = computed(() => ({ transparent: ghost, opacity: ghost ? 0.45 : 1 }));
-// 新幹線は車輪を車体の下に収め、細い鼻の横からはみ出さないようにする
-const wheelX = computed(() => (colors.model === "shinkansen" ? 0.26 : 0.5));
+/** 編成の外側を向く端（中間車は null）。両端に付け、どちらへ走っても先頭車に見えるようにする */
+const carEnd = (i: number) => (i === 0 ? "front" : i === cars.length - 1 ? "back" : null);
+// カーブで開く外側もふさがるよう、すき間の半分より少し長くする
+const GANGWAY_LENGTH = CAR_BODY_GAP / TRAIN_SCALE / 2 + 0.05;
+// 車輪は車体の下に収める
+const WHEEL_X = 0.26;
 // 鼻のある側の車輪は、細くなる手前まで車体の中央へ寄せる
 const wheelZ = (atNose: boolean) => (colors.model === "shinkansen" && atNose ? 0.5 : 0.8);
 </script>

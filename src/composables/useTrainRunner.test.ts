@@ -7,8 +7,17 @@ import { useTrainRunner } from "./useTrainRunner";
 import { useGameStore } from "../stores/game";
 import { chain, repeat, withSetup } from "../testing/helpers";
 import { RAIL_CURVE_SLOPE_RISE, RAIL_DOUBLE_TRACK_SPACING, RAIL_HEIGHT, RAIL_SLOPE_RISE } from "../constants/rail";
-import { CAR_LENGTH_WORLD, CAR_SPACING, HEIGHT_OFFSET, TRAIN_GAP, WHEEL_BASE, trainLength } from "../constants/train";
-import type { Pose, Vec3 } from "../types/common";
+import {
+  CAR_BODY_LENGTH,
+  CAR_BODY_WIDTH,
+  CAR_LENGTH_WORLD,
+  CAR_SPACING,
+  HEIGHT_OFFSET,
+  TRAIN_GAP,
+  WHEEL_BASE,
+  trainLength,
+} from "../constants/train";
+import type { CarPose, Pose, Vec3 } from "../types/common";
 import type { Train } from "../types/train";
 import type { Rail, SwitchRail } from "../types/rail";
 
@@ -325,6 +334,51 @@ describe("編成の形", () => {
       widest = Math.max(widest, distance(a, b), distance(b, c));
     });
     expect(widest).toBeLessThanOrEqual(CAR_SPACING + 1e-6);
+  });
+
+  it.each([
+    ["Uターン・単線複線の分岐", () => usePresets().createDoubleTrackPreset()],
+    ["Y字分岐", () => usePresets().createJunctionStationPreset()],
+    ["曲線スロープ", () => usePresets().loadCurveSlopePreset()],
+    ["S字", () => usePresets().createSCurvePreset()],
+  ])("%sを走っても、隣の車両の車体と当たらない", async (_, create) => {
+    await create();
+    await nextTick();
+    runner.tick(0);
+    const train = store.trains[0];
+    for (const t of store.trains) {
+      t.speed = 4;
+      store.setTrainRunning(t, true);
+    }
+    /** 車両 a から見て、車両 b の車体の角が a の車体の端までどれだけ離れているか（当たっていれば負） */
+    const clearance = (a: CarPose, b: CarPose) => {
+      const corners = [-1, 1].flatMap((u) =>
+        [-1, 1].map((v) => {
+          const yaw = b.rotation[1];
+          const along = (u * CAR_BODY_LENGTH) / 2;
+          const side = (v * CAR_BODY_WIDTH) / 2;
+          const x = b.position[0] + along * Math.sin(yaw) + side * Math.cos(yaw) - a.position[0];
+          const z = b.position[2] + along * Math.cos(yaw) - side * Math.sin(yaw) - a.position[2];
+          return Math.abs(x * Math.sin(a.rotation[1]) + z * Math.cos(a.rotation[1]));
+        }),
+      );
+      return Math.min(...corners) - CAR_BODY_LENGTH / 2;
+    };
+    let nearest = Number.POSITIVE_INFINITY;
+    let travelled = 0;
+    let last = cars(train)[0];
+    run(60, () => {
+      const poses = store.trainPoses[train.id];
+      travelled += distance(last, poses[0].position);
+      last = poses[0].position;
+      // 角が相手の端の面より外にあれば、2つの車体は離れている（どちらか一方から見て離れていればよい）
+      for (let i = 1; i < poses.length; i++) {
+        const [a, b] = [poses[i - 1], poses[i]];
+        nearest = Math.min(nearest, Math.max(clearance(a, b), clearance(b, a)));
+      }
+    });
+    expect(travelled).toBeGreaterThan(30);
+    expect(nearest).toBeGreaterThan(0);
   });
 
   it("車両を増やすと後ろに伸び、先頭は動かない", async () => {

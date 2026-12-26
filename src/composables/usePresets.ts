@@ -15,7 +15,7 @@ import {
 } from "../geometry";
 import { RAIL_DOUBLE_CURVE_RADIUS } from "../constants/rail";
 import { BUILDING_COLORS } from "../constants/scenery";
-import { DEFAULT_CAR_COUNT, TRAIN_COLOR_PRESETS } from "../constants/train";
+import { DEFAULT_CAR_COUNT, nextTrainCustomization } from "../constants/train";
 import type { Rail, Pose } from "../types/rail";
 import type { Vec3 } from "../types/common";
 import type { TreeData, BuildingData, PierData } from "../types/gameObjects";
@@ -217,9 +217,7 @@ export function usePresets() {
 
     // 2編成目（色は1編成目と違うもの）
     if (store.trains.length < 2) {
-      const used = store.trains.map((t) => t.customization.bodyColor);
-      const preset = TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ?? TRAIN_COLOR_PRESETS[1];
-      store.addTrain({ model: "commuter", ...preset.colors }, DEFAULT_CAR_COUNT);
+      store.addTrain(nextTrainCustomization(store.trains.map((t) => t.customization)), DEFAULT_CAR_COUNT);
     }
   };
 
