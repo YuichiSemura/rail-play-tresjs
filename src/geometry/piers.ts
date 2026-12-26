@@ -45,31 +45,24 @@ export const generatePierCandidates = (rails: Rail[]): PierCandidate[] => {
   const findAt = (point: Vec3) =>
     candidates.find((c) => Math.hypot(c.position[0] - point[0], c.position[2] - point[2]) < SNAP_THRESHOLD);
 
+  // 同じ位置に複数の候補がある場合は1つにまとめ、より高い線路の高さを採用
+  const addCandidate = (point: Vec3, rotation: number) => {
+    if (point[1] < MIN_PIER_HEIGHT) return;
+    const existing = findAt(point);
+    if (!existing) {
+      candidates.push({ position: [point[0], 0, point[2]], railHeight: point[1], rotation });
+    } else if (existing.railHeight < point[1]) {
+      existing.railHeight = point[1];
+      existing.rotation = rotation;
+    }
+  };
+
   for (const rail of rails) {
     for (const side of ["start", "end"] as const) {
-      const point = rail.connections[side];
-      if (point[1] < MIN_PIER_HEIGHT) continue;
-      const rotation = getRailRotationAtConnection(rail, side);
-      // 同じ位置に複数の候補がある場合は1つにまとめ、より高い線路の高さを採用
-      const existing = findAt(point);
-      if (!existing) {
-        candidates.push({ position: [point[0], 0, point[2]], railHeight: point[1], rotation });
-      } else if (existing.railHeight < point[1]) {
-        existing.railHeight = point[1];
-        existing.rotation = rotation;
-      }
+      addCandidate(rail.connections[side], getRailRotationAtConnection(rail, side));
     }
-
-    // 分岐レールの分岐先の候補（分岐レールは平坦なので、高さは他の端と同じ）
-    if (rail.type === "switch" && rail.connections.branch[1] >= MIN_PIER_HEIGHT) {
-      const branch = rail.connections.branch;
-      if (!findAt(branch)) {
-        candidates.push({
-          position: [branch[0], 0, branch[2]],
-          railHeight: branch[1],
-          rotation: railPorts(rail)[2].heading + Math.PI / 2,
-        });
-      }
+    if (rail.type === "switch") {
+      addCandidate(rail.connections.branch, railPorts(rail)[2].heading + Math.PI / 2);
     }
   }
 

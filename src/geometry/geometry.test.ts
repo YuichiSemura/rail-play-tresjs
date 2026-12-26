@@ -263,6 +263,21 @@ describe("橋脚の候補", () => {
     }
   });
 
+  it("分岐の branch 側の端が低い線路の端と重なっても、高い方の高さと向きを使う", () => {
+    const high = g.makeSwitch({ point: [0, 2.8, 0], theta: 0 }, "left") as SwitchRail;
+    const [x, , z] = high.connections.branch;
+    const low = g.makeStraight({ point: [x, 1.4, z], theta: 0 });
+    for (const rails of [
+      [low, high],
+      [high, low],
+    ]) {
+      const at = g.generatePierCandidates(rails).filter((c) => Math.hypot(c.position[0] - x, c.position[2] - z) < 1e-6);
+      expect(at).toHaveLength(1);
+      expect(at[0].railHeight).toBe(2.8);
+      expect(at[0].rotation).toBeCloseTo((Math.PI * 3) / 4);
+    }
+  });
+
   it("橋脚は、カーブと分岐のそれぞれの端で線路に垂直になる", () => {
     const pose: Pose = { point: [0, 1.4, 0], theta: 0 };
     const rotations = (rail: Rail) => g.generatePierCandidates([rail]).map((c) => c.rotation / (Math.PI / 4));
