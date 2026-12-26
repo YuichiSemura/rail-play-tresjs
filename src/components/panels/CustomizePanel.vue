@@ -5,12 +5,13 @@
     <section class="panel-section">
       <h4 class="panel-heading">車両のかたち</h4>
       <v-btn-toggle
-        v-model="customization.model"
+        :model-value="customization.model"
         mandatory
         divided
         variant="outlined"
         color="primary"
         class="model-toggle"
+        @update:model-value="changeModel"
       >
         <v-btn v-for="m in MODELS" :key="m.value" :value="m.value" class="flex-grow-1">
           <v-icon>{{ m.icon }}</v-icon>{{ m.label }}
@@ -20,13 +21,10 @@
 
     <section class="panel-section">
       <h4 class="panel-heading">色</h4>
-      <div v-for="field in COLOR_FIELDS" :key="field.key" class="color-row">
-        <label :for="`color-${field.key}`">{{ field.label[customization.model] }}</label>
+      <div v-for="field in COLOR_FIELDS[customization.model]" :key="field.key" class="color-row">
+        <label :for="`color-${field.key}`">{{ field.label }}</label>
         <input :id="`color-${field.key}`" v-model="customization[field.key]" type="color" class="color-picker">
-        <v-text-field
-          v-model="customization[field.key]"
-          :aria-label="`${field.label[customization.model]}の色コード`"
-        />
+        <v-text-field v-model="customization[field.key]" :aria-label="`${field.label}の色コード`" />
       </div>
     </section>
 
@@ -34,7 +32,7 @@
       <h4 class="panel-heading">プリセット</h4>
       <div class="panel-grid">
         <v-btn
-          v-for="preset in TRAIN_COLOR_PRESETS"
+          v-for="preset in COLOR_PRESETS[customization.model]"
           :key="preset.key"
           :color="preset.button"
           @click="applyPreset(preset)"
@@ -51,7 +49,7 @@
 import { computed } from "vue";
 import TrainSelector from "./TrainSelector.vue";
 import { useGameStore } from "../../stores/game";
-import { TRAIN_COLOR_PRESETS } from "../../constants/train";
+import { SHINKANSEN_COLOR_PRESETS, TRAIN_COLOR_PRESETS } from "../../constants/train";
 import type { TrainCustomization, TrainModel } from "../../types/gameObjects";
 
 const store = useGameStore();
@@ -64,15 +62,34 @@ const MODELS: { value: TrainModel; label: string; icon: string }[] = [
 ];
 
 // 同じ色でも、車両のかたちによって塗る場所が違う
-const COLOR_FIELDS: { key: Exclude<keyof TrainCustomization, "model">; label: Record<TrainModel, string> }[] = [
-  { key: "bodyColor", label: { commuter: "車体", shinkansen: "車体" } },
-  { key: "roofColor", label: { commuter: "屋根", shinkansen: "帯・運転席の窓" } },
-  { key: "windowColor", label: { commuter: "窓", shinkansen: "窓" } },
-  { key: "frontWindowColor", label: { commuter: "運転席の窓", shinkansen: "ライト" } },
-  { key: "wheelColor", label: { commuter: "車輪", shinkansen: "車輪" } },
-];
+const COLOR_FIELDS: Record<TrainModel, { key: Exclude<keyof TrainCustomization, "model">; label: string }[]> = {
+  commuter: [
+    { key: "bodyColor", label: "車体" },
+    { key: "roofColor", label: "屋根" },
+    { key: "windowColor", label: "窓" },
+    { key: "frontWindowColor", label: "運転席の窓" },
+    { key: "wheelColor", label: "車輪" },
+  ],
+  shinkansen: [
+    { key: "roofColor", label: "上部・鼻" },
+    { key: "stripeColor", label: "帯" },
+    { key: "bodyColor", label: "下部" },
+    { key: "windowColor", label: "窓" },
+    { key: "frontWindowColor", label: "ライト" },
+    { key: "wheelColor", label: "車輪" },
+  ],
+};
 
-const applyPreset = (preset: (typeof TRAIN_COLOR_PRESETS)[number]) => {
+const COLOR_PRESETS = { commuter: TRAIN_COLOR_PRESETS, shinkansen: SHINKANSEN_COLOR_PRESETS };
+
+type ColorPreset = (typeof COLOR_PRESETS)[TrainModel][number];
+
+// 塗り分けが違うので、かたちを変えたら、そのかたちの最初の配色にする
+const changeModel = (model: TrainModel) => {
+  store.selectedTrain.customization = { model, ...COLOR_PRESETS[model][0].colors };
+};
+
+const applyPreset = (preset: ColorPreset) => {
   store.selectedTrain.customization = { model: customization.value.model, ...preset.colors };
   store.showNotification(`${preset.label}プリセットを適用しました`, "success");
 };

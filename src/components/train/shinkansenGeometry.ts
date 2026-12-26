@@ -51,27 +51,43 @@ const sectionPoint = (sec: Section, theta: number, offset = 0): Vec3 => {
   ];
 };
 
-/**
- * 断面を z の順に並べてつないだ面。closed なら1周の筒、そうでなければ theta0〜theta1 の帯。
- * caps の端は平らな板でふさぐ（筒のときだけ）
- */
+/** 断面の下端を 0、上端を 1 とした高さ f にあたる、右側（+x）の角度 */
+const thetaAt = (f: number) => (sec: Section) => {
+  const v = 2 * f - 1;
+  return Math.asin(Math.sign(v) * Math.abs(v) ** (sec.n / 2));
+};
+
+/** 断面を z の順に並べてつないだ、角度 from〜to の帯。caps の端は平らな板でふさぐ */
 const loft = (
   sections: Section[],
-  { theta0 = 0, theta1 = Math.PI * 2, closed = true, offset = 0, caps = [] as ("back" | "front")[] } = {},
+  {
+    from,
+    to,
+    cols = RING / 2 + 1,
+    offset = 0,
+    caps = [],
+  }: {
+    from: (sec: Section) => number;
+    to: (sec: Section) => number;
+    cols?: number;
+    offset?: number;
+    caps?: ("back" | "front")[];
+  },
 ) => {
-  const cols = closed ? RING : RING / 4 + 1;
   const positions: number[] = [];
   const indices: number[] = [];
-  for (const sec of sections) {
+  const pushRow = (sec: Section) => {
+    const theta0 = from(sec);
+    const theta1 = to(sec);
     for (let j = 0; j < cols; j++) {
-      positions.push(...sectionPoint(sec, theta0 + ((theta1 - theta0) * j) / (closed ? cols : cols - 1), offset));
+      positions.push(...sectionPoint(sec, theta0 + ((theta1 - theta0) * j) / (cols - 1), offset));
     }
-  }
-  const quads = closed ? cols : cols - 1;
+  };
+  for (const sec of sections) pushRow(sec);
   for (let i = 0; i < sections.length - 1; i++) {
-    for (let j = 0; j < quads; j++) {
+    for (let j = 0; j < cols - 1; j++) {
       const a = i * cols + j;
-      const b = i * cols + ((j + 1) % cols);
+      const b = a + 1;
       const c = a + cols;
       const d = b + cols;
       // 外向きが表になる順
@@ -81,11 +97,12 @@ const loft = (
   for (const cap of caps) {
     const sec = cap === "back" ? sections[0] : sections[sections.length - 1];
     const center = positions.length / 3;
-    positions.push(0, sec.cy, sec.z);
-    for (let j = 0; j < cols; j++) positions.push(...sectionPoint(sec, (Math.PI * 2 * j) / cols));
-    for (let j = 0; j < cols; j++) {
+    // 扇の中心は、帯の両端を結んだ線の中点
+    positions.push(0, sectionPoint(sec, from(sec))[1], sec.z);
+    pushRow(sec);
+    for (let j = 0; j < cols - 1; j++) {
       const p = center + 1 + j;
-      const q = center + 1 + ((j + 1) % cols);
+      const q = p + 1;
       if (cap === "back") indices.push(center, q, p);
       else indices.push(center, p, q);
     }
@@ -100,17 +117,41 @@ const loft = (
 const noseSections = (t0: number, t1: number, steps: number) =>
   Array.from({ length: steps + 1 }, (_, i) => noseSection(t0 + ((t1 - t0) * i) / steps));
 
+// 塗り分けの境目の高さ（窓の下）。断面に対する割合なので、鼻では先端へ向かって下りていく
+const LINE = 0.425;
+const STRIPE_HALF = 0.065;
+
+/** 塗り分けた車体: 上部（屋根〜窓まわり・鼻の上面）、下部、境目の帯 */
+const livery = (sections: Section[], caps: ("back" | "front")[]) => {
+  const line = thetaAt(LINE);
+  const stripeLow = thetaAt(LINE - STRIPE_HALF);
+  const stripeHigh = thetaAt(LINE + STRIPE_HALF);
+  const stripe = { cols: 3, offset: 0.012 };
+  return {
+    upper: loft(sections, { from: line, to: (sec) => Math.PI - line(sec), caps }),
+    lower: loft(sections, { from: (sec) => Math.PI - line(sec), to: (sec) => Math.PI * 2 + line(sec), caps }),
+    stripes: [
+      loft(sections, { ...stripe, from: stripeLow, to: stripeHigh }),
+      loft(sections, {
+        ...stripe,
+        from: (sec) => Math.PI - stripeHigh(sec),
+        to: (sec) => Math.PI - stripeLow(sec),
+      }),
+    ],
+  };
+};
+
 /** 中間車の車体 */
-export const MIDDLE_BODY = loft([bodySection(CAR_BACK), bodySection(-CAR_BACK)], { caps: ["back", "front"] });
+export const MIDDLE_BODY = livery([bodySection(CAR_BACK), bodySection(-CAR_BACK)], ["back", "front"]);
 
 /** 先頭車の車体（+z に鼻） */
-export const END_BODY = loft([bodySection(CAR_BACK), ...noseSections(0, 1, NOSE_STEPS)], { caps: ["back"] });
+export const END_BODY = livery([bodySection(CAR_BACK), ...noseSections(0, 1, NOSE_STEPS)], ["back"]);
 
 /** 運転台の窓（鼻の上の面に少し浮かせて貼る） */
 export const WINDSHIELD = loft(noseSections(0.06, 0.34, 8), {
-  theta0: Math.PI * 0.28,
-  theta1: Math.PI * 0.72,
-  closed: false,
+  from: () => Math.PI * 0.28,
+  to: () => Math.PI * 0.72,
+  cols: 9,
   offset: 0.008,
 });
 

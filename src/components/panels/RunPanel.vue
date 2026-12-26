@@ -38,7 +38,7 @@
         @click="store.selectedTrainId = train.id"
       >
         <div class="d-flex align-center ga-2">
-          <span class="train-color" :style="{ background: train.customization.bodyColor }" />
+          <span class="train-color" :style="{ background: trainSwatch(train.customization) }" />
           <span class="panel-heading text-no-wrap">列車{{ train.number }}</span>
           <span class="panel-note flex-grow-1" aria-live="polite">
             {{ STATUS_TEXT[train.status] }}
@@ -154,7 +154,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useGameStore } from "../../stores/game";
-import { MAX_CAR_COUNT, MAX_TRAINS, MIN_CAR_COUNT } from "../../constants/train";
+import { MAX_CAR_COUNT, MAX_TRAINS, MIN_CAR_COUNT, trainSwatch } from "../../constants/train";
 import type { Train, TrainStatus } from "../../types/train";
 
 const emit = defineEmits<{ flipPlacement: [] }>();
