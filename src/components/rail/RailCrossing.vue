@@ -286,7 +286,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { CROSSING_POLE_OFFSET, RAIL_STRAIGHT_HALF_LENGTH } from "../../constants/rail";
-import type { TracksideLayout } from "../../composables/useRailsGeometry";
+import type { TracksideLayout } from "../../geometry";
 
 const props = withDefaults(
   defineProps<{

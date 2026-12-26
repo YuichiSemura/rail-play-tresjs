@@ -32,9 +32,19 @@
 - `RailPlayScene.vue` — 3D scene rendering (0 props, emits events)
 - `BuildPanel.vue` / `RunPanel.vue` / `CustomizePanel.vue` / `HelpDialog.vue` — all 0 props
 
+### Geometry (`src/geometry/`)
+
+Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lists what other folders may use). Modules import one another in one direction only (top to bottom):
+
+- `curveShapes.ts` — S-curve / U-turn shapes (arcs)
+- `makeRail.ts` — `makeStraight` … `makeUTurn`, `transformRail`
+- `railPath.ts` — `segmentLength`, `pathPose`, `railPose`, `switchPath`, `poseFromRailEnd`, `isFullStraight`
+- `trackGraph.ts` — `railPorts`, `analyzeTrack` (connections and joint play)
+- `makeSwitch.ts` — `makeSwitch` (separate because it needs `railPorts`)
+- `trackside.ts` — `tracksideLayout`, `crossingGroup`; `placement.ts` — `canPlaceRail`, `canPlaceSlope`; `piers.ts` — pier candidates
+
 ### Composables
 
-- `useRailsGeometry()` — pure geometry/placement utilities
 - `createRail(state, tool, x, z)` (`createRail.ts`) — plain function that decides the next rail from the cursor and the state (pass the store as is); returns `{ error }` if it can't be placed. Used by both placement and preview
 - `useGhostPreview()` — ghost preview
 - `useTrackRoute()` — a train's `Route` on the track graph (`store.trackGraph`): move, reverse, place at a point, car poses, occupied rails. No speed or timing
@@ -82,7 +92,7 @@
   - New rails are created with `start` at the chosen port (the port nearest the cursor), heading outward — except a merging switch (`store.switchFacing === "merge"`), which puts its `end` / `branch` there
 - Rails can only be deleted if the rest stays in one piece (`store.canRemoveRail`)
 - Completion (`isLoopComplete`) = every port is connected (no dead ends in any switch setting); it auto-locks rails and switches to run mode
-  - `analyzeTrack` in `useRailsGeometry`: open ports that are near each other (< 0.5) with matching height and heading are joined by joint play (≤ ±3° per joint); the correction is solved over a DFS spanning tree, with one closure constraint per non-tree joint (handles multiple loops)
+  - `analyzeTrack` in `geometry/trackGraph.ts`: open ports that are near each other (< 0.5) with matching height and heading are joined by joint play (≤ ±3° per joint); the correction is solved over a DFS spanning tree, with one closure constraint per non-tree joint (handles multiple loops)
   - `store.rails` = saved data (uncorrected); `store.correctedRails` = what rendering / piers use (same order as `rails`); `store.trackGraph` = ports of corrected rails + `partner` (incl. joint-play joints), used by the train
 - Switches (`type: "switch"`, `variant: "y" | "left" | "right" | "double-left" | "double-right"`): `start` = trunk; `end` = straight (left curve for Y); `branch` = curve (an S-curve for `double-*`). `switchPath(rail, "end" | "branch")` returns the path as a plain straight / curve / S-curve rail (rendering and train use it)
   - Switch setting lives in `store.switchStates` (not saved, not in history); click a switch in run mode to toggle. Entering from `end` / `branch` always merges (spring point)
@@ -92,11 +102,11 @@
   - 単線・複線 switch (`double-left/right`): one straight long; `branch` ends beside `end`, offset by the spacing, same heading. Its S-curve is two opposite arcs (r ≈ 1.94, ≈ 31° each)
   - 複線外側曲線: a curve with `radius: RAIL_DOUBLE_CURVE_RADIUS` (≈ 2.556); `radius` is omitted for normal curves. The inner track uses a normal curve. Use `curveRadius(rail)` instead of `RAIL_CURVE_RADIUS` for curves
 - Uターンレール (`type: "u-turn"`, Plarail R-10): one flat piece with 2 ports, `RAIL_DOUBLE_TRACK_SPACING` apart and facing the same way; `direction` = side of `end` seen from `start`
-  - Teardrop of three tangent arcs, derived in `useRailsGeometry` from the measured outer size of the real part (422 × 306 mm, `RAIL_U_TURN_LENGTH` / `RAIL_U_TURN_WIDTH`): loop r ≈ 1.22, flares r ≈ 2.56 × 41°, path length ≈ 9.26
+  - Teardrop of three tangent arcs, derived in `geometry/curveShapes.ts` from the measured outer size of the real part (422 × 306 mm, `RAIL_U_TURN_LENGTH` / `RAIL_U_TURN_WIDTH`): loop r ≈ 1.22, flares r ≈ 2.56 × 41°, path length ≈ 9.26
   - Rendering and train share `pathPose(rail, t)` with the S-curve; `canPlaceRail` also samples the bulge
 - Once locked, must clear all to place new rails
 - Stations / crossings are not placed as new rails: the tools convert a full-length straight in place (`store.convertRail`, only `type` changes; same tool again turns it back into a straight). Works after lock too. Targets: `store.convertibleRailIds` (highlighted), `store.hoveredRailId` / `store.ghostConversion` (preview). A floor click picks the nearest ground-level target within 0.6; elevated rails must be hit directly
-- Double-track stations / crossings: no dedicated parts and nothing saved. `tracksideLayout` (`useRailsGeometry`) derives each side's shape from the tracks beside the rail; `store.tracksideLayouts` holds it per rail id
+- Double-track stations / crossings: no dedicated parts and nothing saved. `tracksideLayout` (`geometry/trackside.ts`) derives each side's shape from the tracks beside the rail; `store.tracksideLayouts` holds it per rail id
   - Station: no platform on a side where a track passes through the platform's place (any shape: offset, curve, switch). Tracks on both sides (middle of 3+) → only a sign between the tracks. Clicking converts one rail
   - Crossing: a side facing another crossing at double-track spacing draws nothing (so 2+ tracks look like one crossing); a side facing any other track moves its pole / gate outside that track (and its platform). Clicking converts every exactly aligned track together (`crossingGroup`; stations are left alone)
 - Straight insertion (`store.straightPlacement === "insert"`): `store.planStraightInsertion` cuts the joint nearest the cursor, puts a straight (`store.straightLength`) there and translates the side with fewer rails (plus piers under its ports). Refused if the joint is on a loop (cutting doesn't split the track)

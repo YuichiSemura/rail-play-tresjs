@@ -1,11 +1,10 @@
 import { computed } from "vue";
 import { useGameStore } from "../stores/game";
-import { useRailsGeometry } from "./useRailsGeometry";
+import { segmentLength, switchPath, curveRadius, pathPose, type PortSide, type RouteStep } from "../geometry";
 import { CAR_SPACING, HEIGHT_OFFSET, TRAIN_OVERHANG, WHEEL_BASE, trainLength } from "../constants/train";
 import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_CURVE_RADIUS, RAIL_HEIGHT } from "../constants/rail";
 import type { CarPose } from "../types/common";
 import type { Rail } from "../types/rail";
-import type { PortSide, RouteStep } from "./useRailsGeometry";
 
 /** 走行中の区間。entry / exit は store.trackGraph のポートの添字 */
 export type RunStep = RouteStep & {
@@ -43,7 +42,6 @@ export type TrackSample = { entry: number; exit: number; dist: number; pose: Car
  */
 export function useTrackRoute() {
   const store = useGameStore();
-  const { segmentLength, switchPath, curveRadius, pathPose } = useRailsGeometry();
 
   // 車輪の下端から車体の中心までの高さ（平らな所では、レールの上面から HEIGHT_OFFSET - RAIL_HEIGHT 上が中心）
   const WHEEL_TO_CENTER = HEIGHT_OFFSET - RAIL_HEIGHT;

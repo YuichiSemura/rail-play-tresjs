@@ -1,5 +1,5 @@
 import { useGameStore } from "../stores/game";
-import { useRailsGeometry } from "./useRailsGeometry";
+import { generatePierCandidates } from "../geometry";
 import { createRail } from "./createRail";
 import { isRailTool } from "../types/gameObjects";
 
@@ -9,7 +9,6 @@ import { isRailTool } from "../types/gameObjects";
  */
 export function useGhostPreview() {
   const store = useGameStore();
-  const { generatePierCandidates } = useRailsGeometry();
 
   // Helper functions
   const snapToGridSize = (position: number, size: number): number => {

@@ -13,7 +13,18 @@ import {
   TRAIN_COLOR_PRESETS,
 } from "../constants/train";
 import { uid } from "../utils/id";
-import { useRailsGeometry, type TracksideLayout } from "../composables/useRailsGeometry";
+import {
+  analyzeTrack,
+  makeStraight,
+  transformRail,
+  railPorts,
+  canPlaceRail,
+  isFullStraight,
+  crossingGroup,
+  tracksideLayout,
+  segmentLength,
+  type TracksideLayout,
+} from "../geometry";
 import { RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
 export type CameraMode = "orbit" | "front" | "follow";
@@ -38,18 +49,6 @@ const makeInitialCarPoses = (cars: number): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
-  const {
-    analyzeTrack,
-    makeStraight,
-    transformRail,
-    railPorts,
-    canPlaceRail,
-    isFullStraight,
-    crossingGroup,
-    tracksideLayout,
-    segmentLength,
-  } = useRailsGeometry();
-
   // ============================
   // ゲームオブジェクト
   // ============================

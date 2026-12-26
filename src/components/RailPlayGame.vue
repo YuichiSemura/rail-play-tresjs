@@ -93,7 +93,7 @@
 import { watch, onUnmounted, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useGameStore } from "../stores/game";
-import { useRailsGeometry } from "../composables/useRailsGeometry";
+import { isFullStraight, canPlaceRail, generatePierCandidates, findNearestPierCandidate } from "../geometry";
 import { createRail } from "../composables/createRail";
 import { useGhostPreview } from "../composables/useGhostPreview";
 import { useTrainRunner } from "../composables/useTrainRunner";
@@ -145,9 +145,6 @@ const CLICK_DEBOUNCE_MS = 100;
 
 // カメラ制御（composable）
 const { handleTrainPose, updateFrontLook } = useCameraController();
-
-// 幾何ロジック（切り出し）
-const { isFullStraight, canPlaceRail, generatePierCandidates, findNearestPierCandidate } = useRailsGeometry();
 
 // 任意のグリッドサイズでスナップ（木/ビル用に 1u を使用）
 const snapToGridSize = (position: number, size: number): number => {

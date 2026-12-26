@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { useRailsGeometry } from "./useRailsGeometry";
+import * as g from ".";
 import { chain, repeat } from "../testing/helpers";
 import {
   MAX_RAIL_HEIGHT,
@@ -12,7 +12,6 @@ import {
 import type { Pose, Vec3 } from "../types/common";
 import type { CrossingRail, Rail, StationRail, SwitchRail } from "../types/rail";
 
-const g = useRailsGeometry();
 const ORIGIN: Pose = { point: [0, 0, 0], theta: 0 };
 
 const straight = (pose: Pose) => g.makeStraight(pose);

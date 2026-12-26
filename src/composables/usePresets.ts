@@ -1,5 +1,18 @@
 import { useGameStore } from "../stores/game";
-import { useRailsGeometry, type RailPort } from "./useRailsGeometry";
+import {
+  makeStraight,
+  makeSlope,
+  makeLeftCurve,
+  makeRightCurve,
+  makeStation,
+  makeCrossing,
+  makeSwitch,
+  makeUTurn,
+  railPorts,
+  poseFromRailEnd,
+  generatePierCandidates,
+  type RailPort,
+} from "../geometry";
 import { RAIL_DOUBLE_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 import { DEFAULT_CAR_COUNT, TRAIN_COLOR_PRESETS } from "../constants/train";
 import type { Rail, Pose } from "../types/rail";
@@ -11,19 +24,6 @@ import type { TreeData, BuildingData, PierData } from "../types/gameObjects";
  */
 export function usePresets() {
   const store = useGameStore();
-  const {
-    makeStraight,
-    makeSlope,
-    makeLeftCurve,
-    makeRightCurve,
-    makeStation,
-    makeCrossing,
-    makeSwitch,
-    makeUTurn,
-    railPorts,
-    poseFromRailEnd,
-    generatePierCandidates,
-  } = useRailsGeometry();
 
   // オーバル（1直線 + 左半円 + 1直線 + 左半円 = 計10本）
   const createOvalPreset = (straightLength?: number) => {
