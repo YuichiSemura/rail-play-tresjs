@@ -43,6 +43,7 @@ Plain functions, no Vue and no store. Import from `src/geometry` (`index.ts` lis
 - `trackGraph.ts` — `railPorts`, `analyzeTrack` (connections and joint play)
 - `makeSwitch.ts` — `makeSwitch` (separate because it needs `railPorts`)
 - `trackside.ts` — `tracksideLayout`, `crossingGroup`; `placement.ts` — `canPlaceRail`, `canPlaceSlope`; `piers.ts` — pier candidates
+- `trackEdit.ts` — changes to existing track, as functions from rails to a result: removable check, straight insertion, station / crossing conversion. The store only calls them with its state
 
 ### Composables
 

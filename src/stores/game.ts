@@ -1,7 +1,7 @@
 import { ref, computed, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import type { Rail } from "../types/rail";
-import type { CarPose, GameMode, Vec3 } from "../types/common";
+import type { CarPose, GameMode } from "../types/common";
 import type { TreeData, BuildingData, PierData, ToolType, HistoryState } from "../types/gameObjects";
 import type { GhostTrain, Train, TrainPlacement } from "../types/train";
 import {
@@ -15,15 +15,14 @@ import {
 import { uid } from "../utils/id";
 import {
   analyzeTrack,
-  makeStraight,
-  transformRail,
-  railPorts,
-  canPlaceRail,
+  conversionIds,
   isFullStraight,
-  crossingGroup,
-  tracksideLayout,
+  layoutTrackside,
+  nearestGroundRail,
+  planInsertion,
   segmentLength,
-  type TracksideLayout,
+  staysConnectedWithout,
+  withType,
 } from "../geometry";
 import { RAIL_CURVE_RADIUS, RAIL_STRAIGHT_FULL_LENGTH } from "../constants/rail";
 
@@ -399,91 +398,15 @@ export const useGameStore = defineStore("game", () => {
   const canRunTrain = computed(() => trackAnalysis.value.complete);
 
   /** レールを取り除いても、残りが1つにつながったままか（線路が2つに分かれないようにする） */
-  const canRemoveRail = (id: string): boolean => {
-    const { ports, partner } = trackGraph.value;
-    const neighbors = new Map<string, string[]>();
-    ports.forEach((port, i) => {
-      const list = neighbors.get(port.rail.id) ?? [];
-      if (partner[i] !== -1) list.push(ports[partner[i]].rail.id);
-      neighbors.set(port.rail.id, list);
-    });
-    neighbors.delete(id);
-    const first = neighbors.keys().next();
-    if (first.done) return true;
-    const seen = new Set([first.value]);
-    const queue = [first.value];
-    while (queue.length > 0) {
-      for (const next of neighbors.get(queue.pop() as string) ?? []) {
-        if (next === id || seen.has(next)) continue;
-        seen.add(next);
-        queue.push(next);
-      }
-    }
-    return seen.size === neighbors.size;
-  };
+  const canRemoveRail = (id: string): boolean => staysConnectedWithout(trackGraph.value, id);
 
-  /**
-   * カーソルに最も近いつなぎ目に直線レールを挿入したときの線路（保存データは変えない）
-   * つなぎ目で線路を2つに切り、レールの少ない側を、挿入するレールの長さだけ平行移動する
-   * つなぎ目が輪の一部（切っても線路が分かれない）のときは挿入できない
-   */
-  const planStraightInsertion = (
-    x: number,
-    z: number,
-  ): { inserted: Rail; moved: Rail[]; piers: PierData[] } | { error: string } => {
-    const { ports, partner } = trackGraph.value;
-    let joint = -1;
-    let minDistance = Number.POSITIVE_INFINITY;
-    ports.forEach((port, i) => {
-      if (partner[i] < i) return; // 未接続と、ペアの2つ目は除く
-      const distance = Math.hypot(port.point[0] - x, port.point[2] - z);
-      if (distance < minDistance) {
-        minDistance = distance;
-        joint = i;
-      }
-    });
-    if (joint === -1) return { error: "レールを挿入できるつなぎ目がありません" };
-
-    // つなぎ目を切ったときに、片側から届くレール
-    const cut = [joint, partner[joint]];
-    const neighbors = new Map<string, string[]>();
-    ports.forEach((port, i) => {
-      const list = neighbors.get(port.rail.id) ?? [];
-      if (partner[i] !== -1 && !cut.includes(i)) list.push(ports[partner[i]].rail.id);
-      neighbors.set(port.rail.id, list);
-    });
-    const far = new Set([ports[cut[1]].rail.id]);
-    const queue = [ports[cut[1]].rail.id];
-    while (queue.length > 0) {
-      for (const next of neighbors.get(queue.pop() as string) ?? []) {
-        if (far.has(next)) continue;
-        far.add(next);
-        queue.push(next);
-      }
-    }
-    if (far.has(ports[cut[0]].rail.id)) return { error: "輪になっている部分には挿入できません" };
-
-    // レールの少ない側を動かす。動かさない側の端から、挿入するレールを延ばす
-    const moveFar = far.size * 2 <= neighbors.size;
-    const fixed = ports[moveFar ? cut[0] : cut[1]];
-    const movedSource = rails.value.filter((r) => far.has(r.id) === moveFar);
-    const inserted = makeStraight({ point: fixed.point, theta: fixed.heading }, straightLength.value);
-    const to = inserted.connections.end;
-    const moved = movedSource.map((r) => transformRail(r, fixed.point, to, 0));
-    if (![inserted, ...moved].every(canPlaceRail)) return { error: "線路がエリア外に出るため挿入できません" };
-
-    // 動く側のレールの端の真下にある橋脚も一緒に動かす（切ったつなぎ目の橋脚は残す）
-    const near = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.1;
-    const movedPoints = movedSource.flatMap(railPorts).map((p) => p.point);
-    const dx = to[0] - fixed.point[0];
-    const dz = to[2] - fixed.point[2];
-    const movedPiers = piers.value.map((pier) =>
-      !near(pier.position, fixed.point) && movedPoints.some((q) => near(pier.position, q))
-        ? { ...pier, position: [pier.position[0] + dx, pier.position[1], pier.position[2] + dz] as Vec3 }
-        : pier,
+  /** カーソルに最も近いつなぎ目に直線レールを挿入したときの線路（保存データは変えない） */
+  const planStraightInsertion = (x: number, z: number) =>
+    planInsertion(
+      { rails: rails.value, graph: trackGraph.value, piers: piers.value, length: straightLength.value },
+      x,
+      z,
     );
-    return { inserted, moved, piers: movedPiers };
-  };
 
   /** 駅・踏切ツールの選択中に、変えられるレール（それ以外のときは空） */
   const convertibleRails = computed(() =>
@@ -494,44 +417,11 @@ export const useGameStore = defineStore("game", () => {
   const convertibleRailIds = computed(() => new Set(convertibleRails.value.map((r) => r.id)));
 
   /** 床の上の点に最も近い、変えられるレール。細いレールを外しても選べるよう、近く（CONVERT_REACH 以内）なら選ぶ */
-  const nearestConvertibleRail = (x: number, z: number): Rail | null => {
-    let nearest: Rail | null = null;
-    let minDistance = CONVERT_REACH;
-    for (const rail of convertibleRails.value) {
-      const { start, end } = rail.connections;
-      if (start[1] > 1e-3) continue; // 高架は床の上の点と見た目の位置がずれるので、レールを直接指したときだけ選ぶ
-      const dx = end[0] - start[0];
-      const dz = end[2] - start[2];
-      const t = Math.max(0, Math.min(1, ((x - start[0]) * dx + (z - start[2]) * dz) / (dx * dx + dz * dz)));
-      const distance = Math.hypot(start[0] + dx * t - x, start[2] + dz * t - z);
-      if (distance < minDistance) {
-        minDistance = distance;
-        nearest = rail;
-      }
-    }
-    return nearest;
-  };
+  const nearestConvertibleRail = (x: number, z: number): Rail | null =>
+    nearestGroundRail(convertibleRails.value, x, z, CONVERT_REACH);
 
   /** 駅・踏切の両側の形（レール id ごと）。保存せず、隣の線路の位置から求める */
-  const layoutTrackside = (list: Rail[]) => {
-    const layouts = new Map<string, TracksideLayout>();
-    for (const rail of list) {
-      if (rail.type === "station" || rail.type === "crossing") layouts.set(rail.id, tracksideLayout(rail, list));
-    }
-    return layouts;
-  };
   const tracksideLayouts = computed(() => layoutTrackside(correctedRails.value));
-
-  /** id のレールを変えるとき、一緒に変わるレール。駅は1本ずつ、踏切は複線の隣も一緒 */
-  const conversionIds = (id: string, type: "station" | "crossing"): Set<string> => {
-    const rail = correctedRails.value.find((r) => r.id === id);
-    if (!rail || !isFullStraight(rail)) return new Set();
-    return new Set(type === "crossing" ? crossingGroup(rail, correctedRails.value).map((r) => r.id) : [id]);
-  };
-
-  /** ids のレールの種類を変えたレール列。形とつながりは変わらない */
-  const withType = (list: Rail[], ids: Set<string>, type: "straight" | "station" | "crossing") =>
-    list.map((r) => (ids.has(r.id) && isFullStraight(r) ? { ...r, type } : r));
 
   /** 駅・踏切ツールの選択中に、クリックすると変わるレール（カーソルが指しているレールと、一緒に変わるレール） */
   const hoveredConversionIds = computed(() => {
@@ -540,7 +430,7 @@ export const useGameStore = defineStore("game", () => {
     if (id === null || !convertibleRailIds.value.has(id) || (type !== "station" && type !== "crossing")) {
       return new Set<string>();
     }
-    return conversionIds(id, type);
+    return conversionIds(correctedRails.value, id, type);
   });
 
   /** 駅・踏切に変えたときのプレビュー（すでに同じ種類なら、直線に戻るので出さない） */
@@ -561,7 +451,7 @@ export const useGameStore = defineStore("game", () => {
   /** 直線レールを駅・踏切に変える（同じ種類なら直線に戻す） */
   const convertRail = (id: string, type: "station" | "crossing") => {
     const revert = rails.value.find((r) => r.id === id)?.type === type;
-    rails.value = withType(rails.value, conversionIds(id, type), revert ? "straight" : type);
+    rails.value = withType(rails.value, conversionIds(correctedRails.value, id, type), revert ? "straight" : type);
   };
 
   /** 分岐レールの進む側を切り替える */
