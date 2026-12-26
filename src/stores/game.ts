@@ -26,6 +26,9 @@ const ORBIT_INITIAL_ROTATION: [number, number, number] = [0, 0, 0];
 
 const MAX_HISTORY_SIZE = 50;
 
+// 駅・踏切に変えるレールを、床の上の点から選べる距離
+const CONVERT_REACH = 0.6;
+
 const makeInitialCarPoses = (): CarPose[] =>
   Array.from({ length: CAR_COUNT }, (_, i) => ({
     position: [-(i * CAR_SPACING), HEIGHT_OFFSET, 0] as [number, number, number],
@@ -37,7 +40,7 @@ const makeInitialCarPoses = (): CarPose[] =>
  * 全ゲーム状態を集約し、composable とコンポーネントが直接参照する single source of truth
  */
 export const useGameStore = defineStore("game", () => {
-  const { analyzeTrack, makeStraight, transformRail, railPorts, canPlaceRail } = useRailsGeometry();
+  const { analyzeTrack, makeStraight, transformRail, railPorts, canPlaceRail, isFullStraight } = useRailsGeometry();
 
   // ============================
   // ゲームオブジェクト
@@ -95,6 +98,8 @@ export const useGameStore = defineStore("game", () => {
   const straightPlacement = ref<"extend" | "insert">("extend");
   /** カーブの半径（通常 / 複線外側曲線） */
   const curveRadius = ref(RAIL_CURVE_RADIUS);
+  /** カーソルが指しているレール（駅・踏切ツールで変える対象） */
+  const hoveredRailId = ref<string | null>(null);
   const ghostRail = ref<Rail | null>(null);
   /** 挿入でずれる側のレール（移動後の位置） */
   const ghostMovedRails = ref<Rail[]>([]);
@@ -245,6 +250,7 @@ export const useGameStore = defineStore("game", () => {
   };
 
   const resetGhosts = () => {
+    hoveredRailId.value = null;
     ghostRail.value = null;
     ghostMovedRails.value = [];
     ghostTree.value = null;
@@ -392,6 +398,47 @@ export const useGameStore = defineStore("game", () => {
     return { inserted, moved, piers: movedPiers };
   };
 
+  /** 駅・踏切ツールの選択中に、変えられるレール（それ以外のときは空） */
+  const convertibleRails = computed(() =>
+    gameMode.value === "build" && (selectedTool.value === "station" || selectedTool.value === "crossing")
+      ? correctedRails.value.filter(isFullStraight)
+      : []
+  );
+  const convertibleRailIds = computed(() => new Set(convertibleRails.value.map((r) => r.id)));
+
+  /** 床の上の点に最も近い、変えられるレール。細いレールを外しても選べるよう、近く（CONVERT_REACH 以内）なら選ぶ */
+  const nearestConvertibleRail = (x: number, z: number): Rail | null => {
+    let nearest: Rail | null = null;
+    let minDistance = CONVERT_REACH;
+    for (const rail of convertibleRails.value) {
+      const { start, end } = rail.connections;
+      if (start[1] > 1e-3) continue; // 高架は床の上の点と見た目の位置がずれるので、レールを直接指したときだけ選ぶ
+      const dx = end[0] - start[0];
+      const dz = end[2] - start[2];
+      const t = Math.max(0, Math.min(1, ((x - start[0]) * dx + (z - start[2]) * dz) / (dx * dx + dz * dz)));
+      const distance = Math.hypot(start[0] + dx * t - x, start[2] + dz * t - z);
+      if (distance < minDistance) {
+        minDistance = distance;
+        nearest = rail;
+      }
+    }
+    return nearest;
+  };
+
+  /** 駅・踏切に変えたときのプレビュー（すでに同じ種類なら、直線に戻るので出さない） */
+  const ghostConversion = computed(() => {
+    const rail = convertibleRails.value.find((r) => r.id === hoveredRailId.value);
+    if (!rail || rail.type === selectedTool.value) return null;
+    return { type: selectedTool.value as "station" | "crossing", rail };
+  });
+
+  /** 直線レールを駅・踏切に変える（同じ種類なら直線に戻す）。形とつながりは変わらない */
+  const convertRail = (id: string, type: "station" | "crossing") => {
+    rails.value = rails.value.map((r) =>
+      r.id === id && isFullStraight(r) ? { ...r, type: r.type === type ? "straight" : type } : r
+    );
+  };
+
   /** 分岐レールの進む側を切り替える */
   const toggleSwitch = (id: string) => {
     switchStates.value[id] = switchStates.value[id] === "branch" ? "end" : "branch";
@@ -408,6 +455,7 @@ export const useGameStore = defineStore("game", () => {
     cameraMode, cameraPosition, cameraRotation, followTarget,
     // ゴーストプレビュー
     lastPointer, placementYaw, switchFacing, straightLength, straightPlacement, curveRadius,
+    hoveredRailId, convertibleRailIds, ghostConversion,
     ghostRail, ghostMovedRails, ghostTree, ghostBuilding, ghostPier, pierCandidates,
     // 列車表示
     carTransforms,
@@ -424,6 +472,6 @@ export const useGameStore = defineStore("game", () => {
     saveDataInfo,
     // アクション
     incrementTrainKey, resetGhosts, resetToOrbit,
-    correctedRails, trackGraph, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain, canRemoveRail, planStraightInsertion, toggleSwitch,
+    correctedRails, trackGraph, openPorts, notifyLoopCloseIssue, isLoopComplete, canRunTrain, canRemoveRail, planStraightInsertion, nearestConvertibleRail, convertRail, toggleSwitch,
   };
 });

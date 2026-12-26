@@ -11,7 +11,7 @@ import {
   MIN_PIER_HEIGHT,
 } from "../constants/rail";
 import { AREA_LIMIT } from "../constants/area";
-import type { Rail, SCurveRail, SwitchRail } from "../types/rail";
+import type { Rail, SCurveRail, SwitchRail, StraightRail, StationRail, CrossingRail } from "../types/rail";
 import type { Pose, Vec3, Euler } from "../types/common";
 
 export type PortSide = "start" | "end" | "branch";
@@ -550,6 +550,12 @@ export function useRailsGeometry() {
     };
   };
 
+  /** 駅・踏切に変えられる（または、そこから直線に戻せる）レールか。どれも直線1本分の同じ形 */
+  const isFullStraight = (r: Rail): r is StraightRail | StationRail | CrossingRail =>
+    r.type === "station" ||
+    r.type === "crossing" ||
+    (r.type === "straight" && Math.abs(segmentLength(r) - RAIL_STRAIGHT_FULL_LENGTH) < 1e-3);
+
   const makeStation = (pose: Pose, length = RAIL_STRAIGHT_FULL_LENGTH): Rail => {
     const start = pose.point;
     const end: Vec3 = [start[0] + Math.cos(pose.theta) * length, start[1], start[2] - Math.sin(pose.theta) * length];
@@ -1010,6 +1016,7 @@ export function useRailsGeometry() {
     makeRightCurveSlope,
     makeStation,
     makeCrossing,
+    isFullStraight,
     makeSwitch,
     switchPath,
     poseFromRailEnd,

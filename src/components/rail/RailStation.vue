@@ -76,12 +76,15 @@
 import { RAIL_STRAIGHT_FULL_LENGTH } from "../../constants/rail";
 
 defineEmits<{ (e: "click"): void }>();
-const props = defineProps<{
-  position: [number, number, number];
-  rotation?: [number, number, number];
-  scale?: [number, number, number];
-  ghost?: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    position: [number, number, number];
+    rotation?: [number, number, number];
+    scale?: [number, number, number];
+    ghost?: boolean;
+  }>(),
+  { rotation: () => [0, 0, 0], scale: () => [1, 1, 1], ghost: false }
+);
 
 // 線路部分の定数（他のレールと統一）
 const RAIL_LENGTH = RAIL_STRAIGHT_FULL_LENGTH; // 通常の線路と同じ長さ
@@ -106,10 +109,6 @@ const SIGN_WIDTH = 0.3;
 const SIGN_HEIGHT = 0.12;
 const SIGN_DEPTH = 0.05;
 const SIGN_COLOR = "#FFFFFF";
-
-const rotation = props.rotation ?? [0, 0, 0];
-const scale = props.scale ?? [1, 1, 1];
-const ghost = props.ghost ?? false;
 </script>
 
 <style scoped></style>

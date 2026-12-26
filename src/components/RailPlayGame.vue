@@ -6,6 +6,7 @@
         @plane-click="onPlaneClick"
         @plane-pointer-move="onPlanePointerMove"
         @rail-click="onRailClick"
+        @rail-pointer-move="onRailPointerMove"
         @tree-click="onTreeClick"
         @building-click="onBuildingClick"
         @pier-click="onPierClick"
@@ -115,7 +116,6 @@ import HelpDialog from "./panels/HelpDialog.vue";
 // 共通定数
 import {
   CURVE_SEGMENT_ANGLE as CURVE_ANGLE,
-  RAIL_STRAIGHT_FULL_LENGTH,
   RAIL_SLOPE_RUN,
 } from "../constants/rail";
 
@@ -157,9 +157,8 @@ const {
   makeRightCurve,
   makeLeftCurveSlope,
   makeRightCurveSlope,
-  makeStation,
-  makeCrossing,
   makeSwitch,
+  isFullStraight,
   railPorts,
   canPlaceSlope,
   canPlaceRail,
@@ -200,8 +199,6 @@ const createRail = (
     | "slope"
     | "curve-slope-up"
     | "curve-slope-down"
-    | "station"
-    | "crossing"
     | "switch"
     | "switch-y"
     | "switch-double"
@@ -286,26 +283,6 @@ const createRail = (
       throw new Error("スロープが地面より下がるか、高さ制限を超えるため配置できません");
     }
     return makeSlope(pose, ascending);
-  } else if (type === "station") {
-    if (rails.value.length === 0) {
-      const dx = snapToGrid(x) - pose.point[0];
-      const dz = snapToGrid(z) - pose.point[2];
-      if (Math.hypot(dx, dz) > 1e-3) {
-        pose.theta = Math.atan2(dz, dx);
-      }
-      return makeStation(pose, RAIL_STRAIGHT_FULL_LENGTH);
-    }
-    return makeStation(pose, RAIL_STRAIGHT_FULL_LENGTH);
-  } else if (type === "crossing") {
-    if (rails.value.length === 0) {
-      const dx = snapToGrid(x) - pose.point[0];
-      const dz = snapToGrid(z) - pose.point[2];
-      if (Math.hypot(dx, dz) > 1e-3) {
-        pose.theta = Math.atan2(dz, dx);
-      }
-      return makeCrossing(pose, RAIL_STRAIGHT_FULL_LENGTH);
-    }
-    return makeCrossing(pose, RAIL_STRAIGHT_FULL_LENGTH);
   } else if (type === "curve-slope-up") {
     const tx = snapToGrid(x);
     const tz = snapToGrid(z);
@@ -459,19 +436,18 @@ const addPierAt = (x: number, z: number) => {
   store.showNotification("橋脚を配置しました", "success");
 };
 
-const addStationAt = (x: number, z: number) => {
-  const newRail = createRail(x, z, "station");
-
-  const isDuplicate = rails.value.some(
-    (r) => Math.hypot(r.position[0] - newRail.position[0], r.position[2] - newRail.position[2]) < 0.1
-  );
-
-  if (!isDuplicate) {
-    saveToHistory();
-    rails.value.push(newRail);
-    store.isLoopComplete();
-    store.notifyLoopCloseIssue();
+// 直線レールを駅・踏切に変える（すでに同じ種類なら直線に戻す）。周回が完成した後でもできる
+const convertRail = (rail: Rail | null) => {
+  if (selectedTool.value !== "station" && selectedTool.value !== "crossing") return;
+  if (!rail || !isFullStraight(rail)) {
+    store.showNotification(
+      `${selectedTool.value === "station" ? "駅" : "踏切"}にできるのは、長さ1の直線レールだけです`,
+      "warning"
+    );
+    return;
   }
+  saveToHistory();
+  store.convertRail(rail.id, selectedTool.value);
 };
 
 // つなぎ目に直線レールを挿入し、片側の線路をずらす
@@ -605,26 +581,6 @@ const onPlaneClick = (event: ClickEvent) => {
     addTreeAt(point.x, point.z);
     return;
   }
-  if (selectedTool.value === "crossing") {
-    if (isRailsLocked.value) {
-      store.showNotification(
-        "周回線路が完成しています。新しい踏切を配置するには「すべてクリア」を実行してください。",
-        "warning"
-      );
-      return;
-    }
-    const newRail = createRail(point.x, point.z, "crossing");
-    const isDuplicate = rails.value.some(
-      (r) => Math.hypot(r.position[0] - newRail.position[0], r.position[2] - newRail.position[2]) < 0.1
-    );
-    if (!isDuplicate) {
-      saveToHistory();
-      rails.value.push(newRail);
-      store.isLoopComplete();
-      store.notifyLoopCloseIssue();
-    }
-    return;
-  }
   if (selectedTool.value === "building") {
     addBuildingAt(point.x, point.z);
     return;
@@ -633,16 +589,8 @@ const onPlaneClick = (event: ClickEvent) => {
     addPierAt(point.x, point.z);
     return;
   }
-  if (selectedTool.value === "station") {
-    if (isRailsLocked.value) {
-      store.showNotification(
-        "周回線路が完成しています。新しい駅ホームを配置するには「すべてクリア」を実行してください。",
-        "warning"
-      );
-      return;
-    }
-
-    addStationAt(point.x, point.z);
+  if (selectedTool.value === "station" || selectedTool.value === "crossing") {
+    convertRail(store.nearestConvertibleRail(point.x, point.z));
     return;
   }
 };
@@ -652,6 +600,11 @@ const onPlanePointerMove = (event: ClickEvent) => {
   const pointLike = intersect?.point ?? event.point;
   if (!pointLike) return;
   updatePointer(pointLike.x, pointLike.z);
+  store.hoveredRailId = store.nearestConvertibleRail(pointLike.x, pointLike.z)?.id ?? null;
+};
+
+const onRailPointerMove = (rail: Rail) => {
+  store.hoveredRailId = rail.id;
 };
 
 const onRailClick = (rail: Rail) => {
@@ -661,6 +614,12 @@ const onRailClick = (rail: Rail) => {
     return;
   }
   if (gameMode.value !== "build") return;
+
+  if (selectedTool.value === "station" || selectedTool.value === "crossing") {
+    store.hoveredRailId = rail.id;
+    convertRail(rail);
+    return;
+  }
 
   if (selectedTool.value === "delete") {
     const index = rails.value.findIndex((r) => r.id === rail.id);
