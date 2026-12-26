@@ -77,7 +77,7 @@ export const useGameStore = defineStore("game", () => {
     reversing: false,
     status: "stopped",
   });
-  const trains = ref<Train[]>([makeTrain(1, TRAIN_COLOR_PRESETS[0].colors)]);
+  const trains = ref<Train[]>([makeTrain(1, { model: "commuter", ...TRAIN_COLOR_PRESETS[0].colors })]);
   /** 操作とカメラの対象の列車 */
   const selectedTrainId = ref(trains.value[0].id);
   const selectedTrain = computed(() => trains.value.find((t) => t.id === selectedTrainId.value) ?? trains.value[0]);
@@ -306,7 +306,7 @@ export const useGameStore = defineStore("game", () => {
       TRAIN_COLOR_PRESETS.find((p) => !used.includes(p.colors.bodyColor)) ??
       TRAIN_COLOR_PRESETS[trains.value.length % TRAIN_COLOR_PRESETS.length];
     ghostTrain.value = null;
-    trainPlacement.value = { trainId: null, customization: { ...preset.colors } };
+    trainPlacement.value = { trainId: null, customization: { model: "commuter", ...preset.colors } };
   };
 
   /** 停止中の列車を1編成足して選ぶ */

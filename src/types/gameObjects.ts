@@ -19,7 +19,11 @@ export type PierData = {
   rotation?: Vec3;
 };
 
+/** 車両の形: 通勤電車 / 新幹線 */
+export type TrainModel = "commuter" | "shinkansen";
+
 export type TrainCustomization = {
+  model: TrainModel;
   bodyColor: string;
   roofColor: string;
   windowColor: string;
