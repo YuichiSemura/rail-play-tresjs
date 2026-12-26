@@ -81,14 +81,29 @@
               キーボードショートカット
             </v-expansion-panel-title>
             <v-expansion-panel-text>
+              <h4 class="mb-2">レールの種類と置き方</h4>
+              <ul class="mb-3">
+                <li><strong>S:</strong> 直線。選択中にもう一度押すと、長さが 1 → 1/2 → 1/4 と変わります</li>
+                <li><strong>C:</strong> カーブ。選択中にもう一度押すと、通常 ⇔ 複線外側 が切り替わります</li>
+                <li><strong>Ctrl（単独で押して離す）:</strong> 直線 ⇔ スロープ、カーブ ⇔ 曲線スロープ</li>
+                <li><strong>Shift（単独で押して離す）:</strong> 曲線スロープの上り ⇔ 下り</li>
+                <li><strong>I:</strong> 直線の「端につなぐ」⇔「間に挿入」</li>
+              </ul>
+              <h4 class="mb-2">元に戻す・やり直す</h4>
+              <ul class="mb-3">
+                <li><strong>Ctrl + Z:</strong> 元に戻す</li>
+                <li><strong>Ctrl + Shift + Z / Ctrl + Y:</strong> やり直す</li>
+                <li class="text-medium-emphasis">※ Mac では Ctrl の代わりに Cmd も使えます</li>
+              </ul>
+              <h4 class="mb-2">向き・選択解除</h4>
               <ul>
                 <li><strong>R:</strong> 配置方向を45°（時計回り）回転</li>
                 <li><strong>Shift + R:</strong> 配置方向を90°（反時計回り）回転</li>
                 <li><strong>E:</strong> 配置方向を45°（反時計回り）回転</li>
                 <li><strong>Shift + E:</strong> 配置方向を90°（時計回り）回転</li>
                 <li><strong>Q:</strong> 配置方向をリセット（初期向きに戻す）</li>
-                <li><strong>ESC:</strong> 配置ツールを「なし」にしてカメラ操作に集中</li>
-                <li class="text-medium-emphasis">※ ビルドモード中のみ有効です</li>
+                <li><strong>ESC:</strong> ツールの選択を解除してカメラ操作に集中</li>
+                <li class="text-medium-emphasis">※ 配置モード中のみ有効です。タイトルなどの入力中は反応しません</li>
               </ul>
             </v-expansion-panel-text>
           </v-expansion-panel>

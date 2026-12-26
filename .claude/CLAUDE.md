@@ -39,6 +39,7 @@
   - Station stop: consecutive station rails count as one station; the train stops once with its middle at the center of the whole group
 - `useCameraController()` — camera modes: orbit / front / follow
 - `useUndoRedo()` — save/undo/redo (build mode only, max 50 states)
+- `useKeyboardShortcuts({ rotatePlacement, resetPlacementRotation })` — all key handling. Ctrl / Shift act only when pressed and released alone (any other key, mouse button, drag, wheel or window blur cancels). Ignored in text fields and while a dialog is open
 - `useSaveLoad()` — auto-save (1.5s debounce), manual save (2 slots)
 - `usePresets()` — preset track generators (oval, S-curve, slope, curve-slope, junction station)
 
