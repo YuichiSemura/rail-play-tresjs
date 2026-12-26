@@ -113,6 +113,7 @@ import type { GameMode } from "../types/common";
 import HelpDialog from "./panels/HelpDialog.vue";
 // 共通定数
 import { CURVE_SEGMENT_ANGLE as CURVE_ANGLE, RAIL_SLOPE_RUN } from "../constants/rail";
+import { wrapAngle } from "../utils/math";
 
 // Props
 const { sidebarOpen } = defineProps<{ sidebarOpen: boolean }>();
@@ -191,6 +192,12 @@ const nearestOpenPort = (x: number, z: number): RailPort | null => {
   return nearest;
 };
 
+// 最初の1本のカーブは、曲がった先の向きが placementYaw に近い側へ曲げる（ゴーストと同じ決め方）
+const firstCurveTurnsLeft = (theta: number): boolean => {
+  const diff = (yaw: number) => Math.abs(wrapAngle(getPlacementRotation() - yaw));
+  return diff(theta + CURVE_ANGLE) <= diff(theta - CURVE_ANGLE);
+};
+
 // 進行端点の姿勢は共通型を使用
 const createRail = (
   x: number,
@@ -229,19 +236,9 @@ const createRail = (
     return makeStraight(pose, store.straightLength);
   } else if (type === "curve") {
     if (rails.value.length === 0) {
-      const desired = getPlacementRotation();
-      const base = pose.theta;
-      const leftYaw = base + CURVE_ANGLE;
-      const rightYaw = base - CURVE_ANGLE;
-      const norm = (a: number) => {
-        let d = a;
-        while (d > Math.PI) d -= 2 * Math.PI;
-        while (d < -Math.PI) d += 2 * Math.PI;
-        return d;
-      };
-      const dL = Math.abs(norm(desired - leftYaw));
-      const dR = Math.abs(norm(desired - rightYaw));
-      return dL <= dR ? makeLeftCurve(pose, store.curveRadius) : makeRightCurve(pose, store.curveRadius);
+      return firstCurveTurnsLeft(pose.theta)
+        ? makeLeftCurve(pose, store.curveRadius)
+        : makeRightCurve(pose, store.curveRadius);
     }
 
     const leftSide = (() => {
@@ -291,6 +288,7 @@ const createRail = (
     const tz = snapToGrid(z);
 
     const leftSide = (() => {
+      if (rails.value.length === 0) return firstCurveTurnsLeft(pose.theta);
       const dir = { x: Math.cos(pose.theta), z: -Math.sin(pose.theta) };
       const vx = tx - pose.point[0];
       const vz = tz - pose.point[2];
@@ -305,6 +303,7 @@ const createRail = (
     const tz = snapToGrid(z);
 
     const leftSide = (() => {
+      if (rails.value.length === 0) return firstCurveTurnsLeft(pose.theta);
       const dir = { x: Math.cos(pose.theta), z: -Math.sin(pose.theta) };
       const vx = tx - pose.point[0];
       const vz = tz - pose.point[2];

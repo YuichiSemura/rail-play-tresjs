@@ -20,7 +20,13 @@
 
 <script setup lang="ts">
 defineEmits<{ (e: "click"): void }>();
-const props = defineProps<{
+const {
+  rotation = [0, 0, 0],
+  scale = [1, 1, 1],
+  trunkHeight = 0.6,
+  trunkRadius = 0.08,
+  foliageRadius = 0.45,
+} = defineProps<{
   position: [number, number, number];
   rotation?: [number, number, number];
   scale?: [number, number, number];
@@ -29,13 +35,6 @@ const props = defineProps<{
   foliageRadius?: number;
   ghost?: boolean;
 }>();
-
-const trunkHeight = props.trunkHeight ?? 0.6;
-const trunkRadius = props.trunkRadius ?? 0.08;
-const foliageRadius = props.foliageRadius ?? 0.45;
-const rotation = props.rotation ?? [0, 0, 0];
-const scale = props.scale ?? [1, 1, 1];
-const ghost = props.ghost ?? false;
 </script>
 
 <style scoped></style>

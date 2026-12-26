@@ -20,7 +20,14 @@
 
 <script setup lang="ts">
 defineEmits<{ (e: "click"): void }>();
-const props = defineProps<{
+const {
+  rotation = [0, 0, 0],
+  scale = [1, 1, 1],
+  width = 0.9,
+  depth = 0.9,
+  height = 1.8,
+  color = "#7FB3D5",
+} = defineProps<{
   position: [number, number, number];
   rotation?: [number, number, number];
   scale?: [number, number, number];
@@ -30,14 +37,6 @@ const props = defineProps<{
   color?: string;
   ghost?: boolean;
 }>();
-
-const width = props.width ?? 0.9;
-const depth = props.depth ?? 0.9;
-const height = props.height ?? 1.8;
-const color = props.color ?? "#7FB3D5";
-const rotation = props.rotation ?? [0, 0, 0];
-const scale = props.scale ?? [1, 1, 1];
-const ghost = props.ghost ?? false;
 </script>
 
 <style scoped></style>

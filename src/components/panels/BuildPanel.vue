@@ -175,11 +175,11 @@
 
             <section class="panel-section">
               <h4 class="panel-heading">自動保存状況</h4>
-              <div v-if="store.saveDataInfo" class="panel-note">
-                最終自動保存: {{ new Date(store.saveDataInfo.timestamp).toLocaleString() }}<br>
-                線路{{ store.saveDataInfo.railsCount }}本、木{{ store.saveDataInfo.treesCount }}本、ビル{{
-                  store.saveDataInfo.buildingsCount
-                }}本、橋脚{{ store.saveDataInfo.piersCount }}本
+              <div v-if="storageStore.info" class="panel-note">
+                最終自動保存: {{ new Date(storageStore.info.timestamp).toLocaleString() }}<br>
+                線路{{ storageStore.info.railsCount }}本、木{{ storageStore.info.treesCount }}本、ビル{{
+                  storageStore.info.buildingsCount
+                }}本、橋脚{{ storageStore.info.piersCount }}本
               </div>
               <div v-else class="panel-note">まだ自動保存されていません</div>
             </section>
