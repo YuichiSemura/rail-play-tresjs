@@ -1,0 +1,161 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { nextTick } from "vue";
+import { useSaveLoad } from "./useSaveLoad";
+import { useRailsGeometry } from "./useRailsGeometry";
+import { useGameStore } from "../stores/game";
+import { useStorageStore } from "../stores/storage";
+import { chain, repeat } from "../testing/helpers";
+import type { Pose } from "../types/common";
+
+const g = useRailsGeometry();
+const straight = (pose: Pose) => g.makeStraight(pose);
+const left = (pose: Pose) => g.makeLeftCurve(pose);
+
+const AUTO_KEY = "rail-play-game-data";
+const manualKey = (slot: number) => `rail-play-game-data-manual-${slot}`;
+
+let data: Map<string, string>;
+let stops: (() => void)[];
+
+/** ページを開いた直後の状態にする（localStorage は残す） */
+const openPage = () => {
+  setActivePinia(createPinia());
+  const store = useGameStore();
+  const saveLoad = useSaveLoad();
+  stops.push(saveLoad.initSaveLoad().stop);
+  return { store, storage: useStorageStore(), saveLoad };
+};
+
+/** 変更が自動保存されるまで待つ */
+const waitAutoSave = async () => {
+  await nextTick();
+  vi.advanceTimersByTime(1500);
+};
+
+beforeEach(() => {
+  data = new Map();
+  stops = [];
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  });
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  for (const stop of stops) stop();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("自動保存", () => {
+  it("開き直すと、タイトルも含めて元に戻る", async () => {
+    const { store } = openPage();
+    store.currentTitle = "山手線";
+    store.rails = chain([straight, left]);
+    store.trees = [{ position: [3, 0, 3] }];
+    store.buildings = [{ position: [5, 0, 5], height: 1.8 }];
+    store.piers = [{ position: [1, 0, 1] }];
+    await waitAutoSave();
+    const saved = JSON.parse(JSON.stringify(store.getCurrentState()));
+
+    const reopened = openPage().store;
+    expect(reopened.getCurrentState()).toEqual(saved);
+    expect(reopened.currentTitle).toBe("山手線");
+  });
+
+  it("保存すると、画面に出す情報も更新される", async () => {
+    const { store, storage } = openPage();
+    expect(storage.info).toBeNull();
+    store.trees = [{ position: [3, 0, 3] }];
+    await waitAutoSave();
+    expect(storage.info).toMatchObject({ treesCount: 1, railsCount: 0 });
+    store.trees.push({ position: [4, 0, 4] });
+    await waitAutoSave();
+    expect(storage.info).toMatchObject({ treesCount: 2 });
+  });
+
+  it("続けて変更しても、落ち着いてから1回だけ保存する", async () => {
+    const { store } = openPage();
+    for (let i = 0; i < 3; i++) {
+      store.trees.push({ position: [i, 0, 0] });
+      await nextTick();
+      vi.advanceTimersByTime(1000);
+    }
+    expect(data.has(AUTO_KEY)).toBe(false);
+    vi.advanceTimersByTime(500);
+    expect(JSON.parse(data.get(AUTO_KEY) ?? "").trees).toHaveLength(3);
+  });
+
+  it("壊れたデータがあっても開ける", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    data.set(AUTO_KEY, "{");
+    const { store } = openPage();
+    expect(store.rails).toEqual([]);
+    expect(store.snackbarColor).toBe("warning");
+    expect(error).toHaveBeenCalled();
+  });
+
+  it("完成しているのにロックされていないデータは、ロックして運転モードで開く", () => {
+    const rails = chain([straight, ...repeat(4, left), straight, ...repeat(4, left)]);
+    data.set(AUTO_KEY, JSON.stringify({ version: "1.0.0", timestamp: 1, rails, gameMode: "build" }));
+    const { store } = openPage();
+    expect(store.isRailsLocked).toBe(true);
+    expect(store.gameMode).toBe("run");
+  });
+});
+
+describe.each([1, 2] as const)("手動保存 %i", (slot) => {
+  const other = slot === 1 ? 2 : 1;
+  const save = ({ saveLoad }: ReturnType<typeof openPage>) =>
+    slot === 1 ? saveLoad.handleSaveManual1() : saveLoad.handleSaveManual2();
+  const load = ({ saveLoad }: ReturnType<typeof openPage>) =>
+    slot === 1 ? saveLoad.handleLoadManual1() : saveLoad.handleLoadManual2();
+
+  it("確認してから保存し、復元できる。もう片方には影響しない", () => {
+    const page = openPage();
+    const { store } = page;
+    store.currentTitle = "中央線";
+    store.rails = chain([straight, left]);
+    const ids = store.rails.map((r) => r.id);
+
+    save(page);
+    expect(data.has(manualKey(slot))).toBe(false); // まだ確認していない
+    store.executeConfirmAction();
+    expect(data.has(manualKey(slot))).toBe(true);
+    expect(data.has(manualKey(other))).toBe(false);
+
+    store.rails = [];
+    store.currentTitle = "";
+    load(page);
+    store.executeConfirmAction();
+    expect(store.rails.map((r) => r.id)).toEqual(ids);
+    expect(store.currentTitle).toBe("中央線");
+  });
+
+  it("何も置いていなければ保存せず、データがなければ復元しない", () => {
+    const page = openPage();
+    save(page);
+    expect(page.store.confirmDialog).toBe(false);
+    load(page);
+    expect(page.store.confirmDialog).toBe(false);
+    expect(page.store.snackbarColor).toBe("warning");
+  });
+
+  it("確認画面では、タイトルを HTML として扱わない", () => {
+    const page = openPage();
+    const { store } = page;
+    store.currentTitle = '<img src="x">';
+    store.trees = [{ position: [0, 0, 0] }];
+    save(page);
+    expect(store.confirmMessage).not.toContain("<img");
+    store.executeConfirmAction();
+    load(page);
+    expect(store.confirmMessage).not.toContain("<img");
+    expect(store.confirmMessage).toContain("&lt;img");
+  });
+});

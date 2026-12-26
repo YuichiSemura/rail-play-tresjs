@@ -1,4 +1,4 @@
-# フォーマット・lint とビルドの成功をチェックするGitHub Actions Workflow
+# フォーマット・lint・テストとビルドの成功をチェックするGitHub Actions Workflow
 name: build-check
 
 on:
@@ -24,5 +24,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Check format and lint
         run: pnpm exec biome ci .
+      - name: Test
+        run: pnpm test
       - name: Build
         run: pnpm build

@@ -6,6 +6,7 @@
 
 - `pnpm dev` — Vite dev server
 - `pnpm build` — `vue-tsc && vite build`
+- `pnpm test` — `vitest run` (`*.test.ts` next to the source; Node environment, no DOM. Helpers in `src/testing/`)
 - `pnpm lint` — `biome lint .`
 - `pnpm format` — `biome format . --write`
 

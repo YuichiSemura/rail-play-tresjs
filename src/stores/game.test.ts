@@ -1,0 +1,144 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { useGameStore } from "./game";
+import { usePresets } from "../composables/usePresets";
+import { useRailsGeometry } from "../composables/useRailsGeometry";
+import { useUndoRedo } from "../composables/useUndoRedo";
+import { chain, repeat } from "../testing/helpers";
+import type { Pose } from "../types/common";
+
+const g = useRailsGeometry();
+const straight = (pose: Pose) => g.makeStraight(pose);
+const left = (pose: Pose) => g.makeLeftCurve(pose);
+const oval = () => chain([straight, ...repeat(4, left), straight, ...repeat(4, left)]);
+
+let store: ReturnType<typeof useGameStore>;
+beforeEach(() => {
+  setActivePinia(createPinia());
+  store = useGameStore();
+});
+
+describe("周回の完成", () => {
+  it("canRunTrain は判定だけで、ロックもモードの切り替えもしない", () => {
+    store.rails = oval();
+    expect(store.canRunTrain).toBe(true);
+    expect(store.isRailsLocked).toBe(false);
+    expect(store.gameMode).toBe("build");
+  });
+
+  it("isLoopComplete は、完成していればロックして運転モードにする", () => {
+    store.rails = oval().slice(0, -1);
+    expect(store.isLoopComplete()).toBe(false);
+    expect(store.gameMode).toBe("build");
+
+    store.rails = oval();
+    expect(store.isLoopComplete()).toBe(true);
+    expect(store.isRailsLocked).toBe(true);
+    expect(store.gameMode).toBe("run");
+  });
+
+  it("ロックした後に配置モードへ戻しても、運転モードに引き戻さない", () => {
+    store.rails = oval();
+    store.isLoopComplete();
+    store.gameMode = "build";
+    store.isLoopComplete();
+    expect(store.gameMode).toBe("build");
+  });
+});
+
+describe("プリセット", () => {
+  const names = [
+    "createOvalPreset",
+    "createSCurvePreset",
+    "createSlopeUpDownCurvesPreset",
+    "createJunctionStationPreset",
+    "createDoubleTrackPreset",
+    "loadCurveSlopePreset",
+  ] as const;
+
+  it.each(names)("%s は、運転できてエリアに収まる", async (name) => {
+    await usePresets()[name]();
+    expect(store.canRunTrain).toBe(true);
+    expect(store.isRailsLocked).toBe(true);
+    expect(store.rails.every((r) => g.canPlaceRail(r))).toBe(true);
+  });
+});
+
+describe("レールの削除", () => {
+  it("線路が2つに分かれるレールは消せない", () => {
+    store.rails = chain(repeat(3, straight));
+    expect(store.rails.map((r) => store.canRemoveRail(r.id))).toEqual([true, false, true]);
+  });
+
+  it("輪の中なら、どのレールでも消せる", () => {
+    store.rails = oval();
+    expect(store.rails.every((r) => store.canRemoveRail(r.id))).toBe(true);
+  });
+});
+
+describe("直線の挿入", () => {
+  it("カーソルに近いつなぎ目に入れ、レールの少ない側と、その下の橋脚をずらす", () => {
+    store.rails = chain(repeat(4, straight)); // つなぎ目は x = 2, 4, 6
+    store.piers = [{ position: [8, 0, 0] }, { position: [2, 0, 0] }];
+    const plan = store.planStraightInsertion(5.8, 0.3);
+    if ("error" in plan) throw new Error(plan.error);
+    expect(plan.inserted.connections.start[0]).toBeCloseTo(6);
+    expect(plan.moved.map((r) => r.id)).toEqual([store.rails[3].id]);
+    expect(plan.moved[0].connections.end[0]).toBeCloseTo(10);
+    expect(plan.piers.map((p) => p.position[0])).toEqual([10, 2]);
+  });
+
+  it("輪の中には入れられない", () => {
+    store.rails = oval();
+    expect(store.planStraightInsertion(2, 0)).toHaveProperty("error");
+  });
+});
+
+describe("駅・踏切への変換", () => {
+  it("同じ種類でもう一度変えると直線に戻り、つながりは変わらない", () => {
+    store.rails = oval();
+    const id = store.rails[0].id;
+    store.convertRail(id, "station");
+    expect(store.rails[0].type).toBe("station");
+    expect(store.canRunTrain).toBe(true);
+    store.convertRail(id, "station");
+    expect(store.rails[0].type).toBe("straight");
+  });
+
+  it("カーブは変えられない", () => {
+    store.rails = oval();
+    store.convertRail(store.rails[1].id, "station");
+    expect(store.rails[1].type).toBe("curve");
+  });
+});
+
+describe("元に戻す・やり直す", () => {
+  it("操作の前後を行き来できる", () => {
+    const { handleUndo, handleRedo } = useUndoRedo();
+    const [first, second] = chain([straight, straight]);
+    store.rails = [first];
+    store.saveToHistory();
+    store.rails = [first, second];
+
+    handleUndo();
+    expect(store.rails.map((r) => r.id)).toEqual([first.id]);
+    handleRedo();
+    expect(store.rails.map((r) => r.id)).toEqual([first.id, second.id]);
+  });
+
+  it("運転モードでは何もしない", () => {
+    const { handleUndo } = useUndoRedo();
+    store.saveToHistory();
+    store.rails = oval();
+    store.gameMode = "run";
+    handleUndo();
+    expect(store.rails).toHaveLength(10);
+  });
+
+  it("履歴は50件まで", () => {
+    for (let i = 0; i < 60; i++) store.saveToHistory();
+    let count = 0;
+    while (store.undo()) count++;
+    expect(count).toBe(50);
+  });
+});
